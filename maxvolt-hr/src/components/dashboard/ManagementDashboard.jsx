@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { safeTime } from '@/lib/dateUtils';
+import { rosterFor } from '@/lib/leavers';
 
 export default function ManagementDashboard({ user }) {
   const [data, setData] = useState(null);
@@ -45,8 +46,9 @@ export default function ManagementDashboard({ user }) {
     const userMap = {};
     allUsers.forEach(u => { userMap[u.id] = u; });
 
+    // Today's team: people still working (a leaver drops off after their last working day, as on Team Attendance).
     // HR/admin/recruiter are operators of the app, not employees.
-    const employees = employeesRaw.filter(e => !['admin', 'hr', 'recruiter', 'gate_admin', 'front_desk_admin', 'ld_trainer'].includes(userMap[e.user_id]?.custom_role || userMap[e.user_id]?.role));
+    const employees = rosterFor(employeesRaw, today).filter(e => !['admin', 'hr', 'recruiter', 'gate_admin', 'front_desk_admin', 'ld_trainer'].includes(userMap[e.user_id]?.custom_role || userMap[e.user_id]?.role));
 
     const teamIds = employees.map(e => e.user_id);
 
