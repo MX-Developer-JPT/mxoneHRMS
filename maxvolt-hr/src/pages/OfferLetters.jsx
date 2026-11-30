@@ -58,7 +58,7 @@ const DOC_STATUS_CONFIG = {
 // cannot be sent until every one of these reads "Verified" — enforced here
 // visually (Send Offer stays disabled) and again, non-bypassably, on the
 // server inside sendOfferLetter.
-function CandidateDocReviewDialog({ candidate, onClose, onRefresh }) {
+function CandidateDocReviewDialog({ candidate, onClose, onRefresh, onRemind, reminding }) {
   const [busyKey, setBusyKey] = useState(null);
   const [rejectDialog, setRejectDialog] = useState(null); // { docKey, label }
   const [rejectReason, setRejectReason] = useState('');
@@ -140,7 +140,12 @@ function CandidateDocReviewDialog({ candidate, onClose, onRefresh }) {
         </div>
       )}
 
-      <div className="flex justify-end pt-2">
+      <div className="flex justify-end gap-2 pt-2">
+        {candidate.doc_collection_status !== 'verified' && candidate.status !== 'joined' && (
+          <Button variant="outline" disabled={reminding} onClick={() => onRemind(candidate)}>
+            {reminding ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Mail className="w-3 h-3 mr-1" />}Send reminder
+          </Button>
+        )}
         <Button variant="outline" onClick={onClose}>Close</Button>
       </div>
     </div>
@@ -191,8 +196,15 @@ export default function OfferLetters() {
     setSendingDocReqId(c.id);
     try {
       const res = await base44.functions.invoke('sendCandidateDocRequest', { candidate_id: c.id });
-      if (res.data?.success) { toast.success('Document request sent to ' + c.email); loadData(); }
-      else toast.error(res.data?.error || 'Failed to send document request');
+      const d = res.data;
+      if (!d?.success) toast.error(d?.error || 'Failed to send document request');
+      else {
+        if (d.email_error) toast.error(`The request was saved, but the email failed: ${d.email_error}`);
+        else toast.success(`${d.reminder ? 'Reminder' : 'Document request'} sent to ${c.email}${d.cc?.length ? `, with ${d.cc.length} HR address(es) in CC` : ''}`);
+        if (d.direct && !d.cc?.length) toast.warning('No HR email address is set in the Admin Panel, so nobody was copied.');
+        const fresh = await loadData();
+        setDocDialogCandidate((open) => (open ? fresh.find((x) => x.id === open.id) || open : open));
+      }
     } catch (e) { toast.error(e.message); }
     setSendingDocReqId(null);
   };
@@ -422,7 +434,8 @@ export default function OfferLetters() {
                         {/* Right: Actions */}
                         <div className="flex flex-col gap-2 flex-shrink-0">
                           {/* Document collection — must happen, and be verified, before an offer can go out */}
-                          {c.status !== 'offered' && c.status !== 'offer_accepted' && c.status !== 'offer_declined' && c.status !== 'joined' && (
+                          {/* a direct offer can ask for them after the offer has gone out too */}
+                          {(sourceOf(c) === 'direct' ? isHr(role) && !['offer_declined', 'joined'].includes(c.status) : !['offered', 'offer_accepted', 'offer_declined', 'joined'].includes(c.status)) && (
                             !c.doc_collection_sent_at ? (
                               <Button size="sm" variant="outline" onClick={() => handleSendDocRequest(c)} disabled={sendingDocReqId === c.id}
                                 className="border-indigo-300 text-indigo-700 hover:bg-indigo-50">
@@ -552,6 +565,8 @@ export default function OfferLetters() {
             <CandidateDocReviewDialog
               candidate={docDialogCandidate}
               onClose={() => setDocDialogCandidate(null)}
+              onRemind={handleSendDocRequest}
+              reminding={sendingDocReqId === docDialogCandidate.id}
               onRefresh={async () => {
                 const fresh = await loadData();
                 const updated = fresh.find(c => c.id === docDialogCandidate.id);

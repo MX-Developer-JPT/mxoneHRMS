@@ -9,6 +9,7 @@ import { listSignatories } from '../utils/signatoryStore.js';
 import { isLeaver } from '../utils/leavers.js';
 import { requisitionOf, appendTimeline } from '../utils/hiringLifecycle.js';
 import * as R from '../utils/offerRules.js';
+import { loadHrDirectory } from '../utils/hrMail.js';
 
 const parse = (s) => { try { return JSON.parse(s); } catch { return {}; } };
 const clean = (v, n = 120) => String(v ?? '').trim().slice(0, n);
@@ -23,6 +24,14 @@ export async function offerActor(cu) {
 }
 // offers made outside recruitment are HR / admin work; recruiters handle the ones that come through recruitment
 export const accessProblem = (actor, candidate) => (!actor.canOffer ? 'HR / Recruiter access required' : candidate && R.offerSource(candidate) === 'direct' && !actor.isHr ? 'Direct offers are handled by HR or admin only' : '');
+
+export const isDirect = (candidate) => R.offerSource(candidate) === 'direct';
+/** Who is copied openly on a direct offer's document mails: the HR mailboxes set in the Admin Panel, and no one else. */
+export async function documentCc(candidate) {
+  if (!isDirect(candidate)) return [];
+  const { all: hr } = await loadHrDirectory();
+  return hr.filter((e) => e !== String(candidate.email || '').toLowerCase());
+}
 
 export async function offerAudit(candidate_id, action, actor, detail = {}) {
   try {

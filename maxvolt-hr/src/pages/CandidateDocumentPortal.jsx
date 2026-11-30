@@ -125,7 +125,7 @@ export default function CandidateDocumentPortal() {
         <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
         <h2 className="text-2xl font-bold text-gray-800 mb-2">Documents Submitted!</h2>
         <p className="text-gray-600">
-          Thank you. Our HR team will review your documents shortly. You'll be notified once your offer letter is ready.
+          Thank you. Our HR team will review your documents shortly.
         </p>
       </div>
     </div>

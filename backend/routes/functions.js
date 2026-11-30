@@ -12398,9 +12398,19 @@ router.post('/:name', async (req, res) => {
       const cRow = await one("SELECT id,data FROM entities WHERE type='Candidate' AND id=$1", [candidate_id]);
       if (!cRow) return res.json({ success: false, error: 'Candidate not found' });
       const cand = JSON.parse(cRow.data);
-      if (!cand.email) return res.json({ success: false, error: 'Candidate has no email address' });
+      const Offers = await import('./offers.js');
+      const actor = await Offers.offerActor(cu);
+      const denied = Offers.accessProblem(actor, cand);
+      if (denied) return res.status(403).json({ success: false, error: denied });
+      if (!validEmail(cand.email)) return res.json({ success: false, error: cand.email ? 'The candidate’s email address is not valid' : 'Candidate has no email address' });
+      if (cand.status === 'joined') return res.json({ success: false, error: 'This candidate has already joined.' });
+      if (cand.doc_collection_status === 'verified') return res.json({ success: false, error: 'All the documents are already verified.' });
 
-      const token = uuidv4();
+      // asking again keeps the same link and whatever has been submitted so far
+      const reminder = !!cand.doc_collection_token;
+      const token = cand.doc_collection_token || uuidv4();
+      const offerOut = ['offered', 'offer_accepted'].includes(cand.status);
+      const cc = await Offers.documentCc(cand);
       const appBase = process.env.APP_URL || 'https://maxone.maxvoltenergy.com';
       const link = `${appBase}/candidate-documents/${token}`;
       const now = new Date().toISOString();
@@ -12408,9 +12418,9 @@ router.post('/:name', async (req, res) => {
         ...cand,
         doc_collection_token: token,
         doc_collection_sent_at: now,
-        doc_collection_status: 'pending',
-        documents: blankCandidateDocs(),
-        doc_audit_log: [...(cand.doc_audit_log || []), { action: 'requested', by: cu.id, by_name: cu.full_name, at: now }],
+        doc_collection_status: reminder ? cand.doc_collection_status || 'pending' : 'pending',
+        documents: reminder && cand.documents ? cand.documents : blankCandidateDocs(),
+        doc_audit_log: [...(cand.doc_audit_log || []), { action: reminder ? 'reminded' : 'requested', by: cu.id, by_name: actor.name, at: now, cc }],
       };
       await run("UPDATE entities SET data=$1 WHERE id=$2", [JSON.stringify(updated), cRow.id]);
 
@@ -12418,15 +12428,16 @@ router.post('/:name', async (req, res) => {
       try {
         await sendEmail({
           to: cand.email,
+          cc,
           meta: { source: 'candidate-documents', confirm: true },
-          subject: `Document Submission Required — ${cand.full_name || 'Candidate'} at Maxvolt Energy Industries Limited`,
+          subject: `${reminder ? 'Reminder: ' : ''}Document Submission Required — ${cand.full_name || 'Candidate'} at Maxvolt Energy Industries Limited`,
           html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1a1a1a;">
             <div style="background:#ea580c;color:#fff;padding:20px;border-radius:10px 10px 0 0;text-align:center;">
               <h2 style="margin:0;">Document Submission Required</h2>
             </div>
             <div style="padding:24px;border:1px solid #e5e7eb;border-top:none;">
               <p>Dear <strong>${cand.full_name || 'Candidate'}</strong>,</p>
-              <p>Before we can proceed with your offer letter for <strong>${cand.position_applied || 'the role you applied for'}</strong>, please submit the following via the secure link below:</p>
+              <p>${offerOut ? 'In connection with your offer for' : 'Before we can proceed with your offer letter for'} <strong>${cand.designation || cand.position_applied || 'the role you applied for'}</strong>, please submit the following via the secure link below:</p>
               <ul>
                 <li>Last 3 months' salary slips</li>
                 <li>Last 6 months' bank statements</li>
@@ -12442,8 +12453,9 @@ router.post('/:name', async (req, res) => {
           </div>`,
         });
       } catch (e) { emailError = e.message; }
+      await Offers.offerAudit(candidate_id, emailError ? 'documents_request_failed' : reminder ? 'documents_reminded' : 'documents_requested', actor, { recipient_email: cand.email, cc, ...(emailError ? { error: emailError } : {}) });
 
-      return res.json({ success: true, link, email_error: emailError });
+      return res.json({ success: true, link, email_error: emailError, cc, reminder, direct: Offers.isDirect(cand), sent_at: now, doc_collection_status: updated.doc_collection_status });
     }
 
     case 'getCandidateDocPortal': {
@@ -12534,19 +12546,23 @@ router.post('/:name', async (req, res) => {
       const row = await one("SELECT id,data FROM entities WHERE type='Candidate' AND id=$1", [candidate_id]);
       if (!row) return res.json({ success: false, error: 'Candidate not found' });
       const cand = JSON.parse(row.data);
+      const Offers = await import('./offers.js');
+      const actor = await Offers.offerActor(cu);
+      const denied = Offers.accessProblem(actor, cand);
+      if (denied) return res.status(403).json({ success: false, error: denied });
       const docs = { ...(cand.documents || blankCandidateDocs()) };
       const now = new Date().toISOString();
       docs[doc_key] = {
         ...docs[doc_key],
         status: action,
-        verified_at: now, verified_by: cu.id, verified_by_name: cu.full_name,
+        verified_at: now, verified_by: cu.id, verified_by_name: actor.name,
         rejection_reason: action === 'rejected' ? reason : null,
       };
       const updated = {
         ...cand,
         documents: docs,
         doc_collection_status: deriveDocCollectionStatus(docs),
-        doc_audit_log: [...(cand.doc_audit_log || []), { action, doc_key, by: cu.id, by_name: cu.full_name, at: now, reason: reason || null }],
+        doc_audit_log: [...(cand.doc_audit_log || []), { action, doc_key, by: cu.id, by_name: actor.name, at: now, reason: reason || null }],
       };
       await run("UPDATE entities SET data=$1 WHERE id=$2", [JSON.stringify(updated), row.id]);
 
@@ -12556,6 +12572,8 @@ router.post('/:name', async (req, res) => {
         const docLabel = CANDIDATE_DOC_TYPES.find(t => t.key === doc_key)?.label || doc_key;
         await sendEmail({
           to: cand.email,
+          cc: await Offers.documentCc(cand),
+          meta: { source: 'candidate-documents' },
           subject: `Action Required: Resubmit ${docLabel}`,
           html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1a1a1a;">
             <p>Dear ${cand.full_name || 'Candidate'},</p>

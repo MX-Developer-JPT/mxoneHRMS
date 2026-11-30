@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
-import { Loader2, Send, Eye, Save, FileDown, Download, Copy, CheckCircle2, Plus, X, History, Paperclip, ClipboardList } from 'lucide-react';
+import { Loader2, Send, Eye, Save, FileDown, Download, Copy, CheckCircle2, Plus, X, History, Paperclip, ClipboardList, Mail } from 'lucide-react';
 import { openPdfBlob } from '@/utils/letterhead';
 import { safeDate } from '@/lib/dateUtils';
 
@@ -21,7 +21,7 @@ const blank = () => ({
   variable_pay: '', benefits: '', other_terms: '', special_clauses: '', notes: '', signatory_id: '', recipient_email: '', attachments: [],
 });
 const blankComp = (o) => ({ basic: o?.basic ?? '', hra: o?.hra ?? '', conveyance: o?.conveyance ?? '', bonus: o?.bonus ?? '', pf: o?.pf !== false, gratuity: !!o?.gratuity, allowances: o?.allowances || [], deductions: o?.deductions || [] });
-const ACTIONS = { direct_created: 'Direct offer created', edited: 'Offer details edited', generated: 'Letter generated', sent: 'Offer sent', send_failed: 'Sending failed', accepted: 'Accepted by the candidate', declined: 'Marked declined', onboarding_started: 'Onboarding started', onboarding_cancelled: 'Onboarding cancelled', joined: 'Joined', employee_linked: 'Linked to an employee profile' };
+const ACTIONS = { direct_created: 'Direct offer created', edited: 'Offer details edited', generated: 'Letter generated', sent: 'Offer sent', send_failed: 'Sending failed', accepted: 'Accepted by the candidate', declined: 'Marked declined', onboarding_started: 'Onboarding started', onboarding_cancelled: 'Onboarding cancelled', joined: 'Joined', employee_linked: 'Linked to an employee profile', documents_requested: 'Documents requested', documents_reminded: 'Document reminder sent', documents_request_failed: 'Document request email failed' };
 const call = async (name, args) => { const r = await base44.functions.invoke(name, args); return r?.data || r; };
 
 const Section = ({ title, children }) => (
@@ -162,6 +162,22 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
     });
   };
 
+  const canRequest = !!form.full_name.trim() && EMAIL.test(form.email.trim()) && PHONE.test(String(form.phone).trim());
+  const requestDocuments = () => {
+    if (!window.confirm(`Email a document request to ${form.email.trim()}? The HR addresses set in the Admin Panel are copied.`)) return;
+    run('docs', async () => {
+      let cid = id;
+      if (!cid) { cid = await ensureRecord(); if (!cid) return; } else await call('of_save', payload(cid));   // a corrected email is used
+      const d = await call('sendCandidateDocRequest', { candidate_id: cid });
+      if (!d.success) { toast.error(d.error || 'Could not request the documents'); return; }
+      if (d.email_error) toast.error(`The request was saved, but the email failed: ${d.email_error}`);
+      else toast.success(d.cc.length ? `Document request sent, with ${d.cc.length} HR address(es) in CC` : 'Document request sent');
+      if (!d.cc.length) toast.warning('No HR email address is set in the Admin Panel, so nobody was copied.');
+      setCandidate((c) => ({ ...c, doc_collection_sent_at: d.sent_at, doc_collection_status: d.doc_collection_status }));
+      onRefresh?.(); loadTrail(cid);
+    });
+  };
+
   const download = async (dispatchId) => {
     try { const d = await call('of_download', { id: dispatchId }); openPdfBlob(d.base64, d.filename, { download: true }); }
     catch (e) { toast.error(e.message); }
@@ -240,6 +256,23 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
           <div className="md:col-span-3">{area('Current address (printed on the letter when filled)', 'current_address', 2)}</div>
         </div>
       </Section>
+
+      {direct && (
+        <Section title="Candidate documents">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-gray-600 flex-1 min-w-[16rem]">
+              {candidate?.doc_collection_sent_at
+                ? <>Last requested on {new Date(candidate.doc_collection_sent_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })} · <b className="capitalize">{String(candidate.doc_collection_status || 'pending').replace(/_/g, ' ')}</b>. {verified ? 'All documents are verified.' : 'Check them with “Review Documents” on the candidate’s row.'}</>
+                : <>Emails the candidate a secure link to send salary slips, bank statements and Aadhaar. The HR addresses set in the Admin Panel are copied. Only the name, email and contact number are needed.</>}
+            </p>
+            {!verified && (
+              <Button type="button" size="sm" variant="outline" onClick={requestDocuments} disabled={!!busy || joined || !canRequest} className="border-indigo-300 text-indigo-700 hover:bg-indigo-50">
+                {spin('docs', Mail)}{candidate?.doc_collection_sent_at ? 'Send reminder' : 'Request documents'}
+              </Button>
+            )}
+          </div>
+        </Section>
+      )}
 
       <Section title="B. Employment details">
         <div className="grid md:grid-cols-3 gap-3">
