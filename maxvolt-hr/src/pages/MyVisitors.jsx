@@ -147,7 +147,8 @@ export default function MyVisitors() {
     setPassLoading(true);
     try {
       const location = locations.find(l => l.name === visitor.location_name) || null;
-      const blob = await generateVisitorPassImage(visitor, location);
+      const host = employees.find(e => e.user_id === visitor.host_user_id) || null;
+      const blob = await generateVisitorPassImage(visitor, location, host);
       setPassBlob(blob);
       setPassImageUrl(URL.createObjectURL(blob));
     } catch (e) {
@@ -394,13 +395,14 @@ export default function MyVisitors() {
 
       {qrVisitor && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={closePass}>
-          <div className="bg-white rounded-xl p-5 max-w-sm w-full text-center space-y-3" onClick={e => e.stopPropagation()}>
+          <div className="bg-white rounded-xl p-5 max-w-md w-full max-h-[92vh] flex flex-col text-center gap-3" onClick={e => e.stopPropagation()}>
             <p className="font-semibold">{qrVisitor.visitor_name}'s Visitor Pass</p>
-            <div className="flex justify-center">
+            {/* a long pass scrolls; the buttons stay in view */}
+            <div className="flex-1 min-h-0 overflow-y-auto flex justify-center items-start">
               {passLoading ? (
                 <div className="w-full h-80 bg-gray-100 rounded-lg animate-pulse flex items-center justify-center text-gray-400 text-sm">Generating pass...</div>
               ) : passImageUrl ? (
-                <img src={passImageUrl} alt="Visitor Pass" className="w-full rounded-lg border" />
+                <img src={passImageUrl} alt="Visitor Pass" className="w-full h-auto rounded-lg border" />
               ) : (
                 <VisitorQRCode value={qrVisitor.qr_code} size={220} />
               )}
