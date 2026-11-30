@@ -192,7 +192,7 @@ export default function AppTour({ user, recheckKey }) {
             top: targetRect.top - 6, left: targetRect.left - 6,
             width: targetRect.width + 12, height: targetRect.height + 12,
             boxShadow: '0 0 0 9999px rgba(15,23,42,0.72)',
-            outline: '2px solid #0A84FF',
+            outline: '2px solid #e0ae45',
           }}
         />
       ) : (
@@ -222,7 +222,7 @@ export default function AppTour({ user, recheckKey }) {
                 <ChevronLeft className="w-3.5 h-3.5" />
               </Button>
             )}
-            <Button size="sm" onClick={handleNext} className="h-8 px-3.5 bg-[#007AFF] hover:bg-[#0066D6]">
+            <Button size="sm" onClick={handleNext} className="h-8 px-3.5 bg-[#a97420] hover:bg-[#0066D6]">
               {isLast ? 'Finish' : 'Next'} {!isLast && <ChevronRight className="w-3.5 h-3.5 ml-1" />}
             </Button>
           </div>

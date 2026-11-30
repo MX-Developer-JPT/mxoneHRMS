@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -6,79 +6,80 @@
 
 @layer base {
   :root {
-    /* ── Apple System Colors — Light ────────────────────────── */
-    --background:             240 11% 96%;   /* #F2F2F7 Apple Grouped Background */
-    --foreground:             240 6%  12%;   /* #1D1D1F Apple Label */
-    --card:                     0 0% 100%;   /* #FFFFFF  Apple Secondary Background */
-    --card-foreground:        240 6%  12%;
+    /* ── Obsidian & Gold — light: warm ivory canvas, white surfaces, ink text, gold accents ── */
+    --background:              42 27% 96%;
+    --foreground:             226 30% 11%;
+    --card:                     0 0% 100%;
+    --card-foreground:        226 30% 11%;
     --popover:                  0 0% 100%;
-    --popover-foreground:     240 6%  12%;
-    --primary:                211 100% 50%;  /* #007AFF Apple Blue */
-    --primary-foreground:       0 0% 100%;
-    --secondary:              240 7%  91%;   /* #E5E5EA Apple Separator */
-    --secondary-foreground:   240 6%  12%;
-    --muted:                  240 7%  91%;
-    --muted-foreground:       240 3%  44%;   /* #6E6E73 Apple Secondary Label */
-    --accent:                 211 100% 95%;  /* Light blue tint */
-    --accent-foreground:      211 100% 38%;
-    --destructive:              3 100% 59%;  /* #FF3B30 Apple Red */
+    --popover-foreground:     226 30% 11%;
+    --primary:                225 32% 14%;
+    --primary-foreground:      42 60% 96%;
+    --secondary:               40 20% 91%;
+    --secondary-foreground:   226 30% 14%;
+    --muted:                   40 22% 93%;
+    --muted-foreground:       224 10% 42%;
+    --accent:                  42 66% 91%;
+    --accent-foreground:       32 66% 24%;
+    --destructive:              2 68% 48%;
     --destructive-foreground:   0 0% 100%;
-    --border:                 240 7%  88%;   /* #E0E0E5 */
-    --input:                  240 7%  91%;
-    --ring:                   211 100% 50%;
-    --radius:                 0.75rem;       /* 12px */
-    --chart-1:  211 100% 50%;
-    --chart-2:  142  73% 45%;
-    --chart-3:   35 100% 50%;
-    --chart-4:    3 100% 59%;
-    --chart-5:  262  80% 58%;
+    --border:                  39 20% 88%;
+    --input:                   38 18% 84%;
+    --ring:                    39 66% 48%;
+    --gold:                    39 66% 48%;
+    --radius:                 0.75rem;
+    --chart-1:  225 45% 30%;
+    --chart-2:   39 70% 50%;
+    --chart-3:  162 48% 36%;
+    --chart-4:    4 66% 52%;
+    --chart-5:  250 36% 52%;
 
-    /* Sidebar — white, Apple-style */
-    --sidebar-background:         0 0% 100%;
-    --sidebar-foreground:       240 6%  12%;
-    --sidebar-primary:          211 100% 50%;
-    --sidebar-primary-foreground:  0 0% 100%;
-    --sidebar-accent:           211 100% 95%;
-    --sidebar-accent-foreground:211 100% 38%;
-    --sidebar-border:           240 7%  91%;
-    --sidebar-ring:             211 100% 50%;
+    --sidebar-background:     227 28% 8%;
+    --sidebar-foreground:      40 20% 90%;
+    --sidebar-primary:         40 72% 58%;
+    --sidebar-primary-foreground: 227 30% 8%;
+    --sidebar-accent:         227 22% 14%;
+    --sidebar-accent-foreground: 40 72% 70%;
+    --sidebar-border:         227 18% 17%;
+    --sidebar-ring:            40 72% 58%;
   }
 
   .dark {
-    /* ── Apple System Colors — Dark ─────────────────────────── */
-    --background:             240 3%   7%;   /* #111113 Apple System BG Dark */
-    --foreground:               0 0% 100%;   /* #FFFFFF Apple Label Dark */
-    --card:                   240 3%  11%;   /* #1C1C1E Apple Secondary BG Dark */
-    --card-foreground:          0 0% 100%;
-    --popover:                240 3%  13%;
-    --popover-foreground:       0 0% 100%;
-    --primary:                211 100% 51%;  /* #0A84FF Apple Dark Blue */
-    --primary-foreground:       0 0% 100%;
-    --secondary:              240 2%  18%;   /* #2C2C2E Apple Tertiary BG Dark */
-    --secondary-foreground:     0 0% 100%;
-    --muted:                  240 2%  18%;
-    --muted-foreground:       240 3%  57%;   /* #8E8E93 Apple Secondary Label Dark */
-    --accent:                 211 100% 18%;
-    --accent-foreground:      211 100% 68%;
-    --destructive:              3 100% 59%;
+    /* ── Obsidian & Gold — dark ── */
+    --background:             226 24%  6%;
+    --foreground:              40 20% 94%;
+    --card:                   225 21% 10%;
+    --card-foreground:         40 20% 94%;
+    --popover:                225 21% 12%;
+    --popover-foreground:      40 20% 94%;
+    --primary:                 40 70% 58%;
+    --primary-foreground:     227 34%  9%;
+    --secondary:              224 16% 17%;
+    --secondary-foreground:    40 20% 94%;
+    --muted:                  224 16% 15%;
+    --muted-foreground:       222 11% 64%;
+    --accent:                  38 40% 15%;
+    --accent-foreground:       41 78% 72%;
+    --destructive:              2 72% 56%;
     --destructive-foreground:   0 0% 100%;
-    --border:                 240 3%  22%;   /* #38383A */
-    --input:                  240 2%  18%;
-    --ring:                   211 100% 51%;
-    --chart-1:  211 100% 55%;
-    --chart-2:  142  68% 52%;
-    --chart-3:   35 100% 55%;
-    --chart-4:    3  90% 62%;
-    --chart-5:  262  78% 68%;
+    --border:                 224 15% 18%;
+    --input:                  224 15% 22%;
+    --ring:                    40 70% 58%;
+    --gold:                    40 70% 58%;
+    --chart-1:  222 70% 70%;
+    --chart-2:   40 75% 60%;
+    --chart-3:  162 50% 50%;
+    --chart-4:    4 75% 64%;
+    --chart-5:  250 60% 72%;
 
-    --sidebar-background:     240 3%   9%;
-    --sidebar-foreground:       0 0% 100%;
-    --sidebar-primary:        211 100% 51%;
-    --sidebar-primary-foreground:  0 0% 100%;
-    --sidebar-accent:         211 100% 16%;
-    --sidebar-accent-foreground:211 100% 68%;
-    --sidebar-border:         240 3%  18%;
-    --sidebar-ring:           211 100% 51%;
+    --sidebar-background:     228 28%  5%;
+    --sidebar-foreground:      40 20% 90%;
+    --sidebar-primary:         40 72% 58%;
+    --sidebar-primary-foreground: 227 30% 8%;
+    --sidebar-accent:         227 20% 11%;
+    --sidebar-accent-foreground: 40 72% 70%;
+    --sidebar-border:         227 16% 13%;
+    --sidebar-ring:            40 72% 58%;
   }
 }
 
@@ -120,8 +121,8 @@
 
   body {
     @apply bg-background text-foreground;
-    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display',
-                 'Helvetica Neue', 'Inter', system-ui, sans-serif;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+    font-feature-settings: 'cv11', 'ss01';
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overscroll-behavior: none;
@@ -160,9 +161,14 @@
   }
 
   h1, h2, h3, h4, h5, h6 {
-    letter-spacing: -0.02em;
-    font-weight: 600;
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, 'Segoe UI', sans-serif;
+    letter-spacing: -0.022em;
+    font-weight: 700;
   }
+
+  ::selection { background: hsl(var(--gold) / 0.28); }
+  /* figures line up in tables and tiles */
+  table, .tabular { font-variant-numeric: tabular-nums; }
 
   .overflow-auto, .overflow-y-auto, .overflow-x-auto {
     -webkit-overflow-scrolling: touch;
@@ -174,9 +180,9 @@
     * { scrollbar-width: none; }
   }
   @media (min-width: 1024px) {
-    ::-webkit-scrollbar        { width: 4px; height: 4px; }
+    ::-webkit-scrollbar        { width: 8px; height: 8px; }
     ::-webkit-scrollbar-track  { background: transparent; }
-    ::-webkit-scrollbar-thumb  { background: hsl(var(--border)); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb  { background: hsl(var(--input)); border-radius: 99px; border: 2px solid transparent; background-clip: padding-box; }
   }
 
   button, a[href], [role="button"] {
@@ -801,3 +807,54 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* ── Premium surfaces ─────────────────────────────────────────── */
+@layer components {
+  /* the canvas behind every page: a faint gold light from the top corner */
+  .app-canvas {
+    background-color: hsl(var(--background));
+    background-image: radial-gradient(1100px 420px at 100% -8%, hsl(var(--gold) / 0.10), transparent 60%),
+                      radial-gradient(900px 380px at -10% -12%, hsl(225 45% 40% / 0.07), transparent 60%);
+    background-attachment: local;
+  }
+  /* obsidian panel with gold light: sidebar, dashboard welcome, sign-in */
+  .obsidian {
+    background-color: #0d1019;
+    background-image: radial-gradient(520px 260px at 92% -20%, rgba(224,174,69,0.22), transparent 65%),
+                      radial-gradient(420px 320px at -10% 115%, rgba(68,103,172,0.18), transparent 65%),
+                      linear-gradient(165deg, #151a28 0%, #0d1019 55%, #0a0c13 100%);
+    color: #f3efe6;
+  }
+  .gold-text {
+    background: linear-gradient(100deg, #f6dc9a 0%, #e0ae45 45%, #c9922b 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .gold-fill {
+    background-image: linear-gradient(135deg, #f1cf7e 0%, #e0ae45 42%, #c08a27 100%);
+    color: #17120a;
+  }
+  .gold-rule { height: 2px; background: linear-gradient(90deg, #e0ae45, rgba(224,174,69,0)); border: 0; }
+}
+
+/* pages that painted their own pastel backdrop now sit on the same canvas */
+.min-h-screen.bg-gradient-to-br, .min-h-screen.bg-gradient-to-b { background-image: none !important; background-color: transparent !important; }
+:where(.app-canvas) .min-h-screen.bg-gray-50, :where(.app-canvas) .min-h-screen.bg-slate-50 { background-color: transparent; }
+/* white panels built by hand get the same soft edge and depth as cards */
+:where(.app-canvas) .bg-white.rounded-xl, :where(.app-canvas) .bg-white.rounded-2xl { box-shadow: 0 1px 2px rgba(17,20,33,0.04), 0 4px 14px -6px rgba(17,20,33,0.08); }
+
+/* ── Dark surfaces follow the ink palette (these come after the older overrides, so they win) ── */
+.dark .bg-white { background-color: hsl(var(--card)) !important; }
+.dark .bg-gray-50, .dark .bg-slate-50 { background-color: hsl(224 18% 12%) !important; }
+.dark .bg-gray-100, .dark .bg-slate-100 { background-color: hsl(var(--muted)) !important; }
+.dark .bg-gray-200, .dark .bg-slate-200 { background-color: hsl(224 15% 19%) !important; }
+.dark .border-gray-100, .dark .border-gray-200, .dark .border-slate-100, .dark .border-slate-200 { border-color: hsl(var(--border)) !important; }
+.dark .hover\:bg-gray-50:hover, .dark .hover\:bg-slate-50:hover, .dark .hover\:bg-white:hover { background-color: hsl(224 16% 15%) !important; }
+.dark .min-h-screen.bg-gradient-to-br { background: transparent !important; }
+
+/* scrollbars on the obsidian panels stay quiet */
+.obsidian ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border: 2px solid transparent; background-clip: padding-box; border-radius: 99px; }
+.obsidian { scrollbar-color: rgba(255,255,255,0.16) transparent; }
+
+/* native tick boxes and radios follow the theme */
+input[type="checkbox"], input[type="radio"], progress { accent-color: hsl(var(--primary)); }

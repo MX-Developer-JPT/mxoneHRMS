@@ -9,12 +9,11 @@ import { call, dayText, timeText, dateText } from '@/components/compoff/shared';
 import { LopAlert, CompOffAlert, monthName } from '@/components/alerts/AttendanceAlerts';
 import { quickActionsFor } from '@/lib/quickActions';
 
+// each action keeps its own accent colour, on one quiet surface
 const TONE = {
-  emerald: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300', blue: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
-  violet: 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300', amber: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
-  orange: 'bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300', cyan: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300',
-  indigo: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300', pink: 'bg-pink-100 text-pink-700 dark:bg-pink-950 dark:text-pink-300',
-  teal: 'bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300', rose: 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300',
+  emerald: 'text-emerald-700 dark:text-emerald-300', blue: 'text-blue-600 dark:text-blue-300', violet: 'text-violet-700 dark:text-violet-300',
+  amber: 'text-gold-700 dark:text-gold-300', orange: 'text-orange-700 dark:text-orange-300', cyan: 'text-cyan-700 dark:text-cyan-300',
+  indigo: 'text-indigo-600 dark:text-indigo-300', pink: 'text-pink-700 dark:text-pink-300', teal: 'text-teal-700 dark:text-teal-300', rose: 'text-rose-700 dark:text-rose-300',
 };
 const VISIBLE_ACTIONS = 10;
 const ROLE_TITLE = { employee: 'My dashboard', manager: 'Team dashboard', management: 'Management dashboard', hr: 'HR dashboard', admin: 'HR & admin dashboard', recruiter: 'Recruitment dashboard', ld_trainer: 'Trainer desk', front_desk_admin: 'Front desk', gate_admin: 'Gate desk' };
@@ -22,8 +21,8 @@ const ROLE_TITLE = { employee: 'My dashboard', manager: 'Team dashboard', manage
 function Tile({ a }) {
   const Icon = a.icon;
   return (
-    <Link to={a.to} data-quick-action={a.label} className="relative flex flex-col items-center gap-1.5 rounded-xl px-1 py-2.5 text-center hover:bg-muted/70 transition-colors">
-      <span className={`relative w-10 h-10 rounded-xl flex items-center justify-center ${TONE[a.tone]}`}>
+    <Link to={a.to} data-quick-action={a.label} className="group relative flex flex-col items-center gap-2 rounded-2xl px-1 py-3 text-center transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent/50">
+      <span className={`relative w-12 h-12 rounded-2xl flex items-center justify-center border border-border/80 bg-gradient-to-b from-card to-muted shadow-sm transition-all group-hover:border-gold-400 group-hover:shadow-gold ${TONE[a.tone]}`}>
         <Icon className="w-5 h-5" />
         {a.count > 0 && <span className="absolute -top-1.5 -right-2 min-w-[20px] h-5 px-1 rounded-full bg-red-600 text-white text-[11px] font-bold flex items-center justify-center">{a.count > 99 ? '99+' : a.count}</span>}
       </span>
@@ -140,22 +139,23 @@ export default function DashboardHome({ user, children, mineFirst = false }) {
 
   return (
     <div className="space-y-4" data-testid="dashboard-home">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="obsidian relative overflow-hidden rounded-3xl px-5 py-6 md:px-8 md:py-7 flex flex-wrap items-center justify-between gap-4 shadow-xl ring-1 ring-inset ring-gold-400/20">
         <div className="min-w-0">
-          <h1 className="text-xl md:text-2xl font-bold text-foreground">{greeting}{firstName ? `, ${firstName}` : ''}</h1>
-          <p className="text-muted-foreground text-sm">{ROLE_TITLE[role] || ROLE_TITLE.employee} · {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-gold-300/80">{ROLE_TITLE[role] || ROLE_TITLE.employee}</p>
+          <h1 className="mt-1.5 text-2xl md:text-[34px] md:leading-tight font-extrabold text-white">{greeting}{firstName ? <>, <span className="gold-text">{firstName}</span></> : ''}</h1>
+          <p className="mt-1 text-white/55 text-sm">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
         </div>
         <div className="flex items-center gap-2">
           {data?.is_employee && (
-            <Link to="/MarkAttendance" className={`flex items-center gap-2.5 rounded-xl border-2 px-3.5 py-2 ${today?.check_in ? (today.in_progress ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40' : 'border-blue-400 bg-blue-50 dark:bg-blue-950/40') : 'border-amber-400 bg-amber-50 dark:bg-amber-950/40'}`}>
-              <Clock className="w-5 h-5" />
+            <Link to="/MarkAttendance" className="flex items-center gap-3 rounded-2xl bg-white/[0.07] px-4 py-3 text-white ring-1 ring-inset ring-white/15 backdrop-blur transition-colors hover:bg-white/[0.12]">
+              <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${today?.check_in ? (today.in_progress ? 'bg-emerald-400/20 text-emerald-300' : 'bg-blue-400/20 text-blue-200') : 'gold-fill'}`}><Clock className="w-5 h-5" /></span>
               <span className="text-left leading-tight">
                 <span className="block text-sm font-semibold capitalize">{todayText}</span>
-                <span className="block text-xs text-muted-foreground">{today?.check_in ? `In ${timeText(today.check_in)}${today.check_out ? ` · Out ${timeText(today.check_out)}` : ''}` : 'Tap to mark attendance'}</span>
+                <span className="block text-xs text-white/55">{today?.check_in ? `In ${timeText(today.check_in)}${today.check_out ? ` · Out ${timeText(today.check_out)}` : ''}` : 'Tap to mark attendance'}</span>
               </span>
             </Link>
           )}
-          <Button variant="ghost" size="icon" onClick={() => { load(); setVersion((v) => v + 1); }} disabled={loading} aria-label="Refresh dashboard"><RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /></Button>
+          <Button variant="ghost" size="icon" className="text-white/70 hover:bg-white/10 hover:text-gold-300" onClick={() => { load(); setVersion((v) => v + 1); }} disabled={loading} aria-label="Refresh dashboard"><RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /></Button>
         </div>
       </div>
 
@@ -176,7 +176,7 @@ export default function DashboardHome({ user, children, mineFirst = false }) {
       <Card data-testid="quick-actions">
         <CardContent className="p-2 sm:p-3">
           <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-1">
-            <h2 className="text-sm font-semibold">Quick Actions{waiting > 0 && <span data-testid="approvals" className="ml-2 font-normal text-red-600">{waiting} waiting for your approval</span>}</h2>
+            <h2 className="text-base font-bold">Quick Actions{waiting > 0 && <span data-testid="approvals" className="ml-2 font-normal text-red-600">{waiting} waiting for your approval</span>}</h2>
             {actions.length > visible.length || all ? <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setAll((v) => !v)}>{all ? 'Show fewer' : `Show all (${actions.length})`}</Button> : null}
           </div>
           <div className="grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-10 gap-1">

@@ -495,22 +495,11 @@ const frontDeskMenuGroups = [
 ];
 
 /* ── Avatar ────────────────────────────────────────────────── */
-function Avatar({ name, role, size = 'md' }) {
+function Avatar({ name, size = 'md' }) {
   const initial = (name || '?').charAt(0).toUpperCase();
-  const colors = {
-    admin:      'bg-[#AF52DE]',   // Apple purple
-    hr:         'bg-[#007AFF]',   // Apple blue
-    management: 'bg-[#34C759]',   // Apple green
-    manager:    'bg-[#34C759]',
-    gate_admin: 'bg-[#FF9500]',   // Apple orange
-    front_desk_admin: 'bg-[#FF9500]',
-    recruiter:  'bg-[#FF2D55]',   // Apple pink
-    ld_trainer: 'bg-[#5856D6]',   // Apple indigo
-  };
-  const bg   = colors[role] || 'bg-[#8E8E93]';
-  const dims  = size === 'sm' ? 'w-8 h-8 text-xs' : 'w-9 h-9 text-sm';
+  const dims  = size === 'sm' ? 'w-8 h-8 text-xs' : 'w-10 h-10 text-sm';
   return (
-    <div className={`${dims} rounded-xl ${bg} flex items-center justify-center font-semibold text-white flex-shrink-0`}>
+    <div className={`${dims} gold-fill rounded-xl flex items-center justify-center font-display font-extrabold flex-shrink-0 shadow-gold`}>
       {initial}
     </div>
   );
@@ -520,7 +509,7 @@ function Avatar({ name, role, size = 'md' }) {
 function NavSectionLabel({ label }) {
   if (!label) return null;
   return (
-    <p className="px-3 pt-4 pb-0.5 text-[10px] font-semibold tracking-widest uppercase text-[#8E8E93] dark:text-[#636366] select-none">
+    <p className="px-3 pt-5 pb-1.5 text-[10px] font-bold tracking-[0.18em] uppercase text-gold-300/60 select-none">
       {label}
     </p>
   );
@@ -534,18 +523,19 @@ function NavItem({ item, isActive, onClick }) {
       to={createPageUrl(item.page)}
       onClick={onClick}
       data-tour-page={item.page}
+      aria-current={isActive ? 'page' : undefined}
       className={`
-        flex items-center gap-2.5 px-3 py-[9px] rounded-xl text-[13.5px] font-medium
+        relative flex items-center gap-3 px-3 py-[9px] rounded-xl text-[13px] font-medium
         transition-all duration-150 select-none group
         ${isActive
-          ? 'bg-[#007AFF]/10 text-[#007AFF] dark:bg-[#0A84FF]/15 dark:text-[#0A84FF]'
-          : 'text-[#6E6E73] dark:text-[#8E8E93] hover:bg-[#F2F2F7] dark:hover:bg-white/5 hover:text-[#1D1D1F] dark:hover:text-white'
+          ? 'bg-gradient-to-r from-gold-400/20 via-gold-400/8 to-transparent text-gold-200 ring-1 ring-inset ring-gold-400/20'
+          : 'text-white/60 hover:bg-white/[0.06] hover:text-white'
         }
       `}
     >
-      <Icon className={`w-4 h-4 flex-shrink-0 transition-colors ${isActive ? 'text-[#007AFF] dark:text-[#0A84FF]' : 'text-[#8E8E93] group-hover:text-[#1D1D1F] dark:group-hover:text-white'}`} />
+      {isActive && <span aria-hidden className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-gradient-to-b from-gold-200 to-gold-500" />}
+      <Icon className={`w-4 h-4 flex-shrink-0 transition-colors ${isActive ? 'text-gold-300' : 'text-white/40 group-hover:text-gold-300'}`} />
       <span className="flex-1 truncate">{item.name}</span>
-      {isActive && <div className="w-1.5 h-1.5 rounded-full bg-[#007AFF] dark:bg-[#0A84FF] flex-shrink-0" />}
     </Link>
   );
 }
@@ -852,7 +842,7 @@ function LayoutInner({ children, currentPageName }) {
   if (!user) {
     return (
       <div className="flex items-center justify-center h-dvh bg-background">
-        <div className="w-8 h-8 border-[3px] border-[#007AFF]/20 border-t-[#007AFF] rounded-full animate-spin" />
+        <div className="w-8 h-8 border-[3px] border-gold-400/25 border-t-gold-500 rounded-full animate-spin" />
       </div>
     );
   }
@@ -1031,10 +1021,10 @@ function LayoutInner({ children, currentPageName }) {
         style={{
           paddingTop: 'env(safe-area-inset-top)',
           height: 'calc(3rem + env(safe-area-inset-top))',
-          background: resolvedTheme === 'dark' ? 'rgba(28,28,30,0.85)' : 'rgba(242,242,247,0.85)',
+          background: resolvedTheme === 'dark' ? 'rgba(12,15,23,0.88)' : 'rgba(247,245,240,0.88)',
           backdropFilter: 'saturate(180%) blur(20px)',
           WebkitBackdropFilter: 'saturate(180%) blur(20px)',
-          borderBottom: resolvedTheme === 'dark' ? '0.5px solid rgba(255,255,255,0.12)' : '0.5px solid rgba(0,0,0,0.12)',
+          borderBottom: resolvedTheme === 'dark' ? '1px solid rgba(224,174,69,0.18)' : '1px solid rgba(169,116,32,0.18)',
         }}
       >
         {/* Left: Back button or Logo */}
@@ -1043,7 +1033,7 @@ function LayoutInner({ children, currentPageName }) {
             <button
               onClick={() => navigate(-1)}
               style={{ minWidth: 44, minHeight: 44 }}
-              className="flex items-center gap-0.5 -ml-2 text-[#007AFF] dark:text-[#0A84FF] font-medium text-[17px]"
+              className="flex items-center gap-0.5 -ml-2 text-gold-700 dark:text-gold-300 font-medium text-[17px]"
               aria-label="Go back"
             >
               <ArrowLeft className="w-5 h-5" strokeWidth={2.5} />
@@ -1056,7 +1046,7 @@ function LayoutInner({ children, currentPageName }) {
         </div>
 
         {/* Center: Page title */}
-        <span className="font-semibold text-[17px] text-[#1D1D1F] dark:text-white tracking-[-0.02em] truncate max-w-[40vw] text-center">
+        <span className="font-display font-bold text-[17px] text-foreground tracking-[-0.02em] truncate max-w-[40vw] text-center">
           {currentPageName?.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2') || 'Home'}
         </span>
 
@@ -1068,27 +1058,27 @@ function LayoutInner({ children, currentPageName }) {
 
       {/* ── Desktop Sidebar — Apple macOS style ─────────────── */}
       <aside
-        className="hidden lg:flex flex-col flex-shrink-0 w-60 bg-white dark:bg-[#111113] border-r border-[#E0E0E5] dark:border-[#38383A]"
+        className="obsidian hidden lg:flex flex-col flex-shrink-0 w-64 border-r border-white/[0.06]"
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
         {/* Brand */}
-        <div className="flex items-center gap-3 px-5 py-4 border-b border-[#E0E0E5] dark:border-[#38383A]">
-          <div className="w-8 h-8 rounded-lg overflow-hidden flex-shrink-0 bg-white shadow-apple-sm">
+        <div className="flex items-center gap-3 px-5 pt-5 pb-4">
+          <div className="w-11 h-11 rounded-xl overflow-hidden flex-shrink-0 bg-white p-0.5 ring-1 ring-gold-400/50 shadow-gold">
             <img src="/favicon.svg?v=7" alt="MaxVolt" className="w-full h-full object-contain" />
           </div>
           <div className="min-w-0">
-            <p className="font-semibold text-[13px] text-[#1D1D1F] dark:text-white truncate leading-none">Maxvolt One</p>
-            <p className="text-[10px] text-[#6E6E73] dark:text-[#8E8E93] mt-1 leading-tight">{TAGLINE}</p>
+            <p className="font-display font-extrabold text-[17px] text-white truncate leading-none">Maxvolt <span className="gold-text">One</span></p>
+            <p className="text-[10px] text-white/45 mt-1.5 leading-tight">{TAGLINE}</p>
           </div>
         </div>
 
         {/* User card */}
-        <div className="px-3 py-3 border-b border-[#E0E0E5] dark:border-[#38383A]">
-          <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-[#F2F2F7] dark:bg-white/5">
+        <div className="px-3 pb-2">
+          <div className="flex items-center gap-3 px-3 py-2.5 rounded-2xl bg-white/[0.05] ring-1 ring-inset ring-white/10">
             <Avatar name={displayName} role={userRole} />
             <div className="flex-1 min-w-0">
-              <p className="font-semibold text-[13px] text-[#1D1D1F] dark:text-white truncate leading-tight">{displayName}</p>
-              <p className="text-[11px] text-[#6E6E73] dark:text-[#8E8E93] capitalize mt-0.5 leading-none">
+              <p className="font-semibold text-[13px] text-white truncate leading-tight">{displayName}</p>
+              <p className="text-[11px] text-gold-300/80 capitalize mt-1 leading-none">
                 {userRole?.replace(/_/g, ' ')}
               </p>
             </div>
@@ -1096,21 +1086,21 @@ function LayoutInner({ children, currentPageName }) {
         </div>
 
         {/* Search */}
-        <div className="px-3 py-2 border-b border-[#E0E0E5] dark:border-[#38383A]">
+        <div className="px-3 py-2 border-b border-white/[0.07]">
           <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#8E8E93]" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-white/35" />
             <input
               type="text"
               value={menuSearch}
               onChange={e => setMenuSearch(e.target.value)}
               placeholder="Search menu…"
-              className="w-full pl-7 pr-3 py-1.5 text-[12.5px] rounded-lg bg-[#F2F2F7] dark:bg-white/5 border-none outline-none text-[#1D1D1F] dark:text-white placeholder-[#8E8E93] focus:ring-1 focus:ring-[#007AFF]/30"
+              className="w-full pl-9 pr-3 py-2 text-[12.5px] rounded-xl bg-white/[0.06] border-none outline-none text-white placeholder-white/35 focus:ring-2 focus:ring-gold-400/40"
             />
           </div>
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto px-2 py-2">
+        <nav className="flex-1 overflow-y-auto px-3 py-2">
           {filteredMenuGroups(menuSearch).map((group, gi) => (
             <div key={gi}>
               <NavSectionLabel label={group.label} />
@@ -1127,13 +1117,13 @@ function LayoutInner({ children, currentPageName }) {
             </div>
           ))}
           {menuSearch && filteredMenuGroups(menuSearch).length === 0 && (
-            <p className="px-3 py-4 text-xs text-[#8E8E93] text-center">No results for "{menuSearch}"</p>
+            <p className="px-3 py-4 text-xs text-white/40 text-center">No results for "{menuSearch}"</p>
           )}
         </nav>
 
         {/* Footer */}
         <div
-          className="px-2 py-2 border-t border-[#E0E0E5] dark:border-[#38383A] space-y-0.5"
+          className="px-3 py-2 border-t border-white/[0.07] space-y-0.5"
           style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 0.5rem)' }}
         >
           <div className="px-1 flex justify-end mb-1" data-tour="notif-bell">
@@ -1142,21 +1132,21 @@ function LayoutInner({ children, currentPageName }) {
           <button
             data-tour="theme-toggle"
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            className="w-full flex items-center gap-2.5 px-3 py-[9px] rounded-xl text-[13.5px] font-medium text-[#6E6E73] dark:text-[#8E8E93] hover:bg-[#F2F2F7] dark:hover:bg-white/5 hover:text-[#1D1D1F] dark:hover:text-white transition-colors"
+            className="w-full flex items-center gap-3 px-3 py-[9px] rounded-xl text-[13px] font-medium text-white/60 hover:bg-white/[0.06] hover:text-white transition-colors"
           >
             {theme === 'dark'
-              ? <><Sun  className="w-4 h-4 flex-shrink-0 text-[#FF9500]" /><span>Light Mode</span></>
-              : <><Moon className="w-4 h-4 flex-shrink-0 text-[#007AFF]" /><span>Dark Mode</span></>
+              ? <><Sun  className="w-4 h-4 flex-shrink-0 text-gold-300" /><span>Light Mode</span></>
+              : <><Moon className="w-4 h-4 flex-shrink-0 text-gold-300" /><span>Dark Mode</span></>
             }
           </button>
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-2.5 px-3 py-[9px] rounded-xl text-[13.5px] font-medium text-[#FF3B30] hover:bg-[#FF3B30]/8 transition-colors"
+            className="w-full flex items-center gap-3 px-3 py-[9px] rounded-xl text-[13px] font-medium text-red-300 hover:bg-red-500/10 transition-colors"
           >
             <LogOut className="w-4 h-4 flex-shrink-0" />
             <span>Sign out</span>
           </button>
-          <div className="px-3 pt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-[#8E8E93]">
+          <div className="px-3 pt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-white/35">
             <a href="/PrivacyPolicy" target="_blank" rel="noreferrer" className="hover:underline">Privacy</a>
             <span>·</span>
             <a href="/TermsOfService" target="_blank" rel="noreferrer" className="hover:underline">Terms</a>
@@ -1178,7 +1168,7 @@ function LayoutInner({ children, currentPageName }) {
       <div className="flex-1 min-h-0 flex flex-col lg:contents">
       <div
         ref={contentRef}
-        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-background overscroll-y-contain"
+        className="app-canvas flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain"
         style={{ WebkitOverflowScrolling: 'touch' }}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
@@ -1192,7 +1182,7 @@ function LayoutInner({ children, currentPageName }) {
           className="lg:hidden overflow-hidden flex items-center justify-center gap-2 transition-all duration-200"
           style={{ height: isRefreshing ? 36 : pullDistance > 0 ? pullDistance : 0 }}
         >
-          <svg className={`w-4 h-4 text-[#007AFF] ${isRefreshing ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className={`w-4 h-4 text-gold-600 ${isRefreshing ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
               d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
@@ -1244,7 +1234,7 @@ function LayoutInner({ children, currentPageName }) {
               // visual-viewport inset so the sheet sits flush to the true
               // bottom of the screen.
               bottom: 'var(--vv-bottom-inset, 0px)',
-              background: theme === 'dark' ? 'rgba(28,28,30,0.96)' : 'rgba(242,242,247,0.96)',
+              background: theme === 'dark' ? 'rgba(15,18,27,0.97)' : 'rgba(249,247,242,0.97)',
               backdropFilter: 'saturate(180%) blur(40px)',
               WebkitBackdropFilter: 'saturate(180%) blur(40px)',
               maxHeight: '85dvh',
@@ -1253,49 +1243,49 @@ function LayoutInner({ children, currentPageName }) {
           >
             {/* Drag handle */}
             <div className="flex-shrink-0 flex justify-center pt-3 pb-1">
-              <div className="w-9 h-1 rounded-full bg-[#8E8E93]/35" />
+              <div className="w-9 h-1 rounded-full bg-muted-foreground/35" />
             </div>
 
             {/* Sheet header */}
-            <div className="flex-shrink-0 flex items-center justify-between px-5 py-2 border-b border-[#E0E0E5]/80 dark:border-white/10">
+            <div className="flex-shrink-0 flex items-center justify-between px-5 py-2 border-b border-border">
               <div className="flex items-center gap-2.5">
                 <Avatar name={displayName} role={userRole} size="sm" />
                 <div>
-                  <p className="font-semibold text-[14px] text-[#1D1D1F] dark:text-white leading-tight">{displayName}</p>
-                  <p className="text-[11px] text-[#6E6E73] dark:text-[#8E8E93] capitalize">{userRole?.replace(/_/g, ' ')}</p>
+                  <p className="font-semibold text-[14px] text-foreground leading-tight">{displayName}</p>
+                  <p className="text-[11px] text-muted-foreground capitalize">{userRole?.replace(/_/g, ' ')}</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-                  className="w-9 h-9 rounded-full bg-[#E5E5EA] dark:bg-white/10 flex items-center justify-center"
+                  className="w-9 h-9 rounded-full bg-muted flex items-center justify-center"
                   aria-label="Toggle theme"
                 >
                   {theme === 'dark'
-                    ? <Sun className="w-4 h-4 text-[#FF9500]" />
-                    : <Moon className="w-4 h-4 text-[#007AFF]" />
+                    ? <Sun className="w-4 h-4 text-gold-500" />
+                    : <Moon className="w-4 h-4 text-gold-600" />
                   }
                 </button>
                 <button
                   onClick={() => { setMoreSheetOpen(false); setSheetSearch(''); }}
-                  className="w-9 h-9 rounded-full bg-[#E5E5EA] dark:bg-white/10 flex items-center justify-center"
+                  className="w-9 h-9 rounded-full bg-muted flex items-center justify-center"
                   aria-label="Close"
                 >
-                  <X className="w-4 h-4 text-[#6E6E73] dark:text-[#8E8E93]" />
+                  <X className="w-4 h-4 text-muted-foreground" />
                 </button>
               </div>
             </div>
 
             {/* Sheet search */}
-            <div className="flex-shrink-0 px-4 py-2 border-b border-[#E0E0E5]/80 dark:border-white/10">
+            <div className="flex-shrink-0 px-4 py-2 border-b border-border">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8E8E93]" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <input
                   type="text"
                   value={sheetSearch}
                   onChange={e => setSheetSearch(e.target.value)}
                   placeholder="Search menu…"
-                  className="w-full pl-9 pr-3 py-2 text-[14px] rounded-xl bg-[#E5E5EA]/60 dark:bg-white/5 border-none outline-none text-[#1D1D1F] dark:text-white placeholder-[#8E8E93] focus:ring-1 focus:ring-[#007AFF]/30"
+                  className="w-full pl-9 pr-3 py-2 text-[14px] rounded-xl bg-muted border-none outline-none text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-gold-400/40"
                 />
               </div>
             </div>
@@ -1305,7 +1295,7 @@ function LayoutInner({ children, currentPageName }) {
               {filteredMenuGroups(sheetSearch).map((group, gi) => (
                 <div key={gi}>
                   {group.label ? (
-                    <p className="px-3 pt-4 pb-1 text-[11px] font-semibold tracking-widest uppercase text-[#8E8E93] select-none">
+                    <p className="px-3 pt-4 pb-1 text-[11px] font-semibold tracking-widest uppercase text-muted-foreground select-none">
                       {group.label}
                     </p>
                   ) : null}
@@ -1322,17 +1312,17 @@ function LayoutInner({ children, currentPageName }) {
                             flex items-center gap-3 px-3.5 py-3 rounded-xl text-[15px] font-medium select-none
                             transition-colors duration-150
                             ${isActive
-                              ? 'bg-[#007AFF]/10 text-[#007AFF]'
-                              : 'text-[#1D1D1F] dark:text-white hover:bg-[#E5E5EA]/60 dark:hover:bg-white/5'
+                              ? 'bg-accent text-accent-foreground'
+                              : 'text-foreground hover:bg-muted'
                             }
                           `}
                           style={{ minHeight: 48 }}
                         >
-                          <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${isActive ? 'bg-[#007AFF]' : 'bg-[#E5E5EA] dark:bg-white/5'}`}>
-                            <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-[#6E6E73] dark:text-[#8E8E93]'}`} />
+                          <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${isActive ? 'gold-fill' : 'bg-muted'}`}>
+                            <Icon className={`w-4 h-4 ${isActive ? 'text-ink-950' : 'text-muted-foreground'}`} />
                           </div>
                           <span className="flex-1">{item.name}</span>
-                          {isActive && <div className="w-2 h-2 rounded-full bg-[#007AFF]" />}
+                          {isActive && <div className="w-2 h-2 rounded-full bg-gold-500" />}
                         </Link>
                       );
                     })}
@@ -1340,12 +1330,12 @@ function LayoutInner({ children, currentPageName }) {
                 </div>
               ))}
               {sheetSearch && filteredMenuGroups(sheetSearch).length === 0 && (
-                <p className="py-6 text-sm text-[#8E8E93] text-center">No results for "{sheetSearch}"</p>
+                <p className="py-6 text-sm text-muted-foreground text-center">No results for "{sheetSearch}"</p>
               )}
             </nav>
 
             {/* Sheet footer — flex-shrink-0 keeps Sign out + policy links pinned */}
-            <div className="flex-shrink-0 px-3 py-2 border-t border-[#E0E0E5]/80 dark:border-white/10">
+            <div className="flex-shrink-0 px-3 py-2 border-t border-border">
               <button
                 onClick={handleLogout}
                 className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-[15px] font-medium text-[#FF3B30] hover:bg-[#FF3B30]/8 transition-colors"
@@ -1356,7 +1346,7 @@ function LayoutInner({ children, currentPageName }) {
                 </div>
                 Sign out
               </button>
-              <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 pt-2 text-[11px] text-[#8E8E93]">
+              <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 pt-2 text-[11px] text-muted-foreground">
                 <a href="/PrivacyPolicy" target="_blank" rel="noreferrer" className="hover:underline">Privacy Policy</a>
                 <span>·</span>
                 <a href="/TermsOfService" target="_blank" rel="noreferrer" className="hover:underline">Terms of Service</a>
@@ -1379,7 +1369,7 @@ function LayoutInner({ children, currentPageName }) {
           at the end of a `height: 100dvh` column already tracks the real
           visible bottom edge without needing a manual offset. */}
       <nav
-        className="lg:hidden flex-shrink-0 bg-white dark:bg-[#1C1C1E] border-t border-black/10 dark:border-white/10"
+        className="lg:hidden flex-shrink-0 bg-card border-t border-border shadow-[0_-8px_24px_-16px_rgba(17,20,33,0.25)]"
         style={{
           paddingBottom: 'env(safe-area-inset-bottom)',
         }}
@@ -1402,15 +1392,10 @@ function LayoutInner({ children, currentPageName }) {
                 className="flex-1 flex flex-col items-center gap-0.5 py-1 select-none"
                 style={{ minHeight: 44 }}
               >
-                <Icon
-                  className="w-6 h-6 transition-colors duration-150"
-                  style={{ color: isActive ? '#007AFF' : '#8E8E93' }}
-                  strokeWidth={isActive ? 2 : 1.75}
-                />
-                <span
-                  className="text-[10px] font-medium leading-none transition-colors duration-150"
-                  style={{ color: isActive ? '#007AFF' : '#8E8E93' }}
-                >
+                <span className={`flex items-center justify-center h-7 w-12 rounded-full transition-all ${isActive ? 'gold-fill shadow-gold' : 'text-muted-foreground'}`}>
+                  <Icon className="w-5 h-5" strokeWidth={isActive ? 2.2 : 1.75} />
+                </span>
+                <span className={`text-[10px] font-semibold leading-none ${isActive ? 'text-foreground' : 'text-muted-foreground'}`}>
                   {item.label}
                 </span>
               </Link>
@@ -1424,15 +1409,10 @@ function LayoutInner({ children, currentPageName }) {
             style={{ minHeight: 44 }}
             aria-label="More"
           >
-            <Menu
-              className="w-6 h-6 transition-colors duration-150"
-              style={{ color: moreSheetOpen || (!currentTabActive && currentPageName !== 'Dashboard') ? '#007AFF' : '#8E8E93' }}
-              strokeWidth={1.75}
-            />
-            <span
-              className="text-[10px] font-medium leading-none"
-              style={{ color: moreSheetOpen || (!currentTabActive && currentPageName !== 'Dashboard') ? '#007AFF' : '#8E8E93' }}
-            >
+            <span className={`flex items-center justify-center h-7 w-12 rounded-full transition-all ${moreSheetOpen || (!currentTabActive && currentPageName !== 'Dashboard') ? 'gold-fill shadow-gold' : 'text-muted-foreground'}`}>
+              <Menu className="w-5 h-5" strokeWidth={1.9} />
+            </span>
+            <span className={`text-[10px] font-semibold leading-none ${moreSheetOpen || (!currentTabActive && currentPageName !== 'Dashboard') ? 'text-foreground' : 'text-muted-foreground'}`}>
               More
             </span>
           </button>

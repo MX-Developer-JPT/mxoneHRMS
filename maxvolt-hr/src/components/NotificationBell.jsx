@@ -70,7 +70,7 @@ export default function NotificationBell({ placement = 'header' }) {
     <div className="relative" ref={ref}>
       <button
         onClick={() => { setOpen(!open); if (!open) load(); }}
-        className="relative flex items-center justify-center w-9 h-9 rounded-xl text-[#6E6E73] dark:text-white/70 hover:text-[#1D1D1F] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+        className={`relative flex items-center justify-center w-9 h-9 rounded-xl transition-colors ${placement === 'sidebar' ? 'text-white/60 hover:text-gold-300 hover:bg-white/10' : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'}`}
         aria-label="Notifications"
       >
         <Bell className="w-4 h-4" />

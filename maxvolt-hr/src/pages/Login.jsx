@@ -31,41 +31,45 @@ export default function Login() {
 
   return (
     <div
-      className="min-h-dvh flex flex-col items-center justify-center bg-background px-5 relative overflow-hidden"
-      style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}
+      className="app-canvas min-h-dvh flex flex-col lg:flex-row relative"
+      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
-      {/* Background gradient blobs */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden>
-        <div className="absolute -top-32 -right-32 w-72 h-72 rounded-full bg-indigo-600/10 dark:bg-indigo-500/10 blur-3xl" />
-        <div className="absolute -bottom-32 -left-32 w-72 h-72 rounded-full bg-violet-600/10 dark:bg-violet-500/10 blur-3xl" />
-      </div>
-
       {/* Theme toggle */}
       <button
         onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-        className="fixed top-4 right-4 p-2.5 rounded-xl border border-border bg-card/90 backdrop-blur-sm hover:bg-muted transition-colors press-scale shadow-sm"
+        className="fixed top-4 right-4 z-20 p-2.5 rounded-xl border border-border bg-card/90 backdrop-blur-sm hover:bg-muted transition-colors shadow-sm"
         style={{ marginTop: 'env(safe-area-inset-top)' }}
         aria-label="Toggle theme"
       >
-        {theme === "dark"
-          ? <Sun  className="w-4 h-4 text-amber-500" />
-          : <Moon className="w-4 h-4 text-indigo-500" />
-        }
+        {theme === "dark" ? <Sun className="w-4 h-4 text-gold-300" /> : <Moon className="w-4 h-4 text-gold-700" />}
       </button>
 
-      <div className="w-full max-w-sm relative z-10">
-        {/* Brand header */}
-        <div className="text-center mb-8">
-          <div className="inline-block bg-white rounded-2xl px-6 py-3 shadow-sm mb-5">
-            <img src="/maxvolt-logo.jpg?v=8" alt="Maxvolt One" className="h-24 w-auto object-contain" />
-          </div>
-          <h1 className="text-2xl font-extrabold text-foreground tracking-tight">Welcome back</h1>
-          <p className="text-muted-foreground mt-1.5 text-sm font-medium">Sign in to Maxvolt One</p>
-          <p className="mt-2 text-xs font-semibold tracking-wide text-muted-foreground/80">{TAGLINE}</p>
+      {/* Brand panel */}
+      <aside className="obsidian relative overflow-hidden flex flex-col items-center text-center lg:items-start lg:text-left justify-between gap-8 px-8 pt-10 pb-14 lg:w-[46%] lg:min-h-dvh lg:p-14 xl:p-20"
+        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 2.5rem)' }}>
+        <div className="flex items-center gap-3">
+          <img src="/maxvolt-logo.jpg?v=8" alt="Maxvolt One" className="h-14 w-14 lg:h-16 lg:w-16 rounded-2xl bg-white p-1 object-contain ring-1 ring-gold-400/60 shadow-gold" />
+          <span className="font-display text-2xl font-extrabold">Maxvolt <span className="gold-text">One</span></span>
         </div>
+        <div className="max-w-md">
+          <p className="font-display text-3xl lg:text-5xl font-extrabold leading-[1.12] tracking-tight">Your work day,<br /><span className="gold-text">beautifully organised.</span></p>
+          <hr className="gold-rule mt-6 w-40 mx-auto lg:mx-0" />
+          <p className="mt-5 hidden lg:block text-[15px] leading-relaxed text-white/60">Attendance, leave, payroll, performance and learning — one secure place for everyone at Maxvolt.</p>
+          <ul className="mt-8 hidden lg:grid grid-cols-2 gap-3 text-sm text-white/75">
+            {["Mark attendance", "Apply for leave", "Payslips & letters", "Goals & learning"].map((x) => (
+              <li key={x} className="flex items-center gap-2.5 rounded-xl bg-white/[0.05] px-3.5 py-3 ring-1 ring-inset ring-white/10"><span className="h-1.5 w-1.5 rounded-full bg-gold-400" />{x}</li>
+            ))}
+          </ul>
+        </div>
+        <p className="hidden lg:block text-xs tracking-wide text-white/40">{TAGLINE} · Maxvolt Energy Industries Limited</p>
+      </aside>
 
+      <main className="flex-1 flex flex-col items-center justify-center px-5 pb-8 lg:py-12">
+      <div className="w-full max-w-md relative z-10 -mt-8 lg:mt-0">
         {/* Card */}
-        <div className="bg-card rounded-2xl border border-border shadow-sm p-6">
+        <div className="bg-card rounded-3xl border border-border/70 shadow-xl p-7 sm:p-9">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">Welcome back</h1>
+          <p className="text-muted-foreground mt-1.5 mb-7 text-sm">Sign in to Maxvolt One</p>
           {/* Error */}
           {error && (
             <div className="mb-5 px-4 py-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-sm font-medium flex items-start gap-2">
@@ -89,7 +93,7 @@ export default function Login() {
                   placeholder="you@maxvolt.in"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="pl-10 h-12 rounded-xl border-border bg-muted/40 focus:bg-card transition-colors text-base"
+                  className="pl-10 h-12 rounded-xl bg-muted/40 focus:bg-card transition-colors text-base"
                   required
                 />
               </div>
@@ -101,7 +105,7 @@ export default function Login() {
                 <Label htmlFor="password" className="text-sm font-semibold text-foreground">Password</Label>
                 <Link
                   to="/forgot-password"
-                  className="text-xs text-primary font-semibold hover:underline underline-offset-2"
+                  className="text-xs text-gold-700 dark:text-gold-300 font-semibold hover:underline underline-offset-2"
                 >
                   Forgot password?
                 </Link>
@@ -115,7 +119,7 @@ export default function Login() {
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="pl-10 pr-11 h-12 rounded-xl border-border bg-muted/40 focus:bg-card transition-colors text-base"
+                  className="pl-10 pr-11 h-12 rounded-xl bg-muted/40 focus:bg-card transition-colors text-base"
                   required
                 />
                 <button
@@ -133,7 +137,7 @@ export default function Login() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-12 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/30 hover:shadow-indigo-500/40 hover:opacity-95 active:scale-[0.98] transition-all duration-150 disabled:opacity-60 disabled:cursor-not-allowed press-scale"
+              className="gold-fill w-full h-12 rounded-xl font-display font-bold text-sm flex items-center justify-center gap-2 shadow-gold hover:brightness-105 active:scale-[0.98] transition-all duration-150 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {loading ? (
                 <><Loader2 className="w-4 h-4 animate-spin" /> Signing in…</>
@@ -163,6 +167,7 @@ export default function Login() {
           Maxvolt Energy Industries Limited
         </p>
       </div>
+      </main>
     </div>
   );
 }
