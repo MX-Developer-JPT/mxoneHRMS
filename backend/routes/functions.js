@@ -12854,7 +12854,7 @@ router.post('/:name', async (req, res) => {
       if (cand.offer_status === 'accepted') return res.json({ success: false, error: 'Already accepted.' });
 
       const now = new Date().toISOString();
-      const nowStr = new Date().toLocaleString('en-IN');
+      const nowStr = `${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST`;
 
       let consentPdfUrl = null, consentPdfBase64 = null;
       try {

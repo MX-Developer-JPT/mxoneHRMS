@@ -31,6 +31,14 @@ export const safeDate = (dateStr, fmt = 'MMM d, yyyy') => {
   try { const d = parseTs(dateStr); return isValid(d) ? format(d, fmt) : '—'; } catch { return '—'; }
 };
 
+// For times the server stamps in real UTC (offer history, audit trail, document requests) — not the "IST digits" records
+// above. Shows them in Indian time on any device.
+export const serverDate = (ts, withTime = false) => {
+  const d = ts ? new Date(ts) : null;
+  if (!d || Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', ...(withTime ? { hour: 'numeric', minute: '2-digit', hour12: true } : {}) });
+};
+
 export const safeTime = (ts) => {
   if (!ts) return '—';
   try {

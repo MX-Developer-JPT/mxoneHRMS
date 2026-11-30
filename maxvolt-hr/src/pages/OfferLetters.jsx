@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import { safeDate } from '@/lib/dateUtils';
+import { safeDate, serverDate } from '@/lib/dateUtils';
 import {
   FileCheck, Mail, Phone, Loader2, Send, CalendarCheck, Copy, RefreshCw,
   Search, Users, CheckCircle2, Clock, XCircle, FileText, Building2, MapPin, User,
@@ -106,7 +106,7 @@ function CandidateDocReviewDialog({ candidate, onClose, onRefresh, onRemind, rem
                   <p className="text-xs text-red-600 mt-1">Reason: {d.rejection_reason}</p>
                 )}
                 {d.status === 'verified' && d.verified_by_name && (
-                  <p className="text-xs text-gray-400 mt-1">Verified by {d.verified_by_name} · {d.verified_at ? safeDate(d.verified_at, 'dd MMM yyyy') : ''}</p>
+                  <p className="text-xs text-gray-400 mt-1">Verified by {d.verified_by_name} · {d.verified_at ? serverDate(d.verified_at) : ''}</p>
                 )}
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">
@@ -415,15 +415,15 @@ export default function OfferLetters() {
 
                           {c.offer_accepted_at && (
                             <p className="text-xs text-emerald-600">
-                              Accepted on {safeDate(c.offer_accepted_at, 'dd MMM yyyy, hh:mm a')}
+                              Accepted on {serverDate(c.offer_accepted_at, true)}
                               {c.offer_parent_name && ` · S/D of ${c.offer_parent_name}`}
                               {c.offer_contact && ` · ${c.offer_contact}`}
                             </p>
                           )}
                           {c.offer_letter_date && c.status === 'offered' && (
                             <p className="text-xs text-teal-600">
-                              Offer sent on {safeDate(c.offer_letter_date, 'dd MMM yyyy')}
-                              {c.offer_valid_till && ` · Valid till ${safeDate(c.offer_valid_till, 'dd MMM yyyy')}`}
+                              Offer sent on {serverDate(c.offer_letter_date)}
+                              {c.offer_valid_till && ` · Valid till ${serverDate(c.offer_valid_till)}`}
                             </p>
                           )}
                           {c.offer_ref && (

@@ -7,7 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { Loader2, Send, Eye, Save, FileDown, Download, Copy, CheckCircle2, Plus, X, History, Paperclip, ClipboardList, Mail } from 'lucide-react';
 import { openPdfBlob } from '@/utils/letterhead';
-import { safeDate } from '@/lib/dateUtils';
+import { serverDate } from '@/lib/dateUtils';
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-IN');
 const EMAIL = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[A-Za-z]{2,}$/;
@@ -262,7 +262,7 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-gray-600 flex-1 min-w-[16rem]">
               {candidate?.doc_collection_sent_at
-                ? <>Last requested on {new Date(candidate.doc_collection_sent_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })} · <b className="capitalize">{String(candidate.doc_collection_status || 'pending').replace(/_/g, ' ')}</b>. {verified ? 'All documents are verified.' : 'Check them with “Review Documents” on the candidate’s row.'}</>
+                ? <>Last requested on {serverDate(candidate.doc_collection_sent_at, true)} · <b className="capitalize">{String(candidate.doc_collection_status || 'pending').replace(/_/g, ' ')}</b>. {verified ? 'All documents are verified.' : 'Check them with “Review Documents” on the candidate’s row.'}</>
                 : <>Emails the candidate a secure link to send salary slips, bank statements and Aadhaar. The HR addresses set in the Admin Panel are copied. Only the name, email and contact number are needed.</>}
             </p>
             {!verified && (
@@ -382,7 +382,7 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
         {history.length === 0 ? <p className="p-3 text-xs text-gray-400">Nothing generated or sent yet.</p> : history.map((h) => (
           <div key={h.id} className="px-3 py-2 border-t flex items-center gap-3 text-xs">
             <span className={`px-2 py-0.5 rounded-full capitalize ${h.status === 'sent' ? 'bg-green-100 text-green-700' : h.status === 'failed' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600'}`}>{h.status}</span>
-            <span className="flex-1 min-w-0">v{h.version} · {safeDate(h.created_at, 'dd MMM yyyy, h:mm a')} · ₹{fmt(h.annual_ctc)} · {h.by_name}{h.recipient_email ? ` · to ${h.recipient_email}` : ''}{h.error ? ` · ${h.error}` : ''}</span>
+            <span className="flex-1 min-w-0">v{h.version} · {serverDate(h.created_at, true)} · ₹{fmt(h.annual_ctc)} · {h.by_name}{h.recipient_email ? ` · to ${h.recipient_email}` : ''}{h.error ? ` · ${h.error}` : ''}</span>
             {h.has_pdf && <button type="button" onClick={() => download(h.id)} className="text-blue-600 flex items-center gap-1"><Download className="w-3 h-3" />PDF</button>}
           </div>
         ))}
@@ -391,7 +391,7 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
         <details className="border rounded-lg">
           <summary className="px-3 py-2 text-xs font-semibold text-gray-600 bg-gray-50 cursor-pointer"><ClipboardList className="w-3.5 h-3.5 inline mr-1.5" />Audit trail ({audit.length})</summary>
           {audit.map((a) => (
-            <p key={a.id} className="px-3 py-1.5 border-t text-xs text-gray-600"><b>{ACTIONS[a.action] || a.action}</b> · {a.by_name || '—'} · {safeDate(a.at, 'dd MMM yyyy, h:mm a')}
+            <p key={a.id} className="px-3 py-1.5 border-t text-xs text-gray-600"><b>{ACTIONS[a.action] || a.action}</b> · {a.by_name || '—'} · {serverDate(a.at, true)}
               {a.fields?.length ? ` · changed: ${a.fields.map((f) => f.replace(/_/g, ' ')).join(', ')}` : ''}{a.recipient_email ? ` · to ${a.recipient_email}` : ''}{a.employee_code ? ` · ${a.employee_code}` : ''}{a.override_reason ? ` · documents not verified: ${a.override_reason}` : ''}{a.reason ? ` · ${a.reason}` : ''}{a.error ? ` · ${a.error}` : ''}</p>
           ))}
         </details>
