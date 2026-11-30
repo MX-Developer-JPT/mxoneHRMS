@@ -2824,6 +2824,11 @@ router.post('/:name', async (req, res) => {
     const { handleDashboard } = await import('./dashboard.js');
     return await handleDashboard(name, p, cu, res);
   }
+  // KRA Management (routes/kra.js) — every kr_* function
+  if (name.startsWith('kr_')) {
+    const { handleKra } = await import('./kra.js');
+    return await handleKra(name, p, cu, res);
+  }
   if (name.startsWith('rg_')) {
     const { handleRegularisationAdmin } = await import('./regularisationAdmin.js');
     return await handleRegularisationAdmin(name, p, cu, res);

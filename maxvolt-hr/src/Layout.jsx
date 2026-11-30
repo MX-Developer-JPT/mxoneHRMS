@@ -72,6 +72,7 @@ const employeeMenuGroups = [
   ]},
   { label: 'Career & Learning', items: [
     { name: 'My Performance',  icon: Target,          page: 'PerformanceManagement' },
+    { name: 'KRA Management', icon: Target, page: 'KRAManagement' },
     { name: 'Appraisal', icon: ClipboardCheck, page: 'Appraisal' },
     { name: 'My Training',     icon: GraduationCap,   page: 'MyTraining' },
     { name: 'My Learning',   icon: GraduationCap,   page: 'MyLearning' },
@@ -156,6 +157,7 @@ const managementMenuGroups = [
     { name: 'My Documents',             icon: FolderOpen,      page: 'Documents' },
     { name: 'Expenses',                 icon: DollarSign,      page: 'Reimbursements' },
     { name: 'My Performance',           icon: Target,          page: 'PerformanceManagement' },
+    { name: 'KRA Management', icon: Target, page: 'KRAManagement' },
     { name: 'Appraisal', icon: ClipboardCheck, page: 'Appraisal' },
     { name: 'My Training',              icon: GraduationCap,   page: 'MyTraining' },
     { name: 'My Learning',   icon: GraduationCap,   page: 'MyLearning' },
@@ -228,6 +230,7 @@ const managerMenuGroups = [
     { name: 'My Documents',             icon: FolderOpen,      page: 'Documents' },
     { name: 'Expenses',                 icon: DollarSign,      page: 'Reimbursements' },
     { name: 'My Performance',           icon: Target,          page: 'PerformanceManagement' },
+    { name: 'KRA Management', icon: Target, page: 'KRAManagement' },
     { name: 'Appraisal', icon: ClipboardCheck, page: 'Appraisal' },
     { name: 'My Training',              icon: GraduationCap,   page: 'MyTraining' },
     { name: 'My Learning',   icon: GraduationCap,   page: 'MyLearning' },
@@ -326,6 +329,7 @@ const hrMenuGroups = [
   ]},
   { label: 'Performance', items: [
     { name: 'Performance',             icon: Target,          page: 'PerformanceManagement' },
+    { name: 'KRA Management', icon: Target, page: 'KRAManagement' },
     { name: 'Appraisal', icon: ClipboardCheck, page: 'Appraisal' },
     { name: 'Talent Grid (9-Box)',     icon: Grid3x3,         page: 'TalentGrid' },
     { name: 'PIP Management',          icon: AlertTriangle,   page: 'PIPManagement' },
@@ -396,6 +400,7 @@ const selfServiceGroup = (extra = []) => ({ label: 'My Work', items: [
     { name: 'My Payslips',      icon: CreditCard,   page: 'Payslips' },
     { name: 'Expenses',         icon: DollarSign,   page: 'Reimbursements' },
     { name: 'Helpdesk',         icon: HelpCircle,   page: 'Helpdesk' },
+    { name: 'KRA Management',   icon: Target,       page: 'KRAManagement' },
     ...extra,
   ] });
 
@@ -443,6 +448,7 @@ const recruiterMenuGroups = [
     { name: 'My Documents',             icon: FolderOpen,      page: 'Documents' },
     { name: 'Expenses',                 icon: DollarSign,      page: 'Reimbursements' },
     { name: 'My Performance',           icon: Target,          page: 'PerformanceManagement' },
+    { name: 'KRA Management', icon: Target, page: 'KRAManagement' },
     { name: 'Appraisal', icon: ClipboardCheck, page: 'Appraisal' },
     { name: 'My Insurance',             icon: Shield,          page: 'MyInsurance' },
     { name: 'My Assets',                icon: Laptop,          page: 'MyAssets' },
@@ -1051,7 +1057,7 @@ function LayoutInner({ children, currentPageName }) {
 
         {/* Center: Page title */}
         <span className="font-semibold text-[17px] text-[#1D1D1F] dark:text-white tracking-[-0.02em] truncate max-w-[40vw] text-center">
-          {currentPageName?.replace(/([A-Z])/g, ' $1').trim() || 'Home'}
+          {currentPageName?.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2') || 'Home'}
         </span>
 
         {/* Right: Notifications */}

@@ -1,6 +1,6 @@
 // The dashboard's Quick Actions for each role, most used first. `queue` ties a tile to an approval queue so waiting
 // work shows as a badge and, for roles that approve, moves to the front. Only pages the role already has are listed.
-import { Clock, Calendar, FileText, ClipboardList, ShieldCheck, Users, CalendarPlus, CreditCard, DollarSign, HelpCircle, BarChart3, UserPlus, Briefcase, Megaphone, Shield, UserCog, GitBranch, MapPin, FileSignature, GraduationCap, Laptop, IdCard, Cake, QrCode, PieChart, LayoutDashboard, CheckSquare } from 'lucide-react';
+import { Target, Clock, Calendar, FileText, ClipboardList, ShieldCheck, Users, CalendarPlus, CreditCard, DollarSign, HelpCircle, BarChart3, UserPlus, Briefcase, Megaphone, Shield, UserCog, GitBranch, MapPin, FileSignature, GraduationCap, Laptop, IdCard, Cake, QrCode, PieChart, LayoutDashboard, CheckSquare } from 'lucide-react';
 
 const A = (label, icon, to, tone, queue) => ({ label, icon, to, tone, queue });
 
@@ -12,12 +12,13 @@ const SELF = {
   gatePass: A('Gate Pass', ShieldCheck, '/GatePassRequest', 'orange'),
   visitors: A('My Visitors', Users, '/MyVisitors', 'cyan'),
   compOff: A('Comp Off', CalendarPlus, '/CompOff', 'indigo'),
+  kra: A('My KRAs', Target, '/KRAManagement', 'violet'),
   payslips: A('Payslips', CreditCard, '/Payslips', 'pink'),
   expenses: A('Expenses', DollarSign, '/Reimbursements', 'teal'),
   helpdesk: A('Helpdesk', HelpCircle, '/Helpdesk', 'rose'),
 };
-const EMPLOYEE = [SELF.mark, SELF.attendance, SELF.leave, SELF.regularise, SELF.gatePass, SELF.visitors, SELF.compOff, SELF.payslips, SELF.expenses, SELF.helpdesk];
-const MINE = [SELF.mark, SELF.attendance, SELF.leave, SELF.regularise, SELF.compOff, SELF.payslips];
+const EMPLOYEE = [SELF.mark, SELF.attendance, SELF.leave, SELF.regularise, SELF.gatePass, SELF.visitors, SELF.compOff, SELF.payslips, SELF.expenses, SELF.helpdesk, SELF.kra];
+const MINE = [SELF.mark, SELF.attendance, SELF.leave, SELF.regularise, SELF.compOff, SELF.payslips, SELF.kra];
 
 const APPROVE = {
   leave: A('Leave Approvals', FileText, '/LeaveManagement', 'violet', 'leave'),

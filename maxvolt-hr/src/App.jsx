@@ -94,6 +94,7 @@ import { pushSupported, getPushState, enablePush } from '@/utils/pwa';
 const ComplianceDashboard = lazy(() => import('./pages/ComplianceDashboard'));
 const PerformanceManagement = lazy(() => import('./pages/PerformanceManagement'));
 const Appraisal = lazy(() => import('./pages/Appraisal'));
+const KRAManagement = lazy(() => import('./pages/KRAManagement'));
 const ImportEmployees = lazy(() => import('./pages/ImportEmployees'));
 const PIPManagement = lazy(() => import('./pages/PIPManagement'));
 const PMSConfiguration = lazy(() => import('./pages/PMSConfiguration'));
@@ -572,6 +573,11 @@ const AuthenticatedApp = () => {
       <Route path="/GateAdminProfile" element={
         <LayoutWrapper currentPageName="GateAdminProfile">
           <GateAdminProfile />
+        </LayoutWrapper>
+      } />
+      <Route path="/KRAManagement" element={
+        <LayoutWrapper currentPageName="KRAManagement">
+          <KRAManagement />
         </LayoutWrapper>
       } />
       <Route path="/Appraisal" element={

@@ -1,3 +1,4 @@
+import { KRA_SCHEMA } from './utils/kraSchema.js';
 import pg from 'pg';
 const { Pool } = pg;
 
@@ -110,6 +111,7 @@ async function initSchema() {
     );
 
     CREATE INDEX IF NOT EXISTS idx_notif_user ON notifications(user_id, is_read);
+    ${KRA_SCHEMA}
 
     CREATE TABLE IF NOT EXISTS push_subscriptions (
       endpoint   TEXT PRIMARY KEY,

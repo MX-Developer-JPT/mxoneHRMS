@@ -9,6 +9,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import UnderDevelopmentBanner from '@/components/UnderDevelopmentBanner';
 
 const STATUS_COLORS = {
+  pending_hr_review: 'bg-amber-100 text-amber-800', under_review: 'bg-blue-100 text-blue-800', successfully_completed: 'bg-green-100 text-green-800', not_satisfactory: 'bg-red-100 text-red-800', draft: 'bg-slate-100 text-slate-700',
   active: 'bg-orange-100 text-orange-700',
   completed: 'bg-green-100 text-green-700',
   extended: 'bg-blue-100 text-blue-700',
@@ -259,6 +260,7 @@ function PIPCard({ pip, userMap, currentUser, isManager, onUpdateStatus, onUpdat
   const [progressUpdates, setProgressUpdates] = useState({});
   const daysLeft = Math.ceil((new Date(pip.end_date) - new Date()) / (1000 * 60 * 60 * 24));
   const isMyPIP = pip.employee_user_id === currentUser?.id;
+  const fromKra = pip.source === 'kra';   // these follow the KRA workflow and are changed there
 
   return (
     <div className="bg-white border rounded-xl overflow-hidden">
@@ -274,7 +276,7 @@ function PIPCard({ pip, userMap, currentUser, isManager, onUpdateStatus, onUpdat
             </div>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLORS[pip.status]}`}>{pip.status}</span>
+            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLORS[pip.status]}`}>{String(pip.status || '').replace(/_/g, ' ')}</span>
             <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${daysLeft < 0 ? 'bg-red-100 text-red-600' : daysLeft <= 7 ? 'bg-orange-100 text-orange-600' : 'bg-gray-100 text-gray-600'}`}>
               {daysLeft < 0 ? `${Math.abs(daysLeft)}d overdue` : `${daysLeft}d left`}
             </span>
@@ -285,8 +287,10 @@ function PIPCard({ pip, userMap, currentUser, isManager, onUpdateStatus, onUpdat
 
       {expanded && (
         <div className="border-t bg-gray-50 p-4 space-y-4">
+          {fromKra && <p className="text-sm bg-blue-50 border border-blue-200 rounded-lg p-3">This plan was raised from KRAs. It is reviewed and updated in <a className="underline font-medium" href={`/KRAManagement?id=${pip.kra_assignment_id}&tab=pip`}>KRA Management</a>.</p>}
+
           {/* Acknowledge button for employee */}
-          {isMyPIP && !pip.employee_acknowledgement && (
+          {!fromKra && isMyPIP && !pip.employee_acknowledgement && (
             <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 flex items-center justify-between">
               <p className="text-sm text-yellow-700">Please acknowledge receipt of this PIP.</p>
               <Button size="sm" onClick={() => onAcknowledge(pip)} className="bg-yellow-500 hover:bg-yellow-600 text-white">Acknowledge</Button>
@@ -315,7 +319,7 @@ function PIPCard({ pip, userMap, currentUser, isManager, onUpdateStatus, onUpdat
                       {goal.status}
                     </span>
                   </div>
-                  {isMyPIP && pip.status === 'active' && (
+                  {!fromKra && isMyPIP && pip.status === 'active' && (
                     <div className="mt-2 flex gap-2">
                       <input
                         className="flex-1 text-xs border rounded px-2 py-1"
@@ -352,7 +356,7 @@ function PIPCard({ pip, userMap, currentUser, isManager, onUpdateStatus, onUpdat
           )}
 
           {/* Manager Actions */}
-          {isManager && pip.status === 'active' && (
+          {!fromKra && isManager && pip.status === 'active' && (
             <div className="flex flex-wrap gap-2">
               <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => onUpdateStatus(pip, 'completed')}>Mark Completed</Button>
               <Button size="sm" variant="outline" onClick={() => onUpdateStatus(pip, 'extended')}>Extend PIP</Button>

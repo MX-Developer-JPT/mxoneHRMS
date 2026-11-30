@@ -220,8 +220,16 @@ async function filterExitRows(data, cu) {
   return out;
 }
 
+// Improvement plans are confidential: HR and admin see all; otherwise only the employee concerned and the manager running it.
+// A plan raised from KRAs is shown to the employee only after HR has reviewed it.
+async function filterPipRows(data, cu) {
+  if (['hr', 'admin'].includes(await getEffectiveRole(cu))) return data;
+  return data.filter(d => d.manager_user_id === cu.id || (d.employee_user_id === cu.id && !(d.source === 'kra' && ['draft', 'pending_hr_review'].includes(d.status))));
+}
+
 async function filterSensitive(data, cu, type) {
   if (type === 'Exit') return filterExitRows(data, cu);
+  if (type === 'PerformanceImprovementPlan') return filterPipRows(data, cu);
   if (!SENSITIVE_TYPES.has(type)) return data;
   const role = await getEffectiveRole(cu);
   if (PRIVILEGED_ROLES.has(role)) return data;
@@ -860,6 +868,15 @@ router.use('/Attendance', async (req, res, next) => {
   if (!PRIVILEGED_ROLES.has(role) && role !== 'gate_admin') return res.status(403).json({ error: 'Attendance cannot be edited directly. Raise a regularisation request instead.' });
   next();
 });
+// Plans raised from KRAs follow their own approval steps (kr_pip_*): the generic API cannot create or change them.
+router.use('/PerformanceImprovementPlan', async (req, res, next) => {
+  if (req.method === 'GET' || (req.method === 'POST' && /^\/filter\/?$/i.test(req.path))) return next();
+  if (req.body?.source === 'kra') return res.status(403).json({ error: 'Create this plan from KRA Management' });
+  const id = req.path.split('/').filter(Boolean)[0];
+  const row = id ? await one("SELECT data FROM entities WHERE type='PerformanceImprovementPlan' AND id=$1", [id]) : null;
+  if (row && JSON.parse(row.data).source === 'kra') return res.status(403).json({ error: 'This plan is managed in KRA Management' });
+  next();
+});
 router.use('/Exit', async (req, res, next) => {
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return next();
   const cu = getCurrentUser(req);
@@ -997,6 +1014,7 @@ router.get('/:type/:id', async (req, res) => {
   if (!row) return res.status(404).json({ error: 'Not found' });
   const data = parseRow(row);
   if (!(await canAccessSensitive(cu, type, data.user_id))) return res.status(403).json({ error: 'Access denied' });
+  if (type === 'PerformanceImprovementPlan' && !(await filterPipRows([data], cu)).length) return res.status(403).json({ error: 'Access denied' });
   if (type === 'MrfRulesConfig' || CANDIDATE_TYPES.has(type) || (type === 'JobRequisition' && data.mrf_version === 2)) {
     const [visible] = await filterMrfRows([data], cu, type);
     if (!visible) return res.status(403).json({ error: 'Access denied' });

@@ -480,6 +480,12 @@ cron.schedule('40 3 * * *', async () => {
   catch (err) { console.error('[compoff] eligibility failed:', err.message); }
 }, { timezone: 'Asia/Kolkata' });
 
+// ── KRA reminders and escalations — 9:45 AM IST (each reminder goes out once) ──
+cron.schedule('45 9 * * *', async () => {
+  try { const { sendKraReminders } = await import('./cron/kraReminders.js'); await sendKraReminders(); }
+  catch (err) { console.error('[kra-reminders] failed:', err.message); }
+}, { timezone: 'Asia/Kolkata' });
+
 // ── Geofence tracking safety net — every 30 minutes ──────────
 // Catches the case where a phone's background location tracking silently
 // dies mid-day (see closeStaleGeofenceSessions for why) — without this, a
