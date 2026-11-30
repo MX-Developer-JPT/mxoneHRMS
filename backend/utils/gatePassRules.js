@@ -90,6 +90,17 @@ export function travelLabel(p) {
   return '';
 }
 
+// A trip that left on an earlier day and was never confirmed as arrived. It stays open (arrival is never assumed), but on
+// a later date it must read as unconfirmed, not as a departure of that day.
+export const arrivalUnconfirmed = (p, date) => isTravel(p) && p.status === 'departed' && !!p.departure_time && String(p.departure_time).slice(0, 10) < date;
+// Does such a trip still count as "out / travelling" on `date`? Only on the morning after (an overnight journey), and not
+// once the employee has punched in that day.
+export function stillTravelling(p, date, punchedIn) {
+  if (!arrivalUnconfirmed(p, date)) return p.status === 'departed';
+  const dayBefore = new Date(Date.parse(`${date}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+  return !punchedIn && String(p.departure_time).slice(0, 10) === dayBefore;
+}
+
 // The rows All Attendance shows for one date: that day's passes, plus travel that was still open on it or arrived on it.
 export function passesForDate(passes, date, today) {
   return passes.filter((p) => {

@@ -47,7 +47,7 @@ import { loadOffRole, buildOffRoleWorkbook } from '../utils/offRoleAttendance.js
 import { isRoasterPolicy, roasterErrors, departmentAllowed, isDuhai, ROASTER_EXCLUDED_DEPARTMENTS } from '../utils/roaster.js';
 import { loadRoasterConfig, saveRoasterConfig } from '../utils/roasterConfig.js';
 import { elBlockedByProbation } from '../cron/leaveGrantAutomation.js';
-import { isTravel, passNo, travelLabel, passesForDate } from '../utils/gatePassRules.js';
+import { isTravel, passNo, travelLabel, passesForDate, arrivalUnconfirmed, stillTravelling } from '../utils/gatePassRules.js';
 import { COMPETENCIES, SCALE, OPEN_QUESTIONS, MIN_RATERS, LEGACY_PERIOD, currentPeriod, normalizePeriod, periodLabel, validateSubmission, summarize, periodsOf } from '../utils/feedback360.js';
 // Statutory EPF wage ceiling (monthly basic). Employee PF = 12%, employer 13% on min(basic, this). Was 15,000; now 25,000.
 const PF_WAGE_CEILING = 25000;
@@ -9377,19 +9377,23 @@ router.post('/:name', async (req, res) => {
         let gpRecords = gpRows.map(r => { const g = JSON.parse(r.data); return { ...g, created_date: g.created_date || r.created_at }; }).filter(g => g.employee_user_id);
         if (scopedIds) gpRecords = gpRecords.filter(g => scopedIds.includes(g.employee_user_id));
         gpRecords = passesForDate(gpRecords, date, istTodayStr()).sort((a, b) => String(a.departure_time || a.created_date || '').localeCompare(String(b.departure_time || b.created_date || '')));
+        const punchedIn = new Set(Object.values(best).filter(r => r.check_in_time).map(r => r.user_id));
         for (const g of gpRecords) {
           const prev = gatePasses[g.employee_user_id];
-          const leg = isTravel(g) ? { id: g.id, pass_no: passNo(g), from: g.current_location, to: g.destination_location, departure_time: g.departure_time, arrival_time: g.arrival_time, label: travelLabel(g), status: g.status } : null;
+          const unconfirmed = arrivalUnconfirmed(g, date);
+          const out = stillTravelling(g, date, punchedIn.has(g.employee_user_id));
+          const tripLabel = unconfirmed ? `Arrival at ${g.destination_location} not confirmed` : travelLabel(g);
+          const leg = isTravel(g) ? { id: g.id, pass_no: passNo(g), from: g.current_location, to: g.destination_location, departure_time: g.departure_time, arrival_time: g.arrival_time, label: tripLabel, status: g.status, unconfirmed } : null;
           const travel = [...(prev?.travel || []), ...(leg ? [leg] : [])];
           // an open outing always wins; otherwise the most recent one
-          if (prev?.is_out && g.status !== 'departed') { prev.travel = travel; continue; }
+          if (prev?.is_out && !out) { prev.travel = travel; continue; }
           gatePasses[g.employee_user_id] = {
             status: g.status, outing_type: g.outing_type, reason: g.reason,
             departure_time: g.departure_time, return_time: g.return_time,
             expected_return_time: g.expected_return_time,
             current_location: g.current_location, destination_location: g.destination_location, arrival_time: g.arrival_time,
-            travel_label: travelLabel(g), in_transit: isTravel(g) && g.status === 'departed', travel,
-            is_out: g.status === 'departed',
+            travel_label: tripLabel, in_transit: isTravel(g) && out, travel, arrival_unconfirmed: unconfirmed,
+            is_out: out,
             created_date: g.created_date,
           };
         }

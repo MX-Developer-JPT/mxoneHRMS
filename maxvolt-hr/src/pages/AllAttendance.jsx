@@ -45,6 +45,11 @@ const clock12 = (iso) => {
   return `${String(h).padStart(2, '0')}:${m[2]} ${ap}`;
 };
 const hhmm12 = (t) => clock12(`T${t || '18:00'}`);
+// A gate time from another day than the one on screen carries its date, so it can never read as a time still to come.
+const gateTime = (iso, day) => {
+  const d = String(iso || '').slice(0, 10);
+  return d && d !== day ? `${new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${clock12(iso)}` : clock12(iso);
+};
 const earlyLabel = (mins) => (mins >= 60 ? `${Math.floor(mins / 60)}h${mins % 60 ? ` ${mins % 60}m` : ''}` : `${mins}m`);
 
 const GATE_PASS_OUTING_LABELS = {
@@ -1046,11 +1051,11 @@ export default function AllAttendance() {
                             )}
                             {(record._gatePass?.travel || []).map((leg) => (
                               <span key={leg.id} title={`Gate pass ${leg.pass_no}`}
-                                className={`inline-flex flex-wrap items-center gap-x-1.5 text-xs font-medium border rounded px-1.5 py-0.5 ${leg.status === 'departed' ? 'bg-indigo-100 text-indigo-900 border-indigo-300' : leg.status === 'completed' ? 'bg-emerald-50 text-emerald-900 border-emerald-200' : leg.status === 'cancelled' ? 'bg-red-50 text-red-800 border-red-300' : 'bg-sky-50 text-sky-900 border-sky-200'}`}>
+                                className={`inline-flex flex-wrap items-center gap-x-1.5 text-xs font-medium border rounded px-1.5 py-0.5 ${leg.unconfirmed ? 'bg-amber-50 text-amber-900 border-amber-300' : leg.status === 'departed' ? 'bg-indigo-100 text-indigo-900 border-indigo-300' : leg.status === 'completed' ? 'bg-emerald-50 text-emerald-900 border-emerald-200' : leg.status === 'cancelled' ? 'bg-red-50 text-red-800 border-red-300' : 'bg-sky-50 text-sky-900 border-sky-200'}`}>
                                 <span className="font-semibold">{leg.label || `Travel to ${leg.to}`}</span>
                                 <span>· {leg.from} → {leg.to}</span>
-                                {leg.departure_time && <span>· Left {clock12(leg.departure_time)}</span>}
-                                {leg.arrival_time && <span>· Arrived {clock12(leg.arrival_time)}</span>}
+                                {leg.departure_time && <span>· Left {gateTime(leg.departure_time, date)}</span>}
+                                {leg.arrival_time && <span>· Arrived {gateTime(leg.arrival_time, date)}</span>}
                               </span>
                             ))}
                             {record._gatePass && !record._gatePass.travel?.length && (

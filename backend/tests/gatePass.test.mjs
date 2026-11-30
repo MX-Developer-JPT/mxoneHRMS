@@ -1,6 +1,6 @@
 // Gate pass rules. Run: node backend/tests/gatePass.test.mjs
 import assert from 'node:assert/strict';
-import { TRAVEL, isTravel, guardPatch, stampTimes, permissions, officeGateAdmins, stageOf, travelLabel, passesForDate, passNo } from '../utils/gatePassRules.js';
+import { TRAVEL, isTravel, guardPatch, stampTimes, permissions, officeGateAdmins, stageOf, travelLabel, passesForDate, passNo, arrivalUnconfirmed, stillTravelling } from '../utils/gatePassRules.js';
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok  ', name); };
 const trip = (x = {}) => ({ id: 'abc12-9', request_date: '2026-11-27', employee_user_id: 'emp', outing_type: TRAVEL, current_location: 'Duhai', destination_location: 'Ghaziabad', status: 'approved', ...x });
 const viewer = (x = {}) => ({ id: 'g1', role: 'gate_admin', assigned: ['Duhai'], manages: false, ...x });
@@ -54,5 +54,13 @@ t('All Attendance keeps an open trip visible on later days and shows it on the a
   assert.equal(passesForDate([done], '2026-11-28', '2026-11-30').length, 1);
   assert.equal(passesForDate([done], '2026-11-29', '2026-11-30').length, 0);
   assert.equal(passesForDate([trip({ status: 'cancelled' }), trip({ status: 'cancelled', departure_time: 'x' })], '2026-11-27', '2026-11-27').length, 1);
+});
+t('a trip left open from an earlier day reads as unconfirmed and no longer counts as out', () => {
+  const old = trip({ status: 'departed', departure_time: '2026-11-27T17:28:00.000Z' });
+  assert.ok(!arrivalUnconfirmed(old, '2026-11-27') && stillTravelling(old, '2026-11-27', true));   // the day it left
+  assert.ok(arrivalUnconfirmed(old, '2026-11-28') && stillTravelling(old, '2026-11-28', false));   // overnight journey, not yet in
+  assert.ok(!stillTravelling(old, '2026-11-28', true));                                            // punched in since
+  assert.ok(!stillTravelling(old, '2026-11-30', false));                                           // days later
+  assert.ok(!arrivalUnconfirmed(trip({ status: 'completed', departure_time: '2026-11-27T10:00' }), '2026-11-30'));
 });
 console.log(`\n${n} passed`);
