@@ -105,7 +105,10 @@ export default function MyExit() {
         base44.entities.Exit.filter({ user_id: me.id }),
         base44.entities.Employee.filter({ user_id: me.id }),
       ]);
-      const ex = exits[0] || null;
+      // the case in progress, otherwise the most recent one (an older withdrawn or rejected case must not hide a new one)
+      const closed = ['withdrawn', 'cancelled', 'manager_rejected', 'hr_rejected', 'completed'];
+      const newest = [...exits].sort((a, b) => String(b.created_at || b.created_date || '').localeCompare(String(a.created_at || a.created_date || '')));
+      const ex = newest.find(x => !closed.includes(x.status)) || newest[0] || null;
       setExitRecord(ex);
       if (ex?.exit_interview) setInterview(ex.exit_interview);
       setEmployee(emps[0] || null);

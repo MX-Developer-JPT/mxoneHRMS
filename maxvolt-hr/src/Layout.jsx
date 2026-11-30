@@ -559,6 +559,7 @@ function LayoutInner({ children, currentPageName }) {
   const [employeeDisplayName, setEmployeeDisplayName]= useState('');
   const [employeeDepartment,  setEmployeeDepartment] = useState('');
   const [myClearanceDepts,    setMyClearanceDepts]   = useState([]);
+  const [hasExitCases,        setHasExitCases]       = useState(false);   // reporting manager or department head of an open exit
   const [ldRoles, setLdRoles] = useState(null); // Learning & Development roles (trainer / L&D admin / HOD / buddy)
   const [isShiftManager,      setIsShiftManager]     = useState(false);
   const [moreSheetOpen,       setMoreSheetOpen]      = useState(false);
@@ -754,7 +755,7 @@ function LayoutInner({ children, currentPageName }) {
       try {
         const clr = await clearancePromise;
         const clrData = clr?.data || clr;
-        if (clrData?.success) setMyClearanceDepts(clrData.dept_keys || []);
+        if (clrData?.success) { setMyClearanceDepts(clrData.dept_keys || []); setHasExitCases(!!clrData.has_cases); }
       } catch (_) {}
 
       ldRolesPromise.then(r => { if (r) setLdRoles(r?.data || r); });
@@ -909,7 +910,7 @@ function LayoutInner({ children, currentPageName }) {
   // into their base menu above — this only adds it for everyone else (plain
   // employees, recruiters, gate admins) who happens to own a configured
   // clearance department, so it's never duplicated in the nav.
-  if (myClearanceDepts.length > 0 && !isHR && !isManager && !isTopManagement) {
+  if ((myClearanceDepts.length > 0 || hasExitCases) && !isHR && !isManager && !isTopManagement) {
     menuGroups = [...menuGroups, { label: 'Clearance', items: [{ name: 'Exit Management', icon: LogOut, page: 'ExitManagement' }] }];
   }
   // Unlike Exit Management, Shift Management isn't already in every role's

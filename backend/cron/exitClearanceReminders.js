@@ -10,12 +10,6 @@ import { one, all, run } from '../db.js';
 import { sendEmail, emailTemplates } from '../utils/email.js';
 
 const DEFAULT_SLA_DAYS = 3;
-const CLEARANCE_DEPT_KEYS = ['hr', 'finance', 'it', 'admin', 'working_department'];
-const CLEARANCE_DEPT_LABELS = {
-  hr: 'HR Department', finance: 'Finance / Accounts', it: 'IT Department',
-  admin: 'Admin/Facilities', working_department: 'Working Department / Reporting Manager',
-};
-
 // Dedup key: (exit_id, dept_key, day) so at most one reminder fires per
 // department per day, even though the cron itself may run more than once.
 async function alreadyRemindedToday(exitId, deptKey, dayStr) {
@@ -61,9 +55,10 @@ export async function sendExitClearanceReminders() {
     const userRow = await one('SELECT full_name FROM users WHERE id=$1', [exit.user_id]);
     const empName = userRow?.full_name || emp.display_name || 'An employee';
 
-    for (const deptKey of CLEARANCE_DEPT_KEYS) {
-      const c = exit.clearance_checklist?.[deptKey];
-      if (!c || c.status === 'cleared') continue;
+    // the departments of this case's own checklist (including ones HR added), except those done or not applicable
+    for (const [deptKey, c] of Object.entries(exit.clearance_checklist || {})) {
+      if (!c || ['cleared', 'not_applicable'].includes(c.status)) continue;
+      const deptLabel = c.label || configs.get(deptKey)?.label || deptKey;
       checked++;
 
       const cfg = configs.get(deptKey);
@@ -85,13 +80,13 @@ export async function sendExitClearanceReminders() {
         const owner = await one('SELECT full_name, email FROM users WHERE id=$1', [ownerId]);
         await notifyDb(ownerId, {
           title: `Exit Clearance Overdue — ${empName}`,
-          message: `${empName}'s ${CLEARANCE_DEPT_LABELS[deptKey]} clearance is ${daysOverdue} day(s) overdue.`,
+          message: `${empName}'s ${deptLabel} clearance is ${daysOverdue} day(s) overdue.`,
           link: '/exit-management',
         });
         if (owner?.email) {
           try {
             const tpl = emailTemplates.exitClearanceReminder({
-              ownerName: owner.full_name, employeeName: empName, deptLabel: CLEARANCE_DEPT_LABELS[deptKey],
+              ownerName: owner.full_name, employeeName: empName, deptLabel,
               lastWorkingDate: exit.last_working_date, daysOverdue,
             });
             await sendEmail({ to: owner.email, ...tpl });
@@ -103,7 +98,7 @@ export async function sendExitClearanceReminders() {
       if (daysOverdue > slaDays) {
         const hrRows = await all("SELECT id FROM users WHERE role IN ('hr','admin')");
         for (const hr of hrRows) {
-          await notifyDb(hr.id, { title: `Exit Clearance Escalation — ${empName}`, message: `${CLEARANCE_DEPT_LABELS[deptKey]} clearance for ${empName} is significantly overdue (${daysOverdue} days past SLA).`, type: 'error', link: '/exit-management' });
+          await notifyDb(hr.id, { title: `Exit Clearance Escalation — ${empName}`, message: `${deptLabel} clearance for ${empName} is significantly overdue (${daysOverdue} days past SLA).`, type: 'error', link: '/exit-management' });
         }
       }
       await markReminded(exit.id, exit.user_id, deptKey, today);

@@ -874,6 +874,7 @@ router.use('/Exit', async (req, res, next) => {
   const row = await one("SELECT data FROM entities WHERE type='Exit' AND id=$1", [parts[0]]);
   if (!row) return next();
   const { exitPatchProblem } = await import('../utils/exitPolicy.js');
+  if (JSON.parse(row.data).user_id === cu.id) return res.status(403).json({ error: 'You cannot edit your own exit case' });
   const problem = exitPatchProblem(JSON.parse(row.data), req.body || {});
   if (problem) return res.status(403).json({ error: problem });
   return next();

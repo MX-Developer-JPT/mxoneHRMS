@@ -134,6 +134,8 @@ export default function ExitManagement() {
       // reporting line). This is VISIBILITY only: ExitDetailPanel's
       // canManagerAct independently requires a DIRECT report before showing
       // Approve/Reject, so an indirect report's exit is visible but read-only.
+      // anyone who is the reporting manager or department head of a case sees it, whatever their role
+      const isMyDecision = (e) => e.user_id !== me.id && (e.hod_id === me.id || allEmps.some(x => x.user_id === e.user_id && x.reporting_manager_id === me.id));
       if (!isHR && role !== 'management') {
         if (role === 'manager') {
           // Own downstream reports, plus any case where this user is an
@@ -141,16 +143,14 @@ export default function ExitManagement() {
           // — NOT a blanket grant of every org-wide clearance-stage exit,
           // which the previous unconditional status check let any manager see.
           const { downstreamIds } = resolveHierarchy(me.id, allEmps);
-          filtered = allExits.filter(e => downstreamIds.has(e.user_id) || isMyClearanceCase(e));
-        } else if (myClrDepts.length) {
+          filtered = allExits.filter(e => downstreamIds.has(e.user_id) || isMyClearanceCase(e) || isMyDecision(e));
+        } else {
           // Only real, configured clearance-department ownership grants
           // visibility here — a department-name text match (e.g. "IT
           // Support" containing "it") previously let anyone in a loosely
           // similar-sounding department see every org-wide exit case in
           // clearance, including exit-interview answers and F&F figures.
-          filtered = allExits.filter(e => isMyClearanceCase(e));
-        } else {
-          filtered = [];
+          filtered = allExits.filter(e => isMyClearanceCase(e) || isMyDecision(e));
         }
       }
 

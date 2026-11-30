@@ -131,23 +131,24 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
   }, []);
 
   const role = currentUser?.custom_role || currentUser?.role;
-  const isHR = role === 'hr' || role === 'admin';
+  const isOwn = !!currentUser?.id && currentUser.id === exit.user_id;      // nobody acts on their own exit
+  const isHR = (role === 'hr' || role === 'admin') && !isOwn;
   // A 'manager' may only act (approve/reject) on a DIRECT report's exit —
   // ExitManagement.jsx broadens the list a manager can VIEW to their whole
   // downstream hierarchy, so this check keeps indirect reports' exits
   // visible-but-read-only here.
-  const canManagerAct = role === 'manager' && isDirectReport(exit.user_id, currentUser?.id, employees);
+  const canManagerAct = !isOwn && isDirectReport(exit.user_id, currentUser?.id, employees);
   // Deliberately NOT `currentUser?.id === exit.manager_id` — that field is a
   // one-time snapshot captured when the resignation was first submitted
   // (ResignationForm.jsx), so a manager reassignment afterward left the OLD
   // manager still able to approve/reject via this stale match. canManagerAct
   // checks the live reporting hierarchy instead.
-  const isManager = role === 'management' || canManagerAct;
+  const isManager = (role === 'management' && !isOwn) || canManagerAct;
   // The stage waiting now (manager -> HOD -> HR -> management, as configured for this case) and whether this user may act on it.
   const curStage = ['submitted', 'manager_approved'].includes(exit.status) ? ((exit.approval_stages || []).find(s => s.status === 'pending') || {}).stage || '' : '';
   const escalated = !!(exit.stage_escalated || exit.manager_escalated);
   const STAGE_NAME = { manager: 'Reporting Manager', hod: 'HOD', hr: 'HR', management: 'Management' };
-  const canActCur = curStage === 'manager' ? (isManager || (isHR && escalated))
+  const canActCur = isOwn ? false : curStage === 'manager' ? (canManagerAct || (isHR && escalated))
     : curStage === 'hod' ? (exit.hod_id === currentUser?.id || (isHR && escalated))
     : curStage === 'hr' ? isHR
     : curStage === 'management' ? ['management', 'admin'].includes(role) : false;
@@ -159,7 +160,7 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
   // employee's actual reporting manager for working_department; or a user
   // explicitly assigned as that department's clearance owner (Admin Panel →
   // Exit Clearance Owners), regardless of their role.
-  const canActDept = (deptKey) => isHR || myClearanceDepts.includes(deptKey) || (deptKey === 'working_department' && canManagerAct);
+  const canActDept = (deptKey) => !isOwn && (isHR || myClearanceDepts.includes(deptKey) || (deptKey === 'working_department' && canManagerAct));
 
   const addAudit = (existing, action, cmt) => ([
     ...(existing || []),
@@ -401,13 +402,15 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
                 </div>
               ))}
 
+              {isOwn && <p className="text-sm bg-amber-50 border border-amber-200 rounded-lg p-3 text-amber-900">This is your own exit. Approvals, clearance and settlement have to be done by another authorised person.</p>}
+
               <ExitRetention exit={exit} canRecord={isHR || isManager || exit.hod_id === currentUser?.id} isHR={isHR} saving={saving} callExit={callExit} />
 
               {/* Action panels */}
               {curStage && curStage !== 'hr' && canActCur && (
                 <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 space-y-3">
-                  <p className="font-semibold text-yellow-800 flex items-center gap-2"><AlertCircle className="w-4 h-4" /> {(curStage === 'manager' ? isManager : curStage === 'hod' ? exit.hod_id === currentUser?.id : true) ? `${STAGE_NAME[curStage]} decision required` : `The ${STAGE_NAME[curStage]} has not decided in time — HR may decide in their place`}</p>
-                  <div><Label className="text-xs">Comment</Label><Textarea value={comment} onChange={e => setComment(e.target.value)} rows={2} placeholder={isManager ? 'Optional comment...' : 'Required — say why HR is deciding for the manager'} /></div>
+                  <p className="font-semibold text-yellow-800 flex items-center gap-2"><AlertCircle className="w-4 h-4" /> {(curStage === 'manager' ? canManagerAct : curStage === 'hod' ? exit.hod_id === currentUser?.id : true) ? `${STAGE_NAME[curStage]} decision required` : `The ${STAGE_NAME[curStage]} has not decided in time — HR may decide in their place`}</p>
+                  <div><Label className="text-xs">Comment</Label><Textarea value={comment} onChange={e => setComment(e.target.value)} rows={2} placeholder={canManagerAct || exit.hod_id === currentUser?.id ? 'Optional comment...' : 'Required — say why HR is deciding for the manager'} /></div>
                   <div className="flex gap-3">
                     <Button className="bg-green-600 hover:bg-green-700 flex-1" disabled={saving} onClick={() => handleManagerAction('approved')}><CheckCircle2 className="w-4 h-4 mr-2" />Approve</Button>
                     <Button className="bg-red-600 hover:bg-red-700 flex-1" disabled={saving} onClick={() => handleManagerAction('rejected')}><XCircle className="w-4 h-4 mr-2" />Reject</Button>
@@ -667,7 +670,7 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
           )}
 
           {activeTab === 'docs' && (
-            <ExitDocuments exit={exit} name={exit.user?.full_name} />
+            <ExitDocuments exit={exit} name={exit.user?.full_name} canEmail={isHR} />
           )}
 
           {activeTab === 'assets' && (
@@ -678,7 +681,7 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
               loadingAssets={loadingAssets}
               setLoadingAssets={setLoadingAssets}
               saving={saving}
-              canManageAssets={isHR || myClearanceDepts.includes('it')}
+              canManageAssets={isHR || (!isOwn && myClearanceDepts.includes('it'))}
               currentUser={currentUser}
               onSave={handleSaveAssets}
               onConfirmReturn={async (asset, condition, notes) => {
@@ -877,6 +880,16 @@ function FnFTab({ onRefresh, exit, isHR, currentUser, saving, generating, fnfDat
   const setEarn = (key, actual) => setFnfData(p => ({ ...p, earnings: { ...p.earnings, [key]: { ...p.earnings?.[key], actual: Number(actual) || 0 } } }));
   const setDed = (key, val) => setFnfData(p => ({ ...p, deductions: { ...p.deductions, [key]: Number(val) || 0 } }));
   const canEdit = isHR && exit.status === 'clearance_done' && exit.no_dues_generated;
+  const canSendBack = currentUser?.id !== exit.user_id && (isHR || (currentUser?.custom_role || currentUser?.role) === 'management') && ['fnf_prepared', 'fnf_verified', 'fnf_hr_approved'].includes(exit.status);
+  const sendBack = async () => {
+    const reason = window.prompt('What needs to be corrected? The settlement goes back to HR to edit and prepare again.');
+    if (reason === null) return;
+    try {
+      const res = await base44.functions.invoke('ex_fnf_send_back', { exit_id: exit.id, reason });
+      if (res?.data?.success) { toast.success('Sent back for correction'); onRefresh(); }
+      else toast.error(res?.data?.error || 'Could not send it back');
+    } catch (e) { toast.error(e.message); }
+  };
   const isEmployee = currentUser?.id === exit.user_id;
 
   const autoFill = async () => {
@@ -984,6 +997,8 @@ function FnFTab({ onRefresh, exit, isHR, currentUser, saving, generating, fnfDat
       {canEdit && (
         <Button className="w-full bg-indigo-600 hover:bg-indigo-700" onClick={onSave} disabled={saving}><Save className="w-4 h-4 mr-2" />Prepare F&F</Button>
       )}
+      {exit.status === 'clearance_done' && fnfData.sent_back && <p className="text-sm bg-amber-50 border border-amber-200 rounded-lg p-3 text-amber-900">Sent back by {fnfData.sent_back.by}: {fnfData.sent_back.reason}</p>}
+      {canSendBack && <Button variant="outline" size="sm" className="border-amber-300 text-amber-800" onClick={sendBack} disabled={saving}><RotateCcw className="w-4 h-4 mr-2" />Send back for correction</Button>}
       {isHR && exit.status === 'fnf_prepared' && (
         <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-3 text-sm">
           <p className="font-medium text-indigo-800 mb-2">F&F prepared by {fnfData.prepared_by_name} — needs independent verification.</p>

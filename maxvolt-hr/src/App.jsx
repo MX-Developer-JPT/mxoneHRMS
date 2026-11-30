@@ -684,6 +684,10 @@ const AuthenticatedApp = () => {
           <TaxDeclaration />
         </LayoutWrapper>
       } />
+      {/* addresses used by notifications and e-mails that are not page names */}
+      {[['/exit-management', '/ExitManagement'], ['/my-exit', '/MyExit'], ['/leave-management', '/LeaveManagement'], ['/Attendance', '/MarkAttendance'], ['/MyTeam', '/Employees']].map(([from, to]) => (
+        <Route key={from} path={from} element={<Navigate to={to} replace />} />
+      ))}
       </Route>{/* end ProtectedRoute */}
       <Route path="*" element={<PageNotFound />} />
     </Routes>

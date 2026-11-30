@@ -1659,6 +1659,59 @@ async function exCloseBlockers(ex, cfg) {
 }
 const AFTER_ACCEPT_STATUSES = ['in_notice', 'clearance_pending', 'clearance_done', 'fnf_prepared', 'fnf_verified', 'fnf_hr_approved', 'fnf_finance_processed', 'fnf_employee_accepted', 'completed'];
 const EX_STAGE_FIELDS = { manager: 'manager', hod: 'hod', hr: 'hr', management: 'management' };
+/** Once an exit is accepted: leave booked after the last working day is dealt with and HR is told what else needs handling. Returns the warnings. */
+async function exAcceptanceFollowUp(userId, lwd, now) {
+  const warnings = [];
+  try {
+    const leaves = (await all("SELECT id,data FROM entities WHERE type='Leave' AND user_id=$1", [userId])).map(r => ({ id: r.id, ...JSON.parse(r.data) })).filter(l => ['pending', 'approved'].includes(l.status) && String(l.start_date || '').slice(0, 10) > lwd);
+    let cancelled = 0;
+    for (const l of leaves.filter(x => x.status === 'pending')) {
+      const { id: lid, ...ld } = l;
+      await run("UPDATE entities SET data=$1,status='cancelled',updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify({ ...ld, status: 'cancelled', cancel_reason: `Cancelled automatically — starts after the last working day (${lwd})`, cancelled_at: now }), lid]); cancelled++;
+    }
+    if (cancelled) { cacheInvalidate('Leave'); warnings.push(`${cancelled} pending leave request(s) after the last working day were cancelled.`); }
+    const approvedAfter = leaves.filter(x => x.status === 'approved').length;
+    if (approvedAfter) warnings.push(`${approvedAfter} approved leave(s) fall after the last working day — cancel them from Admin Panel → Leave Cancellation.`);
+  } catch (e) { console.warn('[exit] leave check failed:', e.message); }
+  try {
+    const reports = (await all("SELECT data FROM entities WHERE type='Employee' AND data::jsonb->>'reporting_manager_id'=$1 AND COALESCE(data::jsonb->>'status','active')='active'", [userId])).map(r => JSON.parse(r.data));
+    if (reports.length) warnings.push(`${reports.length} employee(s) report to this person — assign a new reporting manager before the last working day (${reports.slice(0, 5).map(e => e.display_name).filter(Boolean).join(', ')}${reports.length > 5 ? '…' : ''}).`);
+    const loans = await all("SELECT data FROM entities WHERE type='Loan' AND user_id=$1 AND status IN ('approved','active')", [userId]);
+    const owed = loans.reduce((s, r) => { const l = JSON.parse(r.data); return s + Number(l.outstanding_amount ?? l.amount ?? 0); }, 0);
+    if (owed > 0) warnings.push(`Loan / advance outstanding ₹${Math.round(owed).toLocaleString('en-IN')} will be recovered in the full and final settlement.`);
+  } catch (e) { console.warn('[exit] dependants check failed:', e.message); }
+  if (warnings.length) for (const hr of await all("SELECT id FROM users WHERE role IN ('hr','admin')")) await notify(hr.id, { title: 'Exit accepted — things to handle', message: warnings.join(' '), type: 'warning', link: '/ExitManagement' });
+  return warnings;
+}
+/** Loans recovered through the settlement are reduced (and closed when nothing is left) once the case closes. */
+async function exSettleLoans(exit, now) {
+  let left = Number(exit.fnf_data?.deductions?.advance) || 0;
+  if (left <= 0) return;
+  const rows = await all("SELECT id,data FROM entities WHERE type='Loan' AND user_id=$1 AND status IN ('approved','active') ORDER BY created_at", [exit.user_id]);
+  for (const r of rows) {
+    if (left <= 0) break;
+    const loan = JSON.parse(r.data);
+    const owed = Number(loan.outstanding_amount ?? loan.amount ?? 0);
+    const took = Math.min(owed, left);
+    if (took <= 0) continue;
+    left = Math.round((left - took) * 100) / 100;
+    const outstanding = Math.round((owed - took) * 100) / 100;
+    const status = outstanding <= 0 ? 'closed' : 'active';
+    await run('UPDATE entities SET data=$1,status=$2,updated_at=NOW()::TEXT WHERE id=$3', [JSON.stringify({ ...loan, outstanding_amount: outstanding, status, last_recovery: { amount: took, via: 'full_and_final', exit_id: exit.id, at: now } }), status, r.id]);
+  }
+}
+// Nobody decides, clears, settles or closes their own exit, whatever their role.
+const EX_NOT_ON_OWN_CASE = new Set(['actionExitApproval', 'ex_decide_withdrawal', 'ex_update_lwd', 'ex_buyout_decision', 'ex_start_clearance', 'ex_skip_interview', 'ex_retention_log', 'ex_cancel_retained',
+  'ex_kt_assign', 'ex_kt_remove', 'ex_kt_verify', 'ex_access_update', 'ex_fnf_meta', 'ex_fnf_send_back', 'updateExitAssets', 'updateExitClearance', 'generateNoDuesCertificate',
+  'saveExitFnF', 'verifyExitFnF', 'approveExitFnF', 'processExitFnFFinance', 'processFnFSettlement', 'closeExitCase']);
+async function exOwnCaseProblem(name, p, cu) {
+  if (!cu) return '';
+  if (['initiateExit', 'markEmployeeAsLeft'].includes(name)) return (p.employee_user_id || p.user_id) === cu.id ? 'You cannot start or record your own exit this way — submit a resignation, or ask another HR user.' : '';
+  if (!EX_NOT_ON_OWN_CASE.has(name) || !p.exit_id) return '';
+  const row = await one("SELECT user_id, data::jsonb->>'user_id' AS owner FROM entities WHERE type='Exit' AND id=$1", [p.exit_id]);
+  return row && (row.owner || row.user_id) === cu.id ? 'You cannot act on your own exit — another authorised person has to do this.' : '';
+}
+
 /** The last working day on the employee record while the notice runs (cleared again if the resignation is withdrawn). */
 async function exSetEmployeeExitDate(userId, ymd) {
   const row = await one("SELECT id,data FROM entities WHERE type='Employee' AND user_id=$1", [userId]);
@@ -1800,7 +1853,7 @@ async function buildNoDuesCertificatePdf({ empName, employeeCode, department, de
     return `<tr><td style="padding:6px 8px;border:1px solid #d1d5db;">${c.label || key}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${DEPT_STATUS_LABELS[c.status] || 'Pending'}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${c.authorized_by_name || '—'}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${c.cleared_at ? fmtDate(c.cleared_at.slice(0,10)) : '—'}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${c.remarks || '—'}</td></tr>`;
   }).join('');
   const assetRows = (assets || []).map(a => `<tr><td style="padding:6px 8px;border:1px solid #d1d5db;">${a.name}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${a.serial_no || '—'}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${a.condition || '—'}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${a.status === 'returned' ? 'Returned' : a.status}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${a.returned_date ? fmtDate(a.returned_date) : '—'}</td></tr>`).join('');
-  const kraRows = (kraItems || []).filter(k => k.task).map(k => `<tr><td style="padding:6px 8px;border:1px solid #d1d5db;">${k.task}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${k.assignee || '—'}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${k.authorized_signatory_name || '—'}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${k.due_date ? fmtDate(k.due_date) : '—'}</td></tr>`).join('');
+  const kraRows = (kraItems || []).map(k => ({ ...k, task: k.task || k.title, assignee: k.assignee || k.recipient_name, authorized_signatory_name: k.authorized_signatory_name || k.verified_by })).filter(k => k.task).map(k => `<tr><td style="padding:6px 8px;border:1px solid #d1d5db;">${k.task}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${k.assignee || '—'}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${k.authorized_signatory_name || '—'}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${k.due_date ? fmtDate(k.due_date) : '—'}</td></tr>`).join('');
 
   const html = `
 <p style="font-weight:bold;text-align:center;font-size:1.15em;">No Dues Clearance Certificate</p>
@@ -2041,7 +2094,7 @@ async function runNotifyExitStatusChange(action, employeeId, employeeName, manag
       await notify(employeeId, { title: 'Clearance Complete', message: `All department clearances are complete. Your No Dues Certificate and F&F settlement will follow.`, type: 'success', link: '/my-exit' });
       for (const hr of hrRows) await notify(hr.id, { title: 'Clearance Complete — Ready for No Dues / F&F', message: `${empName}'s clearance is complete.`, type: 'info', link: '/exit-management' });
     } else if (action === 'completed') {
-      await notify(employeeId, { title: 'Exit Process Completed', message: `Your exit process has been completed. Your relieving and experience letters will be shared shortly.`, type: 'success', link: '/my-exit' });
+      await notify(employeeId, { title: 'Exit Process Completed', message: `Your exit process has been completed. HR will email your relieving and experience letters.`, type: 'success', link: '/my-exit' });
     }
   } catch {}
 }
@@ -2822,6 +2875,14 @@ router.post('/:name', async (req, res) => {
     const { handlePulse } = await import('./pulse.js');
     return await handlePulse(name, p, cu, res);
   }
+    const exOwn = await exOwnCaseProblem(name, p, cu);
+    if (exOwn) return res.status(403).json({ error: exOwn });
+    // two quick clicks (or two HR users) must not open two exit cases for one person
+    if (cu && ['ex_submit_resignation', 'initiateExit'].includes(name)) {
+      const release = await keyedLock(`exit-open:${name === 'initiateExit' ? p.employee_user_id : cu.id}`);
+      res.once('finish', release); res.once('close', release);
+    }
+
   switch (name) {
 
     /* ── User management ──────────────────────────────── */
@@ -16310,7 +16371,12 @@ Focus on actionable, specific insights. Flag critical issues first, then warning
         const gesfSal = gesfSalRows[0] ? JSON.parse(gesfSalRows[0].data) : {};
         const gesfLbRows = await all("SELECT data FROM entities WHERE type='LeaveBalance' AND user_id=$1", [gesfUserId]);
         const gesfLeaveBalance = gesfLbRows.map(r => JSON.parse(r.data));
-        const earnedLeave = gesfLeaveBalance.find(lb => (lb.leave_type || '').toLowerCase().includes('earn') || (lb.leave_policy_name || '').toLowerCase().includes('earn'));
+        // balances point to their leave type by id: find the Earned Leave type, then this person's latest balance of it
+        const gesfElIds = new Set((await all("SELECT id,data FROM entities WHERE type='LeavePolicy'")).map(r => ({ rowId: r.id, ...JSON.parse(r.data) }))
+          .filter(pol => String(pol.code || '').toUpperCase() === 'EL' || /earn(ed)?\s*leave/i.test(pol.name || '')).flatMap(pol => [pol.rowId, pol.id].filter(Boolean)));
+        const earnedLeave = gesfLeaveBalance
+          .filter(lb => gesfElIds.has(lb.leave_policy_id) || /earn/i.test(`${lb.leave_type || ''} ${lb.leave_policy_name || ''}`))
+          .sort((a, b) => Number(b.year || 0) - Number(a.year || 0))[0];
         // basic_salary/hra/conveyance/special_allowance are already monthly
         // figures on SalaryStructure (unlike ctc, which is annual) — the old
         // code here read gesfSal.monthly_gross/.gross_salary, neither of
@@ -16970,7 +17036,9 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
         resignation_date: ieResignDate || ieNow.slice(0, 10), last_working_date: ieLwd, proposed_last_day: ieLwd,
         hr_notes: ieNotes || '', status: 'in_notice', initiated_by_hr: true,
         hr_actioned_by: cu.id, hr_actioned_at: ieNow, notice_period_days: ieNotice.days, notice_source: ieNotice.source, notice_shortfall_days: 0,
-        employee_snapshot: { name: '', code: ieEmp.employee_code || '', department: ieEmp.department || '', designation: ieEmp.designation || '', date_of_joining: ieEmp.date_of_joining || '' },
+        reference_no: nextExitRef((await all("SELECT data::jsonb->>'reference_no' AS r FROM entities WHERE type='Exit'")).map(r => r.r)),
+        access_checklist: buildAccessChecklist((await getExitPolicyConfig()).access_items, String(ieLwd).slice(0, 10)),
+        employee_snapshot: { name: ieEmp.display_name || (await one('SELECT full_name FROM users WHERE id=$1', [ieUserId]))?.full_name || '', code: ieEmp.employee_code || '', department: ieEmp.department || '', designation: ieEmp.designation || '', date_of_joining: ieEmp.date_of_joining || '' },
         approval_stages: [
           { stage: 'manager', status: 'approved', actor_name: 'HR (initiated)', timestamp: ieNow },
           { stage: 'hr', status: 'approved', actor_id: cu.id, actor_name: cu.full_name, timestamp: ieNow },
@@ -16986,7 +17054,8 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
       await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'Exit',$2,'in_notice',$3)", [ieId, ieUserId, JSON.stringify(ieData)]);
       await exSetEmployeeExitDate(ieUserId, String(ieLwd).slice(0, 10));
       await notify(ieUserId, { title: 'Exit Process Initiated', message: 'HR has initiated an exit process for your account. Please log in to review the details and complete required steps.', type: 'warning', link: '/my-exit' });
-      return res.json({ success: true, exit_id: ieId });
+      const ieWarnings = await exAcceptanceFollowUp(ieUserId, String(ieLwd).slice(0, 10), ieNow);
+      return res.json({ success: true, exit_id: ieId, warnings: ieWarnings });
     }
 
     case 'actionExitApproval': {
@@ -17077,25 +17146,7 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
       // leave booked after that day is dealt with, and HR is told who reports to this person.
       if (aeaFinalize) {
         await exSetEmployeeExitDate(aeaExit.user_id, aeaFinalLwd);
-        try {
-          const aeaLeaves = (await all("SELECT id,data FROM entities WHERE type='Leave' AND user_id=$1", [aeaExit.user_id])).map(r => ({ id: r.id, ...JSON.parse(r.data) })).filter(l => ['pending', 'approved'].includes(l.status) && String(l.start_date || '').slice(0, 10) > aeaFinalLwd);
-          let aeaAuto = 0;
-          for (const l of aeaLeaves.filter(x => x.status === 'pending')) {
-            const { id: lid, ...ld } = l;
-            await run("UPDATE entities SET data=$1,status='cancelled',updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify({ ...ld, status: 'cancelled', cancel_reason: `Cancelled automatically — starts after the last working day (${aeaFinalLwd})`, cancelled_at: aeaNow }), lid]); aeaAuto++;
-          }
-          if (aeaAuto) { cacheInvalidate('Leave'); aeaWarnings.push(`${aeaAuto} pending leave request(s) after the last working day were cancelled.`); }
-          const aeaApprovedAfter = aeaLeaves.filter(x => x.status === 'approved').length;
-          if (aeaApprovedAfter) aeaWarnings.push(`${aeaApprovedAfter} approved leave(s) fall after the last working day — cancel them from Admin Panel → Leave Cancellation.`);
-        } catch (e) { console.warn('[actionExitApproval] leave check failed:', e.message); }
-        try {
-          const aeaReports = (await all("SELECT data FROM entities WHERE type='Employee' AND data::jsonb->>'reporting_manager_id'=$1 AND COALESCE(data::jsonb->>'status','active')='active'", [aeaExit.user_id])).map(r => JSON.parse(r.data));
-          if (aeaReports.length) aeaWarnings.push(`${aeaReports.length} employee(s) report to this person — assign a new reporting manager before the last working day (${aeaReports.slice(0, 5).map(e => e.display_name).filter(Boolean).join(', ')}${aeaReports.length > 5 ? '…' : ''}).`);
-          const aeaLoans = await all("SELECT data FROM entities WHERE type='Loan' AND user_id=$1 AND status IN ('approved','active')", [aeaExit.user_id]);
-          const aeaOut = aeaLoans.reduce((s, r) => { const l = JSON.parse(r.data); return s + Number(l.outstanding_amount ?? l.amount ?? 0); }, 0);
-          if (aeaOut > 0) aeaWarnings.push(`Loan / advance outstanding ₹${Math.round(aeaOut).toLocaleString('en-IN')} will be recovered in the full and final settlement.`);
-        } catch (e) { console.warn('[actionExitApproval] dependants check failed:', e.message); }
-        if (aeaWarnings.length) for (const hr of await all("SELECT id FROM users WHERE role IN ('hr','admin')")) await notify(hr.id, { title: 'Exit accepted — things to handle', message: aeaWarnings.join(' '), type: 'warning', link: '/exit-management' });
+        aeaWarnings.push(...await exAcceptanceFollowUp(aeaExit.user_id, aeaFinalLwd, aeaNow));
       }
       const aeaNotifyAction = aeaAction === 'rejected' ? (aeaStage === 'manager' ? 'manager_rejected' : 'hr_rejected') : (aeaFinalize ? 'hr_approved' : (aeaStage === 'manager' ? 'manager_approved' : null));
       if (aeaNotifyAction) await runNotifyExitStatusChange(aeaNotifyAction, aeaExit.user_id, aeaName);
@@ -17156,7 +17207,7 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
         const uecKtOpen = (uecExit.kt_items || []).filter(i => i.v === 2 && i.status !== 'verified');
         if (uecKtOpen.length) return res.json({ success: false, error: `Knowledge transfer must be verified first (${uecKtOpen.length} item(s) pending)` });
       }
-      if (uecDept === 'it' && uecStatus === 'cleared') {
+      if (uecDept === 'it' && uecStatus === 'cleared' && (await getExitWorkflowConfig()).require_asset_verification) {
         const uecAssets = Array.isArray(uecExit.assets) ? uecExit.assets : [];
         if (uecAssets.some(a => a.status === 'pending')) {
           return res.json({ success: false, error: 'All assets must be marked returned (Asset Return tab) before IT clearance can be approved' });
@@ -17261,6 +17312,23 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
       await run("UPDATE entities SET data=$1,status='fnf_prepared',updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify(sefUpd), sefRow.id]);
       if (!sefExit.fnf_meta?.initiated_at) await notify(sefExit.user_id, { title: 'Full & final settlement started', message: 'HR has started your full and final settlement. You will be asked to review and accept it.', type: 'info', link: '/my-exit' });
       return res.json({ success: true, fnf_data: sefUpd.fnf_data });
+    }
+
+    // A wrong figure found at verification or approval: the settlement goes back to HR to correct and prepare again.
+    case 'ex_fnf_send_back': {
+      if (!(await hasRole(cu, MGR_ROLES))) return res.status(403).json({ error: 'HR/Management access required' });
+      const exRow = await one("SELECT id,data FROM entities WHERE type='Exit' AND id=$1", [p.exit_id]);
+      if (!exRow) return res.json({ success: false, error: 'Exit case not found' });
+      const ex = JSON.parse(exRow.data);
+      if (!['fnf_prepared', 'fnf_verified', 'fnf_hr_approved'].includes(ex.status)) return res.json({ success: false, error: ex.status === 'clearance_done' ? 'The settlement is already open for editing' : 'A settlement can be sent back only before the payment is processed' });
+      const exWhy = String(p.reason || '').trim();
+      if (exWhy.length < 3) return res.json({ success: false, error: 'Please say what needs to be corrected' });
+      const exNow = new Date().toISOString();
+      const { verified_by_id, verified_by_name, verified_at, hr_approved_by_id, hr_approved_by_name, hr_approved_at, ...exFigures } = ex.fnf_data || {};
+      const exUpd = { ...ex, status: 'clearance_done', fnf_data: { ...exFigures, sent_back: { reason: exWhy, by: cu.full_name, by_id: cu.id, at: exNow, from: ex.status } }, audit_log: [...(ex.audit_log || []), { actor_id: cu.id, actor_name: cu.full_name, action: 'F&F sent back for correction', comment: exWhy, timestamp: exNow }] };
+      await run("UPDATE entities SET data=$1,status='clearance_done',updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify(exUpd), exRow.id]);
+      if (ex.fnf_data?.prepared_by_id && ex.fnf_data.prepared_by_id !== cu.id) await notify(ex.fnf_data.prepared_by_id, { title: 'Settlement sent back', message: `${ex.employee_snapshot?.name || 'An employee'}'s full and final settlement needs correction: ${exWhy}`, type: 'warning', link: '/ExitManagement' });
+      return res.json({ success: true });
     }
 
     case 'verifyExitFnF': {
@@ -17370,8 +17438,10 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
       const cecEmpRow = await one("SELECT id FROM entities WHERE type='Employee' AND user_id=$1", [cecExit.user_id]);
       if (cecEmpRow) await run("UPDATE entities SET data=jsonb_set(jsonb_set(data::jsonb,'{status}',$3::jsonb),'{exit_date}',$1::jsonb)::text,status=$4,updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify(cecExit.last_working_date || null), cecEmpRow.id, JSON.stringify(leftStatusFor(cecExit.exit_type)), leftStatusFor(cecExit.exit_type)]);
       cacheInvalidate('Employee');
+      await exSettleLoans({ ...cecExit, id: cecRow.id }, cecNow).catch(e => console.error('[closeExitCase] loan update failed:', e.message));
       await disableIfDue(cecExit.user_id).catch(e => console.error('[closeExitCase] account disable failed:', e.message));
-      await notify(cecExit.user_id, { title: 'Exit Process Completed', message: 'Your exit process has been completed. Your relieving and experience letters will be shared shortly.', type: 'success', link: '/my-exit' });
+      await notify(cecExit.user_id, { title: 'Exit Process Completed', message: 'Your exit process has been completed. HR will email your relieving and experience letters.', type: 'success', link: '/my-exit' });
+      for (const hr of await all("SELECT id FROM users WHERE role IN ('hr','admin') AND disabled_at IS NULL")) await notify(hr.id, { title: 'Email the exit letters', message: `${cecExit.employee_snapshot?.name || 'The employee'}'s exit is closed and their sign-in is disabled. Email the relieving and experience letters from the Documents tab of the case.`, type: 'info', link: '/ExitManagement' });
       return res.json({ success: true });
     }
 
@@ -17394,6 +17464,16 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
         return res.json({ success: false, error: 'Employee is already marked as left' });
       }
       const melNow = new Date().toISOString();
+      if (melLwd && (!isYmd(String(melLwd).slice(0, 10)) || String(melLwd).slice(0, 10) > exIstToday())) {
+        return res.json({ success: false, error: 'Mark as Left is only for someone who has already left. For a future last working day, use Exit Management → Initiate Exit.' });
+      }
+      const melOpen = await exOpenCase(melUserId);
+      if (melOpen) {
+        if (!p.close_open_case) return res.json({ success: false, needs_confirm: true, error: `This employee has an exit case in progress (${melOpen.reference_no || melOpen.status}). Marking them as left cancels that case without clearance or settlement.` });
+        const { id: melCaseId, ...melCase } = melOpen;
+        await run("UPDATE entities SET data=$1,status='cancelled',updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify({ ...melCase, id: melCaseId, status: 'cancelled', cancel_reason: 'marked_left', cancelled_at: melNow, cancelled_by: cu.full_name, current_stage: '', current_owner_id: null,
+          audit_log: [...(melCase.audit_log || []), { actor_id: cu.id, actor_name: cu.full_name, action: 'Case cancelled — employee marked as left', comment: melReason || '', timestamp: melNow }] }), melCaseId]);
+      }
       const melUpd = {
         ...melEmp, status: melType, exit_date: melLwd || melNow.slice(0, 10),
         exit_reason: melReason || '', exit_marked_by: cu.id, exit_marked_by_name: cu.full_name, exit_marked_at: melNow,
@@ -17482,7 +17562,9 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
         .map(r => JSON.parse(r.data))
         .filter(c => (c.owner_user_ids || []).includes(cu.id))
         .map(c => c.dept_key);
-      return res.json({ success: true, dept_keys: gmecrDepts });
+      const gmecrCase = await one(`SELECT 1 AS n FROM entities x WHERE x.type='Exit' AND x.status NOT IN ('completed','withdrawn','cancelled','manager_rejected','hr_rejected') AND (x.data::jsonb->>'hod_id'=$1
+        OR EXISTS (SELECT 1 FROM entities e WHERE e.type='Employee' AND e.user_id=x.user_id AND e.data::jsonb->>'reporting_manager_id'=$1)) LIMIT 1`, [cu.id]);
+      return res.json({ success: true, dept_keys: gmecrDepts, has_cases: !!gmecrCase });
     }
 
     case 'getExitClearanceConfigs': {
@@ -18931,7 +19013,7 @@ ${twSlabRows.map(s=>`<tr><td class="right">${s.income_from.toFixed(2)}</td><td c
         appointment: 'Appointment Letter', confirmation: 'Confirmation Letter', increment: 'Increment Letter',
         promotion: 'Promotion Letter', salary_revision: 'Salary Revision Letter',
         experience: 'Experience Certificate', relieving: 'Relieving Letter',
-        address_proof: 'Employment / Address Proof', warning: 'Warning Letter', internship_offer: 'Internship Offer Letter', internship_experience: 'Internship Experience Certificate',
+        address_proof: 'Employment / Address Proof', warning: 'Warning Letter', resignation_acknowledgement: 'Resignation Acknowledgement', resignation_acceptance: 'Resignation Acceptance', notice_waiver: 'Notice Period Waiver', internship_offer: 'Internship Offer Letter', internship_experience: 'Internship Experience Certificate',
       };
       const label   = LETTER_LABELS[letter_type] || 'HR Letter';
       const today   = new Date().toISOString().slice(0, 10);
@@ -18983,7 +19065,7 @@ ${twSlabRows.map(s=>`<tr><td class="right">${s.income_from.toFixed(2)}</td><td c
           subject: `${label} — Maxvolt Energy Industries Limited`,
           html: `<div style="font-family:Arial,sans-serif;color:#111">
                  <p>Dear ${empUser.full_name || employee_name || 'Employee'},</p>
-                 <p>Please find your <strong>${label}</strong> attached to this email as a PDF. This document has also been saved in your HR Documents section on the HRMS portal.</p>
+                 <p>Please find your <strong>${label}</strong> attached to this email as a PDF.${empUser.former_email ? '' : ' This document has also been saved in your HR Documents section on the HRMS portal.'}</p>
                  <p style="color:#666;font-size:12px;margin-top:20px;">This is a system-generated letter from Maxvolt One. Please contact HR for any queries.</p>
                  </div>`,
           text: `Dear ${empUser.full_name || employee_name},\n\nPlease find your ${label} attached to this email.\n\nThis is a system-generated letter from Maxvolt One.`,
@@ -19033,7 +19115,7 @@ ${twSlabRows.map(s=>`<tr><td class="right">${s.income_from.toFixed(2)}</td><td c
         appointment: 'Appointment Letter', confirmation: 'Confirmation Letter', increment: 'Increment Letter',
         promotion: 'Promotion Letter', salary_revision: 'Salary Revision Letter',
         experience: 'Experience Certificate', relieving: 'Relieving Letter',
-        address_proof: 'Employment / Address Proof', warning: 'Warning Letter', internship_offer: 'Internship Offer Letter', internship_experience: 'Internship Experience Certificate',
+        address_proof: 'Employment / Address Proof', warning: 'Warning Letter', resignation_acknowledgement: 'Resignation Acknowledgement', resignation_acceptance: 'Resignation Acceptance', notice_waiver: 'Notice Period Waiver', internship_offer: 'Internship Offer Letter', internship_experience: 'Internship Experience Certificate',
       };
       const docId   = uuidv4();
       const label   = LETTER_LABELS[letter_type] || 'HR Letter';

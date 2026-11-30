@@ -25,10 +25,14 @@ export default function MarkEmployeeLeftDialog({ employee, onClose, onSaved }) {
   const handleSubmit = async () => {
     setSaving(true);
     try {
-      const res = await base44.functions.invoke('markEmployeeAsLeft', {
-        user_id: employee.user_id, exit_type: exitType, last_working_date: lastWorkingDate, reason: reason.trim(),
-      });
-      const d = res?.data || res;
+      const request = { user_id: employee.user_id, exit_type: exitType, last_working_date: lastWorkingDate, reason: reason.trim() };
+      let res = await base44.functions.invoke('markEmployeeAsLeft', request);
+      let d = res?.data || res;
+      if (d?.needs_confirm) {
+        if (!window.confirm(`${d.error}\n\nContinue?`)) { setSaving(false); return; }
+        res = await base44.functions.invoke('markEmployeeAsLeft', { ...request, close_open_case: true });
+        d = res?.data || res;
+      }
       if (d?.success) {
         toast.success(`${employee.user?.full_name || 'Employee'} marked as ${exitType}`);
         onSaved?.();
@@ -61,7 +65,7 @@ export default function MarkEmployeeLeftDialog({ employee, onClose, onSaved }) {
           </div>
           <div>
             <Label>Last Working Date</Label>
-            <Input type="date" value={lastWorkingDate} onChange={e => setLastWorkingDate(e.target.value)} />
+            <Input type="date" max={format(new Date(), 'yyyy-MM-dd')} value={lastWorkingDate} onChange={e => setLastWorkingDate(e.target.value)} />
           </div>
           <div>
             <Label>Reason (optional)</Label>
