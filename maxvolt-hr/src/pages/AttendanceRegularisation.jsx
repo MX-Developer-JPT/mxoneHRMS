@@ -1,4 +1,5 @@
 ﻿import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -78,6 +79,17 @@ export default function AttendanceRegularisation() {
   const [calDayReqs, setCalDayReqs] = useState(null);
 
   useEffect(() => { loadData(); }, []);
+
+  // Opened from an absence alert or the dashboard: ?new=1 opens the form, ?date= fills in the day.
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    const date = params.get('date') || '';
+    if (loading || !user || !(params.get('new') || date)) return;
+    setEditingRequest(null);
+    setShowForm(true);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date)) { setBulkMode(false); setFormData({ ...emptyForm, attendance_date: date }); fetchAttendanceForDate(date); }
+    setParams({}, { replace: true });
+  }, [loading, user]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadData = async () => {
     try {

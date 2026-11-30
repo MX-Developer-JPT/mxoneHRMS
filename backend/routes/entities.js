@@ -1,4 +1,5 @@
 import { withCredited } from '../utils/leaveBalance.js';
+import { auditCompOffLeave } from '../utils/compOffData.js';
 import { withName } from '../utils/actorName.js';
 import { Router } from 'express';
 import { assetProblem, cleanSpecs } from '../utils/assetSpecs.js';
@@ -843,12 +844,22 @@ async function assetValidation(data, current) {
   return { atype, problem: assetProblem(data, current, atype, others) };
 }
 
-const PRIVATE_TYPES = new Set(['AttendanceTransfer', 'ConfirmationCase', 'ProbationReview', 'ConfirmationReminderLog', 'AuthorisedSignatory', 'LetterDispatch', 'OfferLetterDispatch', 'OfferAudit', 'LeftGatePassMailLog', 'OvertimePolicy', 'HrEmailAudit', 'SurveyResponse', 'PulseAccessLog', 'MisInsightState', 'MisConfig', 'LdPolicyAck', 'LdOrgQuiz', 'LdProductQuiz', 'LdCourseQuiz', 'RoasterConfig', 'Feedback360', 'Kiosk', 'KioskLog', 'ApSettings', 'ApCycle', 'ApTemplate', 'ApReview', 'ApMeeting', 'ApGoal', 'ApDevPlan', 'ApAudit', 'ApNotify', 'AssetLetter', 'MrfMaster', 'AttendanceBulkBatch', 'LeaveImportSnapshot', 'CvReviewBatch', 'RecruitmentConfig', 'CandidateIntake', 'FieldTrip', 'FieldTripSnap', 'TrackingDevice', 'FieldDaySummary']);   // policy acknowledgements are permanent records: only the L&D functions may touch them; Feedback360 rows hold the reviewer's id, so they are read only through the 360 functions (anonymity); Kiosk holds kiosk credentials and KioskLog the kiosk audit trail — only /api/kiosk-admin may touch them; FieldTrip holds the GPS trail of field staff — written only by the field-duty functions (so nobody can edit or delete their own points or distance) and read only through getFieldRoute/getFieldLive/getFieldTripTrail, which enforce the reporting hierarchy
+const PRIVATE_TYPES = new Set(['CompOff', 'CompOffAudit', 'CompOffConfig', 'AttendanceTransfer', 'ConfirmationCase', 'ProbationReview', 'ConfirmationReminderLog', 'AuthorisedSignatory', 'LetterDispatch', 'OfferLetterDispatch', 'OfferAudit', 'LeftGatePassMailLog', 'OvertimePolicy', 'HrEmailAudit', 'SurveyResponse', 'PulseAccessLog', 'MisInsightState', 'MisConfig', 'LdPolicyAck', 'LdOrgQuiz', 'LdProductQuiz', 'LdCourseQuiz', 'RoasterConfig', 'Feedback360', 'Kiosk', 'KioskLog', 'ApSettings', 'ApCycle', 'ApTemplate', 'ApReview', 'ApMeeting', 'ApGoal', 'ApDevPlan', 'ApAudit', 'ApNotify', 'AssetLetter', 'MrfMaster', 'AttendanceBulkBatch', 'LeaveImportSnapshot', 'CvReviewBatch', 'RecruitmentConfig', 'CandidateIntake', 'FieldTrip', 'FieldTripSnap', 'TrackingDevice', 'FieldDaySummary']);   // policy acknowledgements are permanent records: only the L&D functions may touch them; Feedback360 rows hold the reviewer's id, so they are read only through the 360 functions (anonymity); Kiosk holds kiosk credentials and KioskLog the kiosk audit trail — only /api/kiosk-admin may touch them; FieldTrip holds the GPS trail of field staff — written only by the field-duty functions (so nobody can edit or delete their own points or distance) and read only through getFieldRoute/getFieldLive/getFieldTripTrail, which enforce the reporting hierarchy
 router.use('/:type', (req, res, next) => (PRIVATE_TYPES.has(req.params.type) ? res.status(403).json({ error: 'Not available' }) : next()));
 
 // Exit cases are driven by the exit workflow functions (resignation, approvals, clearance, settlement). Writing the record directly
 // would let anyone — including the employee on their own case — skip approvals or change a settlement, so the generic API may only
 // touch a few hand-kept fields (knowledge-transfer notes, HR interview notes) and only for HR, and the audit log can only grow.
+// Attendance is evidence (it drives pay and comp off): only HR, admin, management and the gate desk write it directly.
+// Everyone's own punches arrive through the attendance functions, which apply the rules.
+router.use('/Attendance', async (req, res, next) => {
+  if (req.method === 'GET' || (req.method === 'POST' && /^\/filter\/?$/i.test(req.path))) return next();
+  const cu = getCurrentUser(req);
+  if (!cu) return res.status(401).json({ error: 'Unauthorized' });
+  const role = await getEffectiveRole(cu);
+  if (!PRIVILEGED_ROLES.has(role) && role !== 'gate_admin') return res.status(403).json({ error: 'Attendance cannot be edited directly. Raise a regularisation request instead.' });
+  next();
+});
 router.use('/Exit', async (req, res, next) => {
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return next();
   const cu = getCurrentUser(req);
@@ -1140,6 +1151,7 @@ router.post('/:type', async (req, res) => {
     );
     row = await one('SELECT * FROM entities WHERE id=$1', [id]);
   }
+  if (type === 'Leave') auditCompOffLeave(data, data.status === 'approved' ? 'balance_used' : 'balance_reserved', cu.id, cu.full_name || '');
 
   if (type === 'Asset') auditAssetChange(cu, null, data, assetAtype).catch(() => {});
 
@@ -1463,6 +1475,7 @@ router.patch('/:type/:id', async (req, res) => {
     try {
       const leaveYear = new Date(current.start_date || Date.now()).getFullYear();
       await releaseLeaveReservation(current.user_id, current.leave_policy_id, leaveYear, current.total_days);
+      auditCompOffLeave(current, 'balance_released', cu.id, cu.full_name || '');
     } catch (e) { console.error(`[entities] leave balance release failed for ${id}:`, e.message); }
   }
 
@@ -1734,6 +1747,7 @@ router.delete('/:type/:id', async (req, res) => {
       try {
         const leaveYear = new Date(lv.start_date || Date.now()).getFullYear();
         await releaseLeaveReservation(lv.user_id, lv.leave_policy_id, leaveYear, lv.total_days);
+        auditCompOffLeave(lv, 'balance_released', cu.id, cu.full_name || '');
       } catch (e) { console.error(`[entities] leave balance release failed for deleted ${id}:`, e.message); }
     }
   }

@@ -13,6 +13,9 @@ import { getAttendanceMethod, getCheckInMethod, getCheckOutMethod, effectiveStat
 const METHOD_SHORT_LABEL = { biometric: 'Biometric', geofence: 'Geofence', selfie: 'Selfie', manual: 'Manual' };
 import { Button } from "@/components/ui/button";
 import { Link } from 'react-router-dom';
+import { LopAlert, CompOffAlert } from '@/components/alerts/AttendanceAlerts';
+import LopPanel from '@/components/attendance/LopPanel';
+import { call } from '@/components/compoff/shared';
 
 export default function AttendanceHistory() {
   const [user, setUser] = useState(null);
@@ -26,6 +29,8 @@ export default function AttendanceHistory() {
   const [selectedDay, setSelectedDay] = useState(null);
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [loading, setLoading] = useState(true);
+  const [lop, setLop] = useState(null);               // the server's loss-of-pay view of the month on screen
+  const [compOff, setCompOff] = useState(null);
 
   useEffect(() => {
     loadData();
@@ -42,6 +47,16 @@ export default function AttendanceHistory() {
     document.addEventListener('visibilitychange', refresh);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', refresh); };
   }, [user?.id]);
+
+  // Re-read whenever the month changes or the records do, so an approval or a new request shows straight away.
+  const lopMonth = format(currentMonth, 'yyyy-MM');
+  useEffect(() => {
+    if (!user?.id) return;
+    let live = true;
+    call('db_lop', { month: lopMonth }).then((d) => live && setLop(d)).catch(() => live && setLop(null));
+    call('co_eligible').then((d) => live && setCompOff(d)).catch(() => {});
+    return () => { live = false; };
+  }, [user?.id, lopMonth, attendanceData]);
 
   const loadData = async () => {
     try {
@@ -130,6 +145,8 @@ export default function AttendanceHistory() {
   }
 
   const stats = getMonthStats();
+  const monthLop = lop?.month === lopMonth ? lop : null;
+  if (monthLop) { stats.absent = monthLop.totals.lop; stats.leave = monthLop.totals.approved_leave; }   // same figures as the check below
 
   const statusColors = {
     present: 'bg-green-100 text-green-800',
@@ -146,8 +163,10 @@ export default function AttendanceHistory() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-6">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-background dark:to-background p-3 md:p-6">
       <div className="max-w-6xl mx-auto space-y-6">
+        {monthLop && <LopAlert totals={monthLop.totals} month={monthLop.month} />}
+        {compOff && <CompOffAlert dates={compOff.days.map(d => d.date)} days={compOff.total} />}
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between flex-wrap gap-3">
@@ -202,7 +221,7 @@ export default function AttendanceHistory() {
             <CardContent className="p-6">
               <div className="text-center">
                 <p className="text-3xl font-bold text-red-600">{stats.absent}</p>
-                <p className="text-sm text-gray-600 mt-2">Absent Days</p>
+                <p className="text-sm text-gray-600 mt-2">Absent / LOP Days</p>
                 <p className="text-xs text-gray-400">{format(currentMonth, 'MMM yyyy')}</p>
               </div>
             </CardContent>
@@ -228,6 +247,8 @@ export default function AttendanceHistory() {
             </CardContent>
           </Card>
         </div>
+
+        <LopPanel lop={monthLop} />
 
         {/* Daily Hours List */}
         <Card>

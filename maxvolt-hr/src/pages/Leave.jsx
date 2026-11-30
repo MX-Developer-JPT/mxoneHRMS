@@ -1,4 +1,5 @@
 ﻿import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import LeaveTimeline, { fmtIst } from '@/components/leave/LeaveTimeline';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -78,6 +79,17 @@ export default function Leave() {
   });
 
   useEffect(() => { loadData(); }, []);
+
+  // Opened from an alert or the Comp Off page: ?apply=1 opens the form, &date= fills the day, &policy=CO picks the type.
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (loading || !params.get('apply')) return;
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') || '') ? params.get('date') : '';
+    const policy = leavePolicies.find(p => p.code === params.get('policy'));
+    setFormData(f => ({ ...f, ...(date ? { start_date: date, end_date: date } : {}), ...(policy ? { leave_policy_id: policy.id } : {}) }));
+    setShowForm(true);
+    setParams({}, { replace: true });
+  }, [loading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadData = async () => {
     try {

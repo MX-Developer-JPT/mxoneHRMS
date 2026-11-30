@@ -13,6 +13,8 @@ import { scaleContent, renderOnOnePage, fitScale } from '../utils/pdfFit.js';
 import { snapshotBefore } from '../utils/regularisationRestore.js';
 import { withName } from '../utils/actorName.js';
 import { withCredited } from '../utils/leaveBalance.js';
+import { handleCompOff, COMP_OFF_LEGACY } from './compOff.js';
+import { auditCompOffLeave } from '../utils/compOffData.js';
 import { applyGeofencePunch } from '../utils/geofencePunch.js';
 import { withVisitorNames } from '../utils/visitorNames.js';
 import { withEvent, visitTimeline, exitTime, istText, EVENT_LABELS } from '../utils/visitorRecord.js';
@@ -2574,6 +2576,7 @@ async function runLeaveAction(cu, leaveId, action, note) {
         console.error(`[runLeaveAction] balance update failed for leave ${leaveId} (user ${lv.user_id}):`, balErr.message);
       }
     }
+    auditCompOffLeave({ ...lv, id: lv.id || leaveId }, 'balance_used', cu.id, actorName);
     await notify(lv.user_id, { title: isWfh ? 'WFH Request Approved' : 'Leave Approved', message: `Your ${isWfh ? 'work from home' : 'leave'} request (${lv.start_date} – ${lv.end_date}) has been approved by ${actorName}.`, type: 'success', link: '/leave' });
     return { httpStatus: 200, body: { success: true, status: 'approved' } };
   }
@@ -2597,6 +2600,7 @@ async function runLeaveAction(cu, leaveId, action, note) {
       console.error(`[runLeaveAction] balance restore failed for leave ${leaveId} (user ${lv.user_id}):`, balErr.message);
     }
     await notify(lv.user_id, { title: 'Leave Rejected', message: `Your leave request (${lv.start_date} – ${lv.end_date}) has been rejected${note ? ': ' + note : ''}.`, type: 'error', link: '/leave' });
+    auditCompOffLeave(lv, 'balance_released', cu.id, cu.full_name || '');
     return { httpStatus: 200, body: { success: true, status: 'rejected' } };
   }
 
@@ -2761,6 +2765,12 @@ router.post('/:name', async (req, res) => {
     return await handleLeftGatePassMail(name, p, cu, res);
   }
   // Admin tool: delete a regularisation request and undo its effect (routes/regularisationAdmin.js) — every rg_* function
+  // Compensatory Off and the dashboards' own figures (routes/compOff.js, routes/dashboard.js)
+  if (name.startsWith('co_') || COMP_OFF_LEGACY.includes(name)) return await handleCompOff(name, p, cu, res);
+  if (name.startsWith('db_')) {
+    const { handleDashboard } = await import('./dashboard.js');
+    return await handleDashboard(name, p, cu, res);
+  }
   if (name.startsWith('rg_')) {
     const { handleRegularisationAdmin } = await import('./regularisationAdmin.js');
     return await handleRegularisationAdmin(name, p, cu, res);
@@ -3901,255 +3911,6 @@ router.post('/:name', async (req, res) => {
 
       const history = rows.map(r => JSON.parse(r.data)).sort((a, b) => (a.employee_name || '').localeCompare(b.employee_name || ''));
       return res.json({ success: true, year, history });
-    }
-
-    /* ── Comp-Off: earn leave for working on Sundays/holidays ── */
-    case 'requestCompOff': {
-      if (!cu) return res.status(401).json({ error: 'Unauthorized' });
-      const { work_date, reason } = p;
-      if (!work_date) return res.json({ success: false, error: 'work_date required' });
-
-      // Must be a Sunday or a company holiday
-      const wd = new Date(work_date + 'T00:00:00');
-      const isSunday = wd.getDay() === 0;
-      const holRow = await one("SELECT data FROM entities WHERE type='Holiday' AND data::jsonb->>'date'=$1", [work_date]);
-      if (!isSunday && !holRow) return res.json({ success: false, error: 'Comp-off can only be claimed for a Sunday or a company holiday' });
-
-      // Must have actually worked that day (attendance with check-in / present status)
-      const attRow = await one("SELECT data FROM entities WHERE type='Attendance' AND user_id=$1 AND data::jsonb->>'date'=$2", [cu.id, work_date]);
-      const att = attRow ? JSON.parse(attRow.data) : null;
-      const worked = att && (att.check_in_time || ['present','late','on_duty','work_from_home','half_day'].includes(att.status));
-      if (!worked) return res.json({ success: false, error: 'No attendance record found for that date — comp-off needs a punch on the worked holiday' });
-
-      // No duplicate claim for the same date
-      const dup = await one("SELECT id FROM entities WHERE type='CompOff' AND user_id=$1 AND data::jsonb->>'work_date'=$2 AND COALESCE(data::jsonb->>'status','') NOT IN ('rejected','cancelled')", [cu.id, work_date]);
-      if (dup) return res.json({ success: false, error: 'A comp-off request for this date already exists' });
-
-      const coId = uuidv4();
-      const holName = holRow ? (JSON.parse(holRow.data).name || 'Holiday') : 'Sunday';
-      const coData = {
-        id: coId, user_id: cu.id, work_date, day_type: isSunday ? 'sunday' : 'holiday', holiday_name: holName,
-        reason: reason || '', days: att.status === 'half_day' ? 0.5 : 1,
-        status: 'pending', requested_at: new Date().toISOString(),
-      };
-      await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'CompOff',$2,'pending',$3)", [coId, cu.id, JSON.stringify(coData)]);
-
-      // Notify reporting manager (fallback: HR)
-      const empRow = await one("SELECT data FROM entities WHERE type='Employee' AND user_id=$1", [cu.id]);
-      const emp = empRow ? JSON.parse(empRow.data) : {};
-      const mgrId = emp.reporting_manager_id;
-      if (mgrId) await notify(mgrId, { title: 'Comp-off request', message: `${emp.display_name || 'An employee'} claimed a comp-off for working on ${holName} (${work_date})`, type: 'info', link: '/CompOff' });
-      return res.json({ success: true, comp_off: coData });
-    }
-
-    case 'decideCompOff': {
-      if (!cu) return res.status(401).json({ error: 'Unauthorized' });
-      const { comp_off_id, action, note } = p;
-      if (!comp_off_id || !['approve','reject'].includes(action)) return res.json({ success: false, error: 'comp_off_id and action (approve/reject) required' });
-      const coRow = await one("SELECT id,user_id,data FROM entities WHERE id=$1 AND type='CompOff'", [comp_off_id]);
-      if (!coRow) return res.json({ success: false, error: 'Comp-off request not found' });
-      const co = JSON.parse(coRow.data);
-      if (co.status !== 'pending') return res.json({ success: false, error: `Already ${co.status}` });
-
-      const isHRUser = await hasRole(cu, HR_ROLES);
-      const isAdminUser = await hasRole(cu, ['admin']);
-      const empRow = await one("SELECT data FROM entities WHERE type='Employee' AND user_id=$1", [coRow.user_id]);
-      const emp = empRow ? JSON.parse(empRow.data) : {};
-
-      // Configurable approval chain (Workflow Builder) — falls back to manager-or-HR
-      const wfRow = await one("SELECT data FROM entities WHERE type='ApprovalWorkflow' AND data::jsonb->>'module'='comp_off'");
-      const wf = wfRow ? JSON.parse(wfRow.data) : null;
-      const inChain = await isInManagementDownstream(cu.id, coRow.user_id); // direct or indirect manager
-      const matchesStep = (step) => !!step && (
-        (step.approver_type === 'reporting_manager' && (emp.reporting_manager_id === cu.id || inChain)) ||
-        (step.approver_type === 'hr' && isHRUser) ||
-        (step.approver_type === 'admin' && isAdminUser) ||
-        (step.approver_type === 'specific_user' && step.specific_user_id === cu.id));
-
-      let isFinalStep = true;
-      if (wf?.is_active && Array.isArray(wf.steps) && wf.steps.length > 0) {
-        const level = co.approval_level || 0;
-        // If approval_level has drifted past the workflow's current step
-        // count (e.g. an admin shortened the workflow while this request was
-        // mid-flight), wf.steps[level] is undefined — treat that the same as
-        // "workflow exhausted" (final step, HR/admin decide) instead of
-        // crashing on step.approver_type below.
-        const step = wf.steps[level] || {};
-        if (!wf.steps[level]) {
-          if (!isHRUser && !isAdminUser) return res.status(403).json({ error: 'This request\'s approval workflow has changed — only HR or admin can decide it now' });
-        } else if (!isAdminUser && !matchesStep(step)) {
-          return res.status(403).json({ error: `This request is at approval level ${level + 1} (${step.approver_type.replace(/_/g, ' ')}) — you are not the approver for this step` });
-        }
-        isFinalStep = level >= wf.steps.length - 1;
-      } else if (!isHRUser && emp.reporting_manager_id !== cu.id && !inChain) {
-        return res.status(403).json({ error: 'Only HR or the reporting manager can decide this request' });
-      }
-
-      const history = [...(co.approval_history || []), { level: (co.approval_level || 0) + 1, approver_id: cu.id, action, note: note || '', at: new Date().toISOString() }];
-      const newStatus = action === 'reject' ? 'rejected' : (isFinalStep ? 'approved' : 'pending');
-      const updated = {
-        ...co, status: newStatus, approval_history: history,
-        approval_level: action === 'approve' && !isFinalStep ? (co.approval_level || 0) + 1 : (co.approval_level || 0),
-        ...(newStatus !== 'pending' ? { decided_by: cu.id, decided_at: new Date().toISOString(), decision_note: note || '' } : {}),
-      };
-      await run("UPDATE entities SET data=$1, status=$2 WHERE id=$3", [JSON.stringify(updated), newStatus, coRow.id]);
-      if (action === 'approve' && !isFinalStep) {
-        await notify(coRow.user_id, { title: 'Comp-off — level approved', message: `Your comp-off for ${co.work_date} cleared approval level ${(co.approval_level || 0) + 1} and moved to the next approver.`, type: 'info', link: '/CompOff' });
-        return res.json({ success: true, status: 'pending', advanced_to_level: (co.approval_level || 0) + 2 });
-      }
-
-      if (action === 'approve') {
-        // Credit a Compensatory Off leave balance (find-or-create policy + balance).
-        //
-        // The policy MUST be visible on the employee's normal Leave-application
-        // screen so they can actually spend the credited days. That screen
-        // lists `LeavePolicy.filter({ is_active: true })`, which resolves to
-        // `WHERE is_active = 1` on the entities *column* (entities.js), NOT the
-        // JSON `data.is_active` field. The original insert here set neither the
-        // column nor a boolean JSON value (`is_active: 1`), so the policy was
-        // invisible to that screen (and to every other `WHERE is_active=1`
-        // query: leave-balance import, HR dashboard, etc.) — a comp-off could
-        // be approved and credited but never applied for. Insert with the
-        // column set, store a real boolean in JSON to match LeavePolicyManager,
-        // and heal any pre-existing row that predates this fix.
-        let polRow = await one("SELECT id,data,is_active FROM entities WHERE type='LeavePolicy' AND data::jsonb->>'name'='Compensatory Off'");
-        let polId;
-        if (polRow) {
-          const pd = JSON.parse(polRow.data);
-          polId = pd.id || polRow.id;
-          if (!polRow.is_active || pd.is_active !== true) {
-            await run("UPDATE entities SET is_active=1, data=$1, updated_at=NOW()::TEXT WHERE id=$2",
-              [JSON.stringify({ ...pd, is_active: true }), polRow.id]);
-          }
-        } else {
-          polId = uuidv4();
-          const pol = { id: polId, name: 'Compensatory Off', code: 'CO', total_days: 0, accrual: 'earned', carry_forward: false, description: 'Earned by working on Sundays/company holidays. Credited on approval of a comp-off claim.', is_active: true };
-          await run("INSERT INTO entities(id,type,user_id,status,is_active,data) VALUES($1,'LeavePolicy',NULL,'active',1,$2)", [polId, JSON.stringify(pol)]);
-        }
-        const coYear = new Date().getFullYear();
-        const balRows = await all("SELECT id,data FROM entities WHERE type='LeaveBalance' AND user_id=$1", [coRow.user_id]);
-        const bal = balRows.map(r => ({ rowId: r.id, ...JSON.parse(r.data) })).find(b => b.leave_policy_id === polId && b.year === coYear);
-        const credit = co.days || 1;
-        if (bal) {
-          const { rowId, ...bd } = bal;
-          const upd = { ...bd, total_allocated: (bd.total_allocated||0) + credit, accrued_this_year: (bd.accrued_this_year||0) + credit, available: (bd.available||0) + credit };
-          await run("UPDATE entities SET data=$1 WHERE id=$2", [JSON.stringify(upd), rowId]);
-        } else {
-          const nbId = uuidv4();
-          const nb = { id: nbId, user_id: coRow.user_id, leave_policy_id: polId, year: coYear, total_allocated: credit, accrued_this_year: credit, used: 0, pending_approval: 0, available: credit, carried_forward: 0 };
-          await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'LeaveBalance',$2,'active',$3)", [nbId, coRow.user_id, JSON.stringify(nb)]);
-        }
-      }
-      await notify(coRow.user_id, { title: `Comp-off ${newStatus}`, message: action === 'approve' ? `Your comp-off for ${co.work_date} was approved — ${co.days || 1} day credited to your Compensatory Off balance.` : `Your comp-off for ${co.work_date} was rejected${note ? ': ' + note : ''}.`, type: action === 'approve' ? 'success' : 'warning', link: '/CompOff' });
-      return res.json({ success: true, status: newStatus });
-    }
-
-    // Admin Panel → Comp-Off Requests: every comp-off claim with the employee's details (HR/admin only).
-    case 'listCompOffs': {
-      if (!(await hasRole(cu, HR_ROLES))) return res.status(403).json({ error: 'HR/Admin access required' });
-      const lcRows = parseEntities(await all("SELECT data FROM entities WHERE type='CompOff' ORDER BY created_at DESC LIMIT 1000"));
-      const lcEmps = Object.fromEntries(parseEntities(await all("SELECT data FROM entities WHERE type='Employee'")).map(e => [e.user_id, e]));
-      return res.json({ success: true, comp_offs: lcRows.map(c => ({ ...c, employee_name: lcEmps[c.user_id]?.display_name || '', employee_code: lcEmps[c.user_id]?.employee_code || '', department: lcEmps[c.user_id]?.department || '' })) });
-    }
-
-    // Admin cancels a comp-off claim (pending or already approved). An approved one gives its credited day(s) back
-    // out of the Compensatory Off balance, and the employee can then raise a fresh request for the same date.
-    case 'cancelCompOff': {
-      if (!(await hasRole(cu, HR_ROLES))) return res.status(403).json({ error: 'HR/Admin access required' });
-      const ccRow = p.comp_off_id ? await one("SELECT id,user_id,data FROM entities WHERE id=$1 AND type='CompOff'", [p.comp_off_id]) : null;
-      if (!ccRow) return res.json({ success: false, error: 'Comp-off request not found' });
-      const cc = JSON.parse(ccRow.data);
-      if (!['pending', 'approved'].includes(cc.status)) return res.json({ success: false, error: `A ${cc.status} comp-off cannot be cancelled` });
-
-      let ccReversed = 0, ccUnrecovered = 0;
-      if (cc.status === 'approved') {
-        const ccCredit = cc.days || 1;
-        const ccPol = await one("SELECT data FROM entities WHERE type='LeavePolicy' AND data::jsonb->>'name'='Compensatory Off'");
-        const ccPolId = ccPol ? (JSON.parse(ccPol.data).id) : null;
-        const ccYear = new Date(cc.decided_at || Date.now()).getFullYear();
-        const ccBals = ccPolId ? await all("SELECT id,data FROM entities WHERE type='LeaveBalance' AND user_id=$1", [ccRow.user_id]) : [];
-        const ccBal = ccBals.map(r => ({ rowId: r.id, ...JSON.parse(r.data) })).find(b => b.leave_policy_id === ccPolId && Number(b.year) === ccYear);
-        if (ccBal) {
-          const { rowId, ...bd } = ccBal;
-          ccReversed = Math.min(ccCredit, Math.max(0, bd.available || 0));
-          ccUnrecovered = ccCredit - ccReversed; // already used or reserved by a pending leave — not clawed back
-          await run("UPDATE entities SET data=$1 WHERE id=$2", [JSON.stringify({ ...bd, total_allocated: Math.max(0, (bd.total_allocated || 0) - ccReversed), accrued_this_year: Math.max(0, (bd.accrued_this_year || 0) - ccReversed), available: (bd.available || 0) - ccReversed }), rowId]);
-        } else ccUnrecovered = ccCredit;
-      }
-      const ccUpd = { ...cc, status: 'cancelled', cancelled_by: cu.id, cancelled_at: new Date().toISOString(), cancel_reason: p.reason || '', credit_reversed: ccReversed, credit_not_recovered: ccUnrecovered,
-        approval_history: [...(cc.approval_history || []), { approver_id: cu.id, action: 'cancelled', note: p.reason || '', at: new Date().toISOString() }] };
-      await run("UPDATE entities SET data=$1, status='cancelled', updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify(ccUpd), ccRow.id]);
-      await notify(ccRow.user_id, { title: 'Comp-off cancelled', message: `Your comp-off for ${cc.work_date} was cancelled by HR${p.reason ? ': ' + p.reason : ''}. You can raise a new comp-off request for that date.`, type: 'warning', link: '/CompOff' });
-      return res.json({ success: true, credit_reversed: ccReversed, credit_not_recovered: ccUnrecovered });
-    }
-
-    case 'getCompOffData': {
-      if (!cu) return res.status(401).json({ error: 'Unauthorized' });
-      const myRows = await all("SELECT data FROM entities WHERE type='CompOff' AND user_id=$1 ORDER BY created_at DESC", [cu.id]);
-      const mine = myRows.map(r => JSON.parse(r.data));
-
-      // Comp-off balance
-      let coBalance = 0;
-      const coPolRow = await one("SELECT id,data,is_active FROM entities WHERE type='LeavePolicy' AND data::jsonb->>'name'='Compensatory Off'");
-      if (coPolRow) {
-        // Heal a Compensatory Off policy that was created before the
-        // is_active-column fix (see decideCompOff) so it becomes visible on
-        // the employee's Leave-application screen — otherwise a credited
-        // comp-off balance can never actually be spent.
-        const coPolData = JSON.parse(coPolRow.data);
-        if (!coPolRow.is_active || coPolData.is_active !== true) {
-          await run("UPDATE entities SET is_active=1, data=$1, updated_at=NOW()::TEXT WHERE id=$2",
-            [JSON.stringify({ ...coPolData, is_active: true }), coPolRow.id]);
-        }
-        const coPolId = coPolData.id;
-        const balRows = await all("SELECT data FROM entities WHERE type='LeaveBalance' AND user_id=$1", [cu.id]);
-        const bal = balRows.map(r => JSON.parse(r.data)).find(b => b.leave_policy_id === coPolId && b.year === new Date().getFullYear());
-        coBalance = bal?.available || 0;
-      }
-
-      // Approvals: HR sees all pending; a manager sees their reports' pending;
-      // with a configured workflow, the current-level approver sees their queue
-      let approvals = [];
-      const isHRUser = await hasRole(cu, HR_ROLES);
-      const isAdminUser = await hasRole(cu, ['admin']);
-      const coWfRow = await one("SELECT data FROM entities WHERE type='ApprovalWorkflow' AND data::jsonb->>'module'='comp_off'");
-      const coWf = coWfRow ? JSON.parse(coWfRow.data) : null;
-      const pendRows = await all("SELECT user_id,data FROM entities WHERE type='CompOff' AND data::jsonb->>'status'='pending' ORDER BY created_at DESC");
-      if (pendRows.length) {
-        const emps = (await all("SELECT user_id,data FROM entities WHERE type='Employee'")).map(r => ({ user_id: r.user_id, ...JSON.parse(r.data) }));
-        const empBy = Object.fromEntries(emps.map(e => [e.user_id, e]));
-        // Direct or indirect reporting manager: walk up the chain in memory.
-        const inChainMem = (uid) => {
-          const seen = new Set();
-          let cur = empBy[uid];
-          while (cur?.reporting_manager_id && !seen.has(cur.reporting_manager_id)) {
-            if (cur.reporting_manager_id === cu.id) return true;
-            seen.add(cur.reporting_manager_id);
-            cur = empBy[cur.reporting_manager_id];
-          }
-          return false;
-        };
-        for (const r of pendRows) {
-          if (r.user_id === cu.id) continue;
-          const emp = empBy[r.user_id] || {};
-          const rec = JSON.parse(r.data);
-          let canSee;
-          if (coWf?.is_active && Array.isArray(coWf.steps) && coWf.steps.length > 0) {
-            const step = coWf.steps[rec.approval_level || 0] || {};
-            canSee = isAdminUser ||
-              (step.approver_type === 'reporting_manager' && (emp.reporting_manager_id === cu.id || inChainMem(r.user_id))) ||
-              (step.approver_type === 'hr' && isHRUser) ||
-              (step.approver_type === 'admin' && isAdminUser) ||
-              (step.approver_type === 'specific_user' && step.specific_user_id === cu.id);
-          } else {
-            canSee = isHRUser || emp.reporting_manager_id === cu.id || inChainMem(r.user_id);
-          }
-          if (canSee) {
-            approvals.push({ ...rec, current_level: (rec.approval_level || 0) + 1, total_levels: coWf?.is_active ? (coWf.steps?.length || 1) : 1, employee_name: emp.display_name || 'Employee', employee_code: emp.employee_code || '', department: emp.department || '' });
-          }
-        }
-      }
-      return res.json({ success: true, mine, balance: coBalance, approvals, can_approve: isHRUser || approvals.length > 0 });
     }
 
     /* ── Org Chart: reporting hierarchy tree ─────────── */

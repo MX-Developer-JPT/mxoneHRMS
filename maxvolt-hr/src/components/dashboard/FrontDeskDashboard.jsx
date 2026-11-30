@@ -88,13 +88,12 @@ export default function FrontDeskDashboard({ user }) {
   if (loading) return <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin" /></div>;
   if (!data) return null;
   const d = data;
-  const first = (user?.full_name || user?.display_name || '').split(' ')[0];
 
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Front Desk{first ? ` — welcome, ${first}` : ''}</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Front Desk</h1>
           <p className="text-sm text-gray-500 flex items-center gap-1 flex-wrap">
             <MapPin className="w-3.5 h-3.5" />
             {d.locations ? `Your location${d.locations.length === 1 ? '' : 's'}: ${d.locations.join(', ') || 'none assigned'}` : 'All locations'}

@@ -474,6 +474,12 @@ setTimeout(async () => {
   catch (err) { console.error('[roaster] startup run failed:', err.message); }
 }, 45_000);
 
+// ── Comp off eligibility — 3:40 AM IST: announce newly worked weekly offs / holidays (each date once) ──
+cron.schedule('40 3 * * *', async () => {
+  try { const { announceCompOffEligibility } = await import('./cron/compOffAutomation.js'); await announceCompOffEligibility(); }
+  catch (err) { console.error('[compoff] eligibility failed:', err.message); }
+}, { timezone: 'Asia/Kolkata' });
+
 // ── Geofence tracking safety net — every 30 minutes ──────────
 // Catches the case where a phone's background location tracking silently
 // dies mid-day (see closeStaleGeofenceSessions for why) — without this, a

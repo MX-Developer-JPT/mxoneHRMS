@@ -386,6 +386,19 @@ const hrMenuGroups = [
 // leave, payslips, profile). No employee-management, payroll, or other
 // HR-only sections — those stay HR/admin/management-only.
 // L&D Trainer — an operator role (like HR / admin), strictly for Learning & Development: no attendance, leave or payroll.
+// Self-service links for the desk roles, whose menus otherwise hold only their desk.
+const selfServiceGroup = (extra = []) => ({ label: 'My Work', items: [
+    { name: 'Mark Attendance',  icon: Clock,        page: 'MarkAttendance' },
+    { name: 'My Attendance',    icon: Calendar,     page: 'AttendanceHistory' },
+    { name: 'Regularisation',   icon: Clock,        page: 'AttendanceRegularisation' },
+    { name: 'Apply Leave',      icon: FileText,     page: 'Leave' },
+    { name: 'Comp-Off',         icon: CalendarPlus, page: 'CompOff' },
+    { name: 'My Payslips',      icon: CreditCard,   page: 'Payslips' },
+    { name: 'Expenses',         icon: DollarSign,   page: 'Reimbursements' },
+    { name: 'Helpdesk',         icon: HelpCircle,   page: 'Helpdesk' },
+    ...extra,
+  ] });
+
 const ldTrainerMenuGroups = [
   { label: 'Overview', items: [
     { name: 'Dashboard',            icon: LayoutDashboard, page: 'Dashboard' },
@@ -395,6 +408,7 @@ const ldTrainerMenuGroups = [
     { name: 'Trainer Workbench',    icon: ClipboardCheck,  page: 'LdTrainerWorkbench' },
     { name: 'Team Learning',        icon: Users,           page: 'LdTeamLearning' },
   ]},
+  selfServiceGroup(),
 ];
 
 const recruiterMenuGroups = [
@@ -449,11 +463,13 @@ const recruiterMenuGroups = [
 
 const gateAdminMenuGroups = [
   { label: '', items: [
+    { name: 'Dashboard', icon: LayoutDashboard, page: 'Dashboard' },
     { name: 'Gate Admin', icon: ShieldCheck, page: 'GateAdminDashboard' },
     { name: 'Visitor Management', icon: Users, page: 'VisitorManagement' },
     { name: 'Pulse Surveys', icon: ClipboardList, page: 'PulseSurveys' },
     { name: 'My Profile', icon: User2,       page: 'GateAdminProfile' },
   ]},
+  selfServiceGroup([{ name: 'Gate Pass', icon: ShieldCheck, page: 'GatePassRequest' }]),
 ];
 
 // Front Desk Admin: gate pass approvals + gate out/in, visitor management and digital business cards — nothing else.
@@ -469,6 +485,7 @@ const frontDeskMenuGroups = [
     { name: 'Pulse Surveys',       icon: ClipboardList, page: 'PulseSurveys' },
     { name: 'My Profile',          icon: User2,       page: 'GateAdminProfile' },
   ]},
+  selfServiceGroup(),
 ];
 
 /* ── Avatar ────────────────────────────────────────────────── */
@@ -968,6 +985,7 @@ function LayoutInner({ children, currentPageName }) {
       ]
     : isGateAdmin
     ? [
+        { label: 'Home',       icon: LayoutDashboard, page: 'Dashboard',          path: '/Dashboard' },
         { label: 'Gate Admin', icon: ShieldCheck,     page: 'GateAdminDashboard', path: '/GateAdminDashboard' },
         { label: 'Visitors',   icon: Users,            page: 'VisitorManagement', path: '/VisitorManagement' },
         { label: 'Profile',    icon: User2,            page: 'GateAdminProfile',  path: '/GateAdminProfile' },

@@ -7,6 +7,7 @@ import RecruiterDashboard from '../components/dashboard/RecruiterDashboard';
 import FrontDeskDashboard from '../components/dashboard/FrontDeskDashboard';
 import LdTrainerDashboard from '../components/dashboard/LdTrainerDashboard';
 import AnnouncementsPanel from '../components/dashboard/AnnouncementsPanel';
+import DashboardHome from '../components/dashboard/DashboardHome';
 import DiwaliTheme from '../components/festive/DiwaliTheme';   // temporary festive dressing; switches itself off by date
 
 export default function Dashboard() {
@@ -28,12 +29,16 @@ export default function Dashboard() {
   else if (role === 'recruiter') body = <RecruiterDashboard user={user} />;
   else if (role === 'ld_trainer') body = <LdTrainerDashboard user={user} />;
   else if (role === 'front_desk_admin') body = <FrontDeskDashboard user={user} />;
+  else if (role === 'gate_admin') body = null;                  // the shared top section is the gate desk's dashboard
   else body = <EmployeeDashboard user={user} />;
-  // Announcements come first on every role's dashboard.
+  // Announcements come first on every role's dashboard, then alerts and quick actions, then the role's own analytics.
   return (
     <>
       <DiwaliTheme />
       <AnnouncementsPanel user={user} width={wide ? 'max-w-7xl' : 'max-w-6xl'} />
+      <div className="px-4 md:px-6 pt-4">
+        <div className={`${wide ? 'max-w-7xl' : 'max-w-6xl'} mx-auto`}><DashboardHome user={user} /></div>
+      </div>
       {body}
     </>
   );

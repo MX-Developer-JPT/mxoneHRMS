@@ -442,30 +442,6 @@ export default function ManagementDashboard({ user }) {
             </CardContent>
           </Card>
 
-          {/* Quick Actions */}
-          <Card>
-            <CardHeader className="pb-3"><CardTitle className="text-base text-foreground">Quick Actions</CardTitle></CardHeader>
-            <CardContent className="grid grid-cols-2 gap-3">
-              {[
-                { label: 'Dept Attendance',  icon: BarChart3,    page: 'AllAttendance',           bg: 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-950/60' },
-                { label: 'Leave Requests',   icon: FileText,     page: 'LeaveManagement',         bg: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-950/60' },
-                { label: 'Regularisations',  icon: Clock,        page: 'RegularisationApproval',  bg: 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-950/60' },
-                { label: 'Expense Approvals',icon: CheckCircle2, page: 'Approvals',               bg: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/60' },
-                { label: 'My Team',          icon: Users,        page: 'Employees',               bg: 'bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-400 hover:bg-violet-100 dark:hover:bg-violet-950/60' },
-                { label: 'Announcements',    icon: Calendar,     page: 'Announcements',           bg: 'bg-pink-50 dark:bg-pink-950/40 text-pink-700 dark:text-pink-400 hover:bg-pink-100 dark:hover:bg-pink-950/60' },
-              ].map(a => {
-                const Icon = a.icon;
-                return (
-                  <Link key={a.page} to={createPageUrl(a.page)}>
-                    <div className={`p-3 rounded-xl flex items-center gap-2 cursor-pointer transition-colors ${a.bg}`}>
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span className="text-sm font-medium">{a.label}</span>
-                    </div>
-                  </Link>
-                );
-              })}
-            </CardContent>
-          </Card>
 
         </div>
 
