@@ -33,7 +33,7 @@ const THEME_STEP = step('theme-toggle', 'Light / Dark Mode', "Prefer a darker lo
 // this menu (employee, manager, management, hr, admin, recruiter all keep
 // their own copy of these same pages, per Layout.jsx's menu groups).
 const EMPLOYEE_CORE_STEPS = [
-  step('dashboard', 'Your Dashboard', 'This is your home screen — a quick summary of your attendance, leave balance, and the latest announcements.', { page: 'Dashboard' }),
+  step('dashboard', 'Your Dashboard', 'This is your home screen — your quick actions, alerts, attendance and leave balance in one place.', { page: 'Dashboard' }),
   step('mark-attendance', 'Mark Attendance', 'Check in when you start work and check out when you leave — this is also where automatic geofence/biometric attendance shows up if it applies to you.', { page: 'MarkAttendance' }),
   step('attendance-history', 'Attendance History', 'See your full attendance calendar here, and request a correction if a day looks wrong.', { page: 'AttendanceHistory' }),
   step('leave', 'Apply for Leave', 'Apply for leave, check your remaining balance, and track the approval status of past requests.', { page: 'Leave' }),

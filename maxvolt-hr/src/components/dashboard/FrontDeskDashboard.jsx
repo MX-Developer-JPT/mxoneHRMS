@@ -3,8 +3,7 @@ import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Users, Laptop, QrCode, RefreshCw, MapPin, ChevronRight, UserPlus, FileText } from 'lucide-react';
+import { Users, Laptop, MapPin, ChevronRight, UserPlus } from 'lucide-react';
 
 const istToday = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
 const istMonth = () => istToday().slice(0, 7);
@@ -42,21 +41,19 @@ function Panel({ title, to, linkLabel, children }) {
 
 const Empty = ({ text }) => <p className="text-sm text-gray-400 py-4 text-center">{text}</p>;
 
-// Dashboard for the Front Desk Admin role: visitors, asset letters, business cards (no gate pass approvals).
-export default function FrontDeskDashboard({ user }) {
+// Front Desk Admin section of the dashboard: visitors and asset handovers (the actions are the quick actions above it).
+export default function FrontDeskDashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     const today = istToday();
     const month = istMonth();
-    const [emps, visRes, locRes, assets, cards] = await Promise.all([
+    const [emps, visRes, locRes, assets] = await Promise.all([
       base44.entities.Employee.list().catch(() => []),
       base44.functions.invoke('getVisitorsScoped', {}).catch(() => null),
       base44.functions.invoke('getGateAdminLocations', {}).catch(() => null),
       base44.entities.Asset.list('-created_date', 1000).catch(() => []),
-      base44.entities.DigitalBusinessCard.list('-created_date', 1000).catch(() => []),
     ]);
     const empName = {};
     emps.forEach(e => { empName[e.user_id] = e.display_name; });
@@ -74,34 +71,21 @@ export default function FrontDeskDashboard({ user }) {
       .sort((a, b) => String(b.assignment_date).localeCompare(String(a.assignment_date)))
       .slice(0, 6);
 
-    setData({ visitorsToday, inside, monthAssets, recentAssets, cards: cards.length, locations, empName });
+    setData({ visitorsToday, inside, monthAssets, recentAssets, locations, empName });
   }, []);
 
   useEffect(() => { load().catch(e => console.error('FrontDeskDashboard:', e.message)).finally(() => setLoading(false)); }, [load]);
-
-  const refresh = async () => {
-    setRefreshing(true);
-    try { await load(); } catch (e) { console.error('FrontDeskDashboard refresh:', e.message); }
-    setRefreshing(false);
-  };
 
   if (loading) return <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin" /></div>;
   if (!data) return null;
   const d = data;
 
   return (
-    <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Front Desk</h1>
-          <p className="text-sm text-gray-500 flex items-center gap-1 flex-wrap">
-            <MapPin className="w-3.5 h-3.5" />
-            {d.locations ? `Your location${d.locations.length === 1 ? '' : 's'}: ${d.locations.join(', ') || 'none assigned'}` : 'All locations'}
-            <span className="mx-1">·</span>{fmtShort(istToday())}
-          </p>
-        </div>
-        <Button variant="outline" size="sm" onClick={refresh} disabled={refreshing}><RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${refreshing ? 'animate-spin' : ''}`} />Refresh</Button>
-      </div>
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground flex items-center gap-1 flex-wrap">
+        <MapPin className="w-3.5 h-3.5" />
+        {d.locations ? `Your location${d.locations.length === 1 ? '' : 's'}: ${d.locations.join(', ') || 'none assigned'}` : 'All locations'}
+      </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Tile icon={Users} label="Visitors expected today" value={d.visitorsToday.length} to="/VisitorManagement" />
@@ -109,13 +93,7 @@ export default function FrontDeskDashboard({ user }) {
         <Tile icon={Laptop} label="Assets handed over this month" value={d.monthAssets.length} to="/AssetTracking" />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Button asChild className="h-auto py-3 flex-col gap-1"><Link to="/VisitorManagement"><UserPlus className="w-5 h-5" /><span className="text-xs">Register a visitor</span></Link></Button>
-        <Button asChild variant="outline" className="h-auto py-3 flex-col gap-1"><Link to="/AssetTracking"><FileText className="w-5 h-5" /><span className="text-xs">Create asset letter</span></Link></Button>
-        <Button asChild variant="outline" className="h-auto py-3 flex-col gap-1"><Link to="/BusinessCardAdmin"><QrCode className="w-5 h-5" /><span className="text-xs">Business cards ({d.cards})</span></Link></Button>
-      </div>
-
-      <div className="grid md:grid-cols-2 gap-4">
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
         <Panel title="Today's visitors" to="/VisitorManagement">
           {d.visitorsToday.length === 0 ? <Empty text="No visitors expected today." /> : (
             <div className="divide-y">

@@ -1,32 +1,21 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Loader2, GraduationCap, ClipboardCheck, AlertTriangle, CalendarClock, Award, Users } from 'lucide-react';
+import { Loader2, ClipboardCheck, AlertTriangle, CalendarClock, Award } from 'lucide-react';
 import { ld } from '@/lib/ld';
 import { createPageUrl } from '@/utils';
 import { Tile } from '@/components/ld/shared';
 import { SignoffList, AtRiskList, OverdueTrainingList, ExpiringCertList } from '@/components/ldtrainer/TrainerLists';
 
 // Home screen for the L&D Trainer role: what needs action today. This role is an operator role, not an employee one.
-export default function LdTrainerDashboard({ user }) {
+export default function LdTrainerDashboard() {
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   useEffect(() => { ld('ld_getTrainerHome', { scope: 'all' }).then(setData).catch(e => setErr(e.message)); }, []);
   const k = data?.kpis;
-  const links = [
-    ['L&D Control Centre', 'LdControlCentre', GraduationCap], ['Trainer Workbench', 'LdTrainerWorkbench', ClipboardCheck],
-    ['Team Learning', 'LdTeamLearning', Users],
-  ];
-  const who = user?.display_name || user?.full_name;
   return (
     <div>
-      <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-4 pb-0">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><GraduationCap className="w-6 h-6 text-blue-600" />Trainer desk</h1>
-          <p className="text-sm text-gray-500">Welcome{who ? `, ${who}` : ''}. Here is what needs you in Learning &amp; Development today.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">{links.map(([label, page, Icon]) => <Link key={page} to={createPageUrl(page)}><Button variant="outline" size="sm"><Icon className="w-4 h-4 mr-1.5" />{label}</Button></Link>)}</div>
+      <div className="space-y-4">
         {!data && !err && <div className="py-10 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-gray-400" /></div>}
         {err && <div className="text-sm text-red-600">{err}</div>}
         {data && <>

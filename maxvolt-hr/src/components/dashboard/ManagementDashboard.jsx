@@ -5,10 +5,9 @@ import { Badge } from "@/components/ui/badge";
 import { Link } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from '@/components/ui/button';
 import {
-  Users, Clock, FileText, CheckCircle2, AlertCircle,
-  Calendar, BarChart3, ChevronRight, GraduationCap, Laptop, RefreshCw
+  Users, CheckCircle2, AlertCircle,
+  Calendar, ChevronRight, GraduationCap, Laptop
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { safeTime } from '@/lib/dateUtils';
@@ -16,16 +15,9 @@ import { safeTime } from '@/lib/dateUtils';
 export default function ManagementDashboard({ user }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [detailModal, setDetailModal] = useState(null);
 
   useEffect(() => { loadData().catch(e => { console.error('ManagementDashboard:', e.message); setLoading(false); }); }, []);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    try { await loadData(); } catch (e) { console.error('ManagementDashboard refresh:', e.message); }
-    setRefreshing(false);
-  };
 
   const safeFormatDate = (ds, fmt = 'MMM d, yyyy') => {
     if (!ds) return '—';
@@ -161,48 +153,8 @@ export default function ManagementDashboard({ user }) {
   const openModal = (title, content) => setDetailModal({ title, content });
 
   return (
-    <div className="p-4 md:p-6">
-      <div className="max-w-6xl mx-auto space-y-6">
-
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-foreground">Management Dashboard</h1>
-            <p className="text-muted-foreground mt-1">Welcome, {user.display_name || user.full_name} · {format(new Date(), 'EEEE, MMMM d, yyyy')}</p>
-          </div>
-          <Button variant="ghost" size="icon" onClick={handleRefresh} disabled={refreshing} title="Refresh dashboard" className="flex-shrink-0 mt-1">
-            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
-          </Button>
-        </div>
-
-        {/* Alerts */}
-        {(data.teamLeaves.length > 0 || data.pendingRegularisations > 0 || data.teamExpenses > 0) && (
-          <Card className="border-orange-200 dark:border-orange-800 bg-orange-50 dark:bg-orange-950/30">
-            <CardContent className="p-4 space-y-2">
-              <p className="font-semibold text-orange-800 dark:text-orange-300 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4" /> Pending Actions from Your Team
-              </p>
-              <div className="flex flex-wrap gap-4">
-                {data.teamLeaves.length > 0 && (
-                  <Link to={createPageUrl('LeaveManagement')} className="flex items-center gap-1 text-sm text-orange-800 dark:text-orange-300 hover:underline font-medium">
-                    <FileText className="w-4 h-4" /> {data.teamLeaves.length} leave request(s) <ChevronRight className="w-3 h-3" />
-                  </Link>
-                )}
-                {data.pendingRegularisations > 0 && (
-                  <Link to={createPageUrl('RegularisationApproval')} className="flex items-center gap-1 text-sm text-orange-800 dark:text-orange-300 hover:underline font-medium">
-                    <Clock className="w-4 h-4" /> {data.pendingRegularisations} regularisation(s) <ChevronRight className="w-3 h-3" />
-                  </Link>
-                )}
-                {data.teamExpenses > 0 && (
-                  <Link to={createPageUrl('Approvals')} className="flex items-center gap-1 text-sm text-orange-800 dark:text-orange-300 hover:underline font-medium">
-                    <CheckCircle2 className="w-4 h-4" /> {data.teamExpenses} expense claim(s) <ChevronRight className="w-3 h-3" />
-                  </Link>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
+    <div>
+      <div className="space-y-4">
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <Card className="cursor-pointer hover:shadow-md transition-all group"
@@ -364,7 +316,7 @@ export default function ManagementDashboard({ user }) {
           </Card>
         </div>
 
-        <div className="grid md:grid-cols-2 gap-6">
+        <div className="grid md:grid-cols-2 gap-4">
           {/* Team Attendance Today */}
           <Card>
             <CardHeader className="pb-3">

@@ -5,36 +5,22 @@ import { Badge } from "@/components/ui/badge";
 import { Link } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from '@/components/ui/button';
 import {
-  Users, Clock, FileText, DollarSign, CheckCircle2, AlertCircle,
+  Users, CheckCircle2, AlertCircle,
   Calendar, UserPlus, BarChart3, Briefcase, HelpCircle,
-  ChevronRight, CreditCard, Building2, TrendingDown,
-  Gift, Star, Timer, LogIn, RefreshCw
+  ChevronRight, Building2, TrendingDown,
+  Gift, Star, Timer, LogIn
 } from 'lucide-react';
-import { format } from 'date-fns';
 import { safeTime } from '@/lib/dateUtils';
 
-export default function HRDashboard({ user }) {
+export default function HRDashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [detailModal, setDetailModal] = useState(null);
   const [upcomingEvents, setUpcomingEvents] = useState([]);
   const [complianceInsights, setComplianceInsights] = useState([]);
 
   useEffect(() => { loadData().catch(e => { console.error('HRDashboard:', e.message); setLoading(false); }); }, []);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    try { await loadData(); } catch (e) { console.error('HRDashboard refresh:', e.message); }
-    setRefreshing(false);
-  };
-
-  const safeFormatDate = (ds, fmt = 'MMM d, yyyy') => {
-    if (!ds) return '—';
-    try { const d = new Date(ds + 'T00:00:00'); return isNaN(d.getTime()) ? ds : format(d, fmt); } catch { return ds; }
-  };
 
   const loadData = async () => {
     // Was ~15 independent parallel requests (each its own browser->server
@@ -63,59 +49,11 @@ export default function HRDashboard({ user }) {
   );
   if (!data) return <div className="p-8 text-center text-gray-400">Could not load dashboard. Please refresh the page.</div>;
 
-  const totalPending = data.pendingLeaves + data.pendingReimbursements + data.pendingRegularisations + data.openTickets;
   const openModal = (title, content) => setDetailModal({ title, content });
 
   return (
-    <div className="p-4 md:p-6">
-      <div className="max-w-7xl mx-auto space-y-6">
-
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-foreground">HR Dashboard</h1>
-            <p className="text-muted-foreground mt-1">
-              Welcome, {user.display_name || user.full_name} · {format(new Date(), 'EEEE, MMMM d, yyyy')}
-            </p>
-          </div>
-          <Button variant="ghost" size="icon" onClick={handleRefresh} disabled={refreshing} title="Refresh dashboard" className="flex-shrink-0 mt-1">
-            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
-          </Button>
-        </div>
-
-        {/* Alerts */}
-        {totalPending > 0 && (
-          <Card className="border-destructive/30 bg-destructive/5 dark:bg-destructive/10">
-            <CardContent className="p-4">
-              <p className="font-semibold text-destructive flex items-center gap-2 mb-3">
-                <AlertCircle className="w-4 h-4" /> {totalPending} Items Require Your Attention
-              </p>
-              <div className="flex flex-wrap gap-4">
-                {data.pendingLeaves > 0 && (
-                  <Link to={createPageUrl('LeaveManagement')} className="flex items-center gap-1 text-sm text-destructive hover:underline font-medium">
-                    <FileText className="w-4 h-4" /> {data.pendingLeaves} leave(s) <ChevronRight className="w-3 h-3" />
-                  </Link>
-                )}
-                {data.pendingReimbursements > 0 && (
-                  <Link to={createPageUrl('Approvals')} className="flex items-center gap-1 text-sm text-destructive hover:underline font-medium">
-                    <DollarSign className="w-4 h-4" /> {data.pendingReimbursements} expense(s) <ChevronRight className="w-3 h-3" />
-                  </Link>
-                )}
-                {data.pendingRegularisations > 0 && (
-                  <Link to={createPageUrl('RegularisationApproval')} className="flex items-center gap-1 text-sm text-destructive hover:underline font-medium">
-                    <Clock className="w-4 h-4" /> {data.pendingRegularisations} regularisation(s) <ChevronRight className="w-3 h-3" />
-                  </Link>
-                )}
-                {data.openTickets > 0 && (
-                  <Link to={createPageUrl('Helpdesk')} className="flex items-center gap-1 text-sm text-destructive hover:underline font-medium">
-                    <HelpCircle className="w-4 h-4" /> {data.openTickets} ticket(s) <ChevronRight className="w-3 h-3" />
-                  </Link>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
+    <div>
+      <div className="space-y-4">
         {/* Attendance Stats Row */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {/* Active Employees */}
@@ -227,73 +165,8 @@ export default function HRDashboard({ user }) {
           </Card>
         </div>
 
-        {/* Pending Actions Row */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Card className={`cursor-pointer hover:shadow-md transition-all group ${data.pendingLeaves > 0 ? 'ring-1 ring-amber-400 dark:ring-amber-700' : ''}`}
-            onClick={() => openModal('Pending Leave Requests',
-              <div className="space-y-2">
-                {data.recentLeaves.length === 0
-                  ? <p className="text-muted-foreground text-sm text-center py-4">No pending leaves</p>
-                  : data.recentLeaves.map((lv, i) => (
-                    <div key={i} className="flex justify-between items-center p-3 bg-amber-50 dark:bg-amber-950/40 rounded-lg">
-                      <div>
-                        <p className="text-sm font-medium text-foreground">{safeFormatDate(lv.start_date, 'MMM d')} – {safeFormatDate(lv.end_date, 'MMM d')}</p>
-                        <p className="text-xs text-muted-foreground">{lv.total_days} day(s)</p>
-                      </div>
-                      <Badge className="bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 text-xs border-0">Pending</Badge>
-                    </div>
-                  ))
-                }
-                <Link to={createPageUrl('LeaveManagement')} className="block text-center text-sm text-primary hover:underline pt-2">Manage all →</Link>
-              </div>
-            )}>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 bg-amber-100 dark:bg-amber-950/60 rounded-xl flex items-center justify-center shrink-0">
-                <FileText className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-              </div>
-              <div>
-                <p className="text-xl font-bold text-foreground">{data.pendingLeaves}</p>
-                <p className="text-xs text-muted-foreground">Pending Leave Request</p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="cursor-pointer hover:shadow-md transition-all group"
-            onClick={() => openModal('Pending Expense Claims',
-              <div className="space-y-2">
-                <p className="text-sm text-muted-foreground text-center py-4">{data.pendingReimbursements} expense claim(s) awaiting approval.</p>
-                <Link to={createPageUrl('Approvals')} className="block text-center text-sm text-primary hover:underline">Review all →</Link>
-              </div>
-            )}>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 bg-violet-100 dark:bg-violet-950/60 rounded-xl flex items-center justify-center shrink-0">
-                <DollarSign className="w-5 h-5 text-violet-600 dark:text-violet-400" />
-              </div>
-              <div>
-                <p className="text-xl font-bold text-foreground">{data.pendingReimbursements}</p>
-                <p className="text-xs text-muted-foreground">Pending Expense Claims</p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="cursor-pointer hover:shadow-md transition-all group"
-            onClick={() => openModal('Pending Regularisations',
-              <div className="space-y-2">
-                <p className="text-sm text-muted-foreground text-center py-4">{data.pendingRegularisations} attendance regularisation(s) pending HR review.</p>
-                <Link to={createPageUrl('RegularisationApproval')} className="block text-center text-sm text-primary hover:underline">Review all →</Link>
-              </div>
-            )}>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 bg-indigo-100 dark:bg-indigo-950/60 rounded-xl flex items-center justify-center shrink-0">
-                <Clock className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-              </div>
-              <div>
-                <p className="text-xl font-bold text-foreground">{data.pendingRegularisations}</p>
-                <p className="text-xs text-muted-foreground">Pending Regularisation</p>
-              </div>
-            </CardContent>
-          </Card>
-
+        {/* Tickets, Asset, Exit & Compliance Row */}
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
           <Card className="cursor-pointer hover:shadow-md transition-all group"
             onClick={() => openModal('Open Support Tickets',
               <div className="space-y-2">
@@ -311,10 +184,7 @@ export default function HRDashboard({ user }) {
               </div>
             </CardContent>
           </Card>
-        </div>
 
-        {/* Asset, Exit & Compliance Row */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <Card className="cursor-pointer hover:shadow-md transition-all group"
             onClick={() => openModal('Asset Inventory',
               <div className="space-y-3">
@@ -415,42 +285,7 @@ export default function HRDashboard({ user }) {
         </div>
 
         {/* Detail Cards Grid */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {/* Today's Attendance */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center justify-between text-foreground">
-                Today's Attendance
-                <Link to={createPageUrl('AllAttendance')} className="text-sm text-primary font-normal hover:underline">View →</Link>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="mb-4">
-                <div className="flex justify-between text-sm mb-2">
-                  <span className="text-muted-foreground">Attendance Rate</span>
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400">{data.attendanceRate}%</span>
-                </div>
-                <div className="w-full bg-muted rounded-full h-3">
-                  <div className="bg-gradient-to-r from-emerald-500 to-teal-500 h-3 rounded-full transition-all" style={{ width: `${Math.max(data.attendanceRate, 6)}%` }} />
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <div className="bg-emerald-50 dark:bg-emerald-950/40 rounded-xl p-3 text-center">
-                  <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{data.presentToday}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Present</p>
-                </div>
-                <div className="bg-red-50 dark:bg-red-950/40 rounded-xl p-3 text-center">
-                  <p className="text-xl font-bold text-red-500 dark:text-red-400">{data.absentToday}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Non-Attend</p>
-                </div>
-                <div className="bg-amber-50 dark:bg-amber-950/40 rounded-xl p-3 text-center">
-                  <p className="text-xl font-bold text-amber-600 dark:text-amber-400">{data.onLeaveToday}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Leave</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {/* Department Breakdown */}
           <Card>
             <CardHeader className="pb-3">
@@ -461,7 +296,7 @@ export default function HRDashboard({ user }) {
             </CardHeader>
             <CardContent>
               {data.deptBreakdown.length > 0 ? (
-                <div className="space-y-3">
+                <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
                   {data.deptBreakdown.map(([dept, count]) => (
                     <div key={dept} className="flex items-center gap-3">
                       <div className="w-8 h-8 bg-indigo-100 dark:bg-indigo-950/60 rounded-lg flex items-center justify-center shrink-0">
@@ -542,36 +377,6 @@ export default function HRDashboard({ user }) {
                 <div className="text-center py-6">
                   <UserPlus className="w-10 h-10 mx-auto text-muted-foreground/40 mb-2" />
                   <p className="text-muted-foreground text-sm">No active candidates</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Pending Leave Requests */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center justify-between text-foreground">
-                Pending Leaves
-                <Link to={createPageUrl('LeaveManagement')} className="text-sm text-primary font-normal hover:underline">Manage →</Link>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {data.recentLeaves.length > 0 ? (
-                <div className="space-y-2">
-                  {data.recentLeaves.map(lv => (
-                    <div key={lv.id} className="flex items-center justify-between p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40">
-                      <div>
-                        <p className="text-sm font-medium text-foreground">{safeFormatDate(lv.start_date, 'MMM d')} – {safeFormatDate(lv.end_date, 'MMM d')}</p>
-                        <p className="text-xs text-muted-foreground">{lv.total_days} day(s)</p>
-                      </div>
-                      <Badge className="bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 text-xs border-0">Pending</Badge>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-6">
-                  <CheckCircle2 className="w-10 h-10 mx-auto text-emerald-300 dark:text-emerald-700 mb-2" />
-                  <p className="text-muted-foreground text-sm">All leaves resolved</p>
                 </div>
               )}
             </CardContent>

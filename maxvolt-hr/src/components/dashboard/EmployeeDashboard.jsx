@@ -1,4 +1,4 @@
-// The employee's own records below the shared dashboard top (attendance, alerts, quick actions and balances live there).
+// The employee's own records on the dashboard (attendance, alerts, quick actions and balances come from DashboardHome).
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -47,8 +47,8 @@ export default function EmployeeDashboard({ user }) {
   if (!data) return null;
 
   return (
-    <div className="p-4 md:p-6">
-      <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-6">
+    <div>
+      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
         <Section icon={FileText} title="Recent Leave Requests" page="Leave" link="View All →">
           {data.recentLeaves.length > 0 ? (
             <div className="space-y-3">

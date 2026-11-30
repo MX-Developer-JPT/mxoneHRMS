@@ -4,12 +4,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Link } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
-import { Button } from '@/components/ui/button';
 import {
-  Briefcase, UserPlus, Calendar, FileSignature, BarChart3, ChevronRight,
-  Clock, CheckCircle2, RefreshCw, Building2, MapPin,
+  Briefcase, UserPlus, Calendar, FileSignature, ChevronRight,
+  Clock, CheckCircle2, Building2,
 } from 'lucide-react';
-import { format, isToday, isFuture, parseISO } from 'date-fns';
+import { isToday, isFuture, parseISO } from 'date-fns';
 import { safeDate, safeTime } from '@/lib/dateUtils';
 
 const PIPELINE_STAGES = [
@@ -21,18 +20,11 @@ const PIPELINE_STAGES = [
   { key: 'offered',             label: 'Offered' },
 ];
 
-export default function RecruiterDashboard({ user }) {
+export default function RecruiterDashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => { loadData().catch(e => { console.error('RecruiterDashboard:', e.message); setLoading(false); }); }, []);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    try { await loadData(); } catch (e) { console.error('RecruiterDashboard refresh:', e.message); }
-    setRefreshing(false);
-  };
 
   const loadData = async () => {
     const [jobReqs, candidates, interviews] = await Promise.all([
@@ -82,22 +74,8 @@ export default function RecruiterDashboard({ user }) {
   const maxPipeline = Math.max(...data.pipelineCounts.map(s => s.count), 1);
 
   return (
-    <div className="p-4 md:p-6">
-      <div className="max-w-7xl mx-auto space-y-6">
-
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-foreground">Recruiter Dashboard</h1>
-            <p className="text-muted-foreground mt-1">
-              Welcome, {user.display_name || user.full_name} · {format(new Date(), 'EEEE, MMMM d, yyyy')}
-            </p>
-          </div>
-          <Button variant="ghost" size="icon" onClick={handleRefresh} disabled={refreshing} title="Refresh dashboard" className="flex-shrink-0 mt-1">
-            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
-          </Button>
-        </div>
-
+    <div>
+      <div className="space-y-4">
         {/* Stats Row */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <Link to={createPageUrl('JobRequisitions')}>
@@ -162,7 +140,7 @@ export default function RecruiterDashboard({ user }) {
         </div>
 
         {/* Detail Cards Grid */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {/* Candidate Pipeline */}
           <Card className="lg:col-span-2">
             <CardHeader className="pb-3">
