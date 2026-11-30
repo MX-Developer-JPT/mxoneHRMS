@@ -23,6 +23,7 @@ import { overtimeForDay, workedFromPunches, otAmount } from '../utils/overtime.j
 import { resolveSigner, signatoryNode, signatoryHtml, parseSignatoryBlock } from '../utils/signatory.js';
 import { listSignatories } from '../utils/signatoryStore.js';
 import { computeOfferSalary as offerSalaryRules } from '../utils/offerSalary.js';
+import { letterStructure, breakup, annexureRows, comparisonRows, ceilingsFrom } from '../utils/letterSalary.js';
 import { validEmail } from '../utils/hrMail.js';
 import { loadOvertimeContext, decorateOvertime } from '../utils/overtimeData.js';
 import { buildSessions, punchesOnlyAdded, applyDeclaredStatus, applyHalfDayLeaveStatus, computeStatusFromSessions, closeTrailingOpenSession, getHalfDayOverrideHours, getHalfDayHolidayMap, resolveHalfDayHours, isOvernightShift, shiftEndDateTime, EARLY_MORNING_CUTOFF_HOUR } from './attendancelog.js';
@@ -471,6 +472,16 @@ function calcSalaryBreakdown(annualCTC, medicalContribution = 0, ceilings = {}) 
   };
 }
 
+/* The salary structure on file, the ones before it and the payroll rules — for letters that state a revised CTC. */
+async function letterSalaryContext(userId, employee) {
+  const rows = (await all("SELECT data, status FROM entities WHERE type='SalaryStructure' AND user_id=$1 ORDER BY created_at DESC", [userId]));
+  const history = rows.map((r) => JSON.parse(r.data));
+  const current = history.find((x, i) => rows[i].status === 'active') || null;
+  const cfgRow = await one("SELECT data FROM entities WHERE type='PayrollConfiguration' ORDER BY created_at DESC LIMIT 1", []);
+  const rules = { ...ceilingsFrom(cfgRow ? JSON.parse(cfgRow.data) : {}), pfApplicable: employee?.pf_applicable !== false };
+  return { current, history, rules };
+}
+
 /* ── Shared: build Maxvolt letterhead PDF with parsed HTML content ── */
 async function buildLetterPdf(label, ref, htmlContent, extraImages = {}) {
   const logoDataUrl = getLogoDataUrl();
@@ -504,6 +515,19 @@ async function buildLetterPdf(label, ref, htmlContent, extraImages = {}) {
 
   // a relieving letter is one page: text, spacing and stamp shrink together until it fits
   if (/relieving/i.test(label)) return renderOnOnePage(docDef, renderPdf);
+
+  // increment and salary revision letters are two pages: the letter on one, Annexure "A" on the other
+  const isAnnexure = (n) => n && n.pageBreak === 'before' && n.table;
+  if (/increment|salary[ _]revision/i.test(label) && buildContent().some(isAnnexure)) {
+    const part = (which, scale) => {
+      const all = buildContent(), at = all.findIndex(isAnnexure);
+      if (which === 1) { delete all[at].pageBreak; }
+      return { stack: scaleContent(which === 0 ? all.slice(0, at) : all.slice(at), scale), fontSize: Math.round(10.5 * scale * 100) / 100, lineHeight: 1.15 };
+    };
+    const scales = [];
+    for (const which of [0, 1]) scales.push(await fitScale((scale) => ({ ...docDef(1), content: [part(which, scale)] }), renderPdf));
+    return renderPdf({ ...docDef(1), content: [part(0, scales[0]), { ...part(1, scales[1]), pageBreak: 'before' }] });
+  }
   return renderPdf(docDef(1));
 }
 
@@ -12986,11 +13010,11 @@ router.post('/:name', async (req, res) => {
       const emp = JSON.parse(empRow.data);
       const uRow = await one("SELECT email,full_name FROM users WHERE id=$1", [letterUid]);
 
-      const ssRow = await one("SELECT data,created_at FROM entities WHERE type='SalaryStructure' AND user_id=$1 AND status='active' ORDER BY created_at DESC LIMIT 1", [letterUid]);
-      const ss = ssRow ? JSON.parse(ssRow.data) : {};
+      const { current: ssCurrent, history: ssHistory, rules: salaryRules } = await letterSalaryContext(letterUid, emp);
+      const ss = ssCurrent || {};
       const annualCTC = ss.ctc || ss.annualCTC || (ss.grossMonthly ? Math.round(ss.grossMonthly * 12) : 0);
 
-      const todayDate = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
+      const todayDate = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
       const refPrefix = { confirmation: 'CONF', experience: 'EXP', relieving: 'REL', appointment: 'APPT', salary_revision: 'SAL', increment: 'INC', address_proof: 'ADDR', warning: 'WARN', promotion: 'PROMO', internship_offer: 'INTOFR', internship_experience: 'INTEXP' }[letterType] || 'LTR';
       const ref = `MEIL/HR/${refPrefix}/${new Date().getFullYear()}/${String(Math.floor(Math.random() * 9000) + 1000)}`;
 
@@ -13009,27 +13033,20 @@ router.post('/:name', async (req, res) => {
       if (!extra.last_working_day && isLeaver(emp) && lastWorkingDay(emp)) extra.last_working_day = lastWorkingDay(emp);
 
       const fmt = n => n ? '₹' + Number(n).toLocaleString('en-IN') : '[____]';
-      // Allow HR to override CTC components via extra.ctc_override — use ??
-      // (missing-vs-provided), not ||, so an override explicitly set to 0
-      // (e.g. no HRA for this letter) isn't silently replaced by the stored
-      // SalaryStructure value.
-      const ctcOvr  = extra.ctc_override || {};
-      // Guards NaN too, not just undefined/null/'' — `NaN ?? fallback` still
-      // evaluates to NaN (?? only falls back on null/undefined), so a
-      // malformed non-numeric override previously propagated NaN through
-      // basic/hra/conveyance/gross/net instead of falling back safely.
-      const ovrNum  = (v) => { if (v === undefined || v === null || v === '') return undefined; const n = Number(v); return isNaN(n) ? undefined : n; };
-      const basic   = ovrNum(ctcOvr.basic)             ?? (ss.basic_salary ?? ss.basic ?? 0);
-      const hra     = ovrNum(ctcOvr.hra)               ?? (ss.hra ?? 0);
-      const conv    = ovrNum(ctcOvr.conveyance)        ?? (ss.conveyance ?? 0);
-      const special = ovrNum(ctcOvr.special_allowance) ?? (ss.special_allowance ?? 0);
-      const otherAl = ovrNum(ctcOvr.other_allowance)   ?? (ss.other_allowance ?? 0);
-      const gross   = (basic + hra + conv + special + otherAl) || (ss.grossMonthly ?? 0);
-      // A legitimately-stored pf_employee of 0 (e.g. an employee who opted
-      // out) must not be replaced by a recomputed 12%-of-basic value.
-      const pfEmp   = ss.pf_employee ?? (basic ? Math.round(basic * 0.12) : 0);
-      const net     = gross ? gross - pfEmp : ss.netPay || 0;
+      // the CTC panel of the Letter Generator: a CTC (appointment / promotion) and any component HR fixes by hand
+      const ctcOvr = extra.ctc_override || {};
       const overrideAnnualCTC = Number(ctcOvr.annual_ctc) || annualCTC;
+      // increment and revision letters print the break-up of the revised CTC, worked out by the Salary Structure rules
+      let revised = null, revisedCTC = 0;
+      if (['increment', 'salary_revision'].includes(letterType)) {
+        revisedCTC = Number(extra.revised_annual_ctc) || Number(ctcOvr.annual_ctc) || 0;
+        if (!(revisedCTC > 0)) return res.json({ success: false, error: 'Enter the revised annual CTC' });
+        revised = letterStructure({ annualCTC: revisedCTC, overrides: ctcOvr, current: ssCurrent, effectiveDate: extra.effective_date }, salaryRules);
+        if (revised.errors.length) return res.json({ success: false, error: revised.errors.join('. ') });
+      }
+      // what the person earned before this revision (if the revised structure is already saved, the one before it)
+      const previousSS = revisedCTC && Number(ss.ctc) === revisedCTC ? ssHistory.find((x) => Number(x.ctc) !== revisedCTC) || ssCurrent : ssCurrent;
+      const previousCTC = Number(extra.old_annual_ctc) || Number(previousSS?.ctc) || 0;
 
       const chosenSignatory = extra.signatory || '';
 
@@ -13060,70 +13077,20 @@ router.post('/:name', async (req, res) => {
         return isNaN(parsed) ? d : parsed.toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
       };
 
-      // Full employer-side breakdown (PF employer, ESI, medical, bonus/VPP) —
-      // same formulas already used by sendOfferLetter — needed to reproduce
-      // the "M/S MAXVOLT ENERGY INDUSTRIES LIMITED" bordered salary-annexure
-      // box exactly as it appears on the reference Offer/Increment letters.
-      const buildMeilBreakdown = (basicM, ctcAnnual) => {
-        const PF_CEIL = PF_WAGE_CEILING, ESI_CEIL = 21000;
-        const pfBase = Math.min(basicM || 0, PF_CEIL);
-        const pfEmpM = Math.round(pfBase * 0.12);
-        const pfEmployerM = Math.round(pfBase * 0.13);
-        const isESI = basicM > 0 && basicM <= ESI_CEIL;
-        const esiEmpM = isESI ? Math.round(basicM * 0.0075) : 0;
-        const esiEmployerM = isESI ? Math.round(basicM * 0.0325) : 0;
-        const medicalM = Number(extra.medical_contribution) || 0;
-        let bonusM, bonusType;
-        if (!ctcAnnual) { bonusM = 0; bonusType = 'Bonus'; }
-        else if (ctcAnnual <= 1000000) { bonusM = Math.round(basicM * 0.0833); bonusType = 'Bonus'; }
-        else { const vp = ctcAnnual <= 1500000 ? 0.05 : ctcAnnual <= 2000000 ? 0.08 : ctcAnnual <= 2500000 ? 0.12 : 0.15; bonusM = Math.round(ctcAnnual * vp / 12); bonusType = 'Bonus'; }
-        return { pfEmpM, pfEmployerM, isESI, esiEmpM, esiEmployerM, medicalM, bonusM, bonusType };
-      };
-
-      // The bordered "M/S MAXVOLT ENERGY INDUSTRIES LIMITED" salary box used
-      // on page 2 of the Offer Letter and the Annexure "A" of the Increment
-      // Letter — same visual structure, different heading/subheading text.
-      const buildMeilSalaryBox = ({ heading, subheading, rows, ctcAnnual }) => {
-        const bd = buildMeilBreakdown(basic, ctcAnnual);
-        const grossA = basic + hra + conv + special + otherAl;
-        const totalDedM = bd.pfEmpM + bd.esiEmpM;
-        const netM = grossA - totalDedM;
-        const contribM = bd.pfEmployerM + bd.esiEmployerM + bd.medicalM + bd.bonusM;
-        const tr = (label, m, bold) => m == null ? '' : `<tr><td style="padding:4px 8px;border:1px solid #999;${bold ? 'font-weight:bold;' : ''}">${label}</td><td style="padding:4px 8px;border:1px solid #999;text-align:right;${bold ? 'font-weight:bold;' : ''}">${Number(m * 12).toLocaleString('en-IN')}</td><td style="padding:4px 8px;border:1px solid #999;text-align:right;${bold ? 'font-weight:bold;' : ''}">${Number(m).toLocaleString('en-IN')}</td></tr>`;
-        const sec = label => `<tr><td colspan="3" style="padding:3px 8px;border:1px solid #999;font-weight:bold;text-decoration:underline;">${label}</td></tr>`;
-        return `
+      // The bordered "M/S MAXVOLT ENERGY INDUSTRIES LIMITED" salary box of Annexure "A"
+      const buildMeilSalaryBox = ({ heading, rows, columns, body, notes = '' }) => `
 <div class="mx-annexure-box" style="page-break-before:always;border:2px solid #111;padding:18px 22px;">
   <p style="text-align:center;font-weight:bold;font-size:13px;margin:0;">M/S MAXVOLT ENERGY INDUSTRIES LIMITED</p>
   <p style="text-align:center;font-size:11.5px;margin:2px 0 0;">E-82, Bulandshahr Road Industrial Area</p>
   <p style="text-align:center;font-size:11.5px;margin:0 0 14px;">Ghaziabad, UP - 201009</p>
   ${rows.map(([l, v]) => `<p style="margin:0 0 2px;"><span style="font-weight:bold;display:inline-block;width:170px;">${l}:</span><span style="font-weight:bold;"> ${v}</span></p>`).join('')}
-  <p style="text-align:center;font-style:italic;font-weight:bold;text-decoration:underline;margin:14px 0 10px;">${heading}${subheading ? ' — ' + subheading : ''}</p>
+  <p style="text-align:center;font-style:italic;font-weight:bold;text-decoration:underline;margin:14px 0 10px;">${heading}</p>
   <table style="width:100%;border-collapse:collapse;font-size:12px;">
-    <thead><tr style="background:#e5e5e5;"><th style="padding:5px 8px;border:1px solid #999;text-align:left;">Salary Head</th><th style="padding:5px 8px;border:1px solid #999;text-align:right;">Annually</th><th style="padding:5px 8px;border:1px solid #999;text-align:right;">Monthly</th></tr></thead>
-    <tbody>
-      ${sec('Earnings')}
-      ${tr('Basic', basic)}
-      ${tr('HRA', hra)}
-      ${tr('Conveyance', conv)}
-      ${tr('Special Allowance', special)}
-      ${tr('Other Allowance', otherAl)}
-      ${tr('Total Gross Salary (A)', grossA, true)}
-      ${sec('Deduction')}
-      ${tr('PF Employee Contribution', bd.pfEmpM)}
-      ${tr('ESI Employee Contribution', bd.isESI ? bd.esiEmpM : 0)}
-      ${tr('Total Deduction (B)', totalDedM, true)}
-      ${tr('Total Net Salary(A-B)', netM, true)}
-      ${sec('Contribution')}
-      ${tr('PF Employer Contribution', bd.pfEmployerM)}
-      ${tr('ESI Employer Contribution', bd.isESI ? bd.esiEmployerM : 0)}
-      ${tr('Medical', bd.medicalM)}
-      ${tr('Bonus', bd.bonusM)}
-      ${tr('Total Contribution (C)', contribM, true)}
-      ${tr('Annually CTC (A+C)', grossA + contribM, true)}
-    </tbody>
+    <thead><tr style="background:#e5e5e5;">${columns.map((c, i) => `<th style="padding:5px 8px;border:1px solid #999;text-align:${i ? 'right' : 'left'};">${c}</th>`).join('')}</tr></thead>
+    <tbody>${body}</tbody>
   </table>
+  ${notes}
 </div>`;
-      };
 
       const templateLetters = {
 
@@ -13270,13 +13237,13 @@ ${P('We sincerely thank you for your contributions to the organization and wish 
 ${signBlock('Authorised Signatory')}`),
 
         increment: () => {
-          const oldCTC = Number(extra.old_annual_ctc) || annualCTC || 0;
-          const newCTC = Number(extra.revised_annual_ctc) || overrideAnnualCTC || 0;
-          const effDate = extra.effective_date || '[Effective Date]';
+          const oldCTC = previousCTC;
+          const newCTC = revisedCTC;
+          const effDate = fmtDate(extra.effective_date) || '[Effective Date]';
           const annexureBox = buildMeilSalaryBox({
             heading: 'SALARY INCREMENT LETTER',
-            rows: [['Employee Name', empName], ['Date of Increment', fmtDate(effDate)]],
-            ctcAnnual: newCTC,
+            rows: [['Employee Name', empName], ['Employee Code', empCode], ['Date of Increment', effDate], ['Annual CTC', fmt(newCTC)]],
+            columns: ['Salary Head', 'Annually (₹)', 'Monthly (₹)'], body: annexureRows(revised),
           });
           return wrap(`
 <p style="text-align:right;margin:0 0 4px;">Dated: - ${todayDate}</p>
@@ -13318,55 +13285,16 @@ ${signBlock('AGM HR')}`);
         },
 
         salary_revision: () => {
-          const newCTC = Number(extra.revised_annual_ctc) || overrideAnnualCTC || 0;
-          const effDate = extra.effective_date || '[Effective Date]';
-          // Old CTC from ss (before override)
-          const oldAnnualCTC = annualCTC || 0;
-          const oldBasic   = ss.basic || 0;
-          const oldHRA     = ss.hra || 0;
-          const oldConv    = ss.conveyance || 0;
-          const oldSpecial = ss.special_allowance || 0;
-          const oldOther   = ss.other_allowance || 0;
-          const oldGross   = ss.grossMonthly || (oldBasic + oldHRA + oldConv + oldSpecial + oldOther);
-          const oldPF      = ss.pf_employee ?? (oldBasic ? Math.round(oldBasic * 0.12) : 0);
-          const oldNet     = ss.netPay || (oldGross ? oldGross - oldPF : 0);
-
-          const revRows = [
-            ['Basic Pay',                              oldBasic,   basic,   basic * 12],
-            hra || oldHRA ? ['House Rent Allowance (HRA)',         oldHRA,     hra,     hra * 12] : null,
-            conv || oldConv ? ['Conveyance Allowance',             oldConv,    conv,    conv * 12] : null,
-            special || oldSpecial ? ['Special Allowance',          oldSpecial, special, special * 12] : null,
-            otherAl || oldOther ? ['Other Allowance',              oldOther,   otherAl, otherAl * 12] : null,
-            oldGross || gross ? [`<strong>Gross Monthly</strong>`, oldGross,   gross,   gross * 12] : null,
-            oldPF || pfEmp ? [`Less: PF – Employee (12%)`,         oldPF,      pfEmp,   pfEmp * 12] : null,
-            oldNet || net  ? [`<strong>Net Monthly Take-Home</strong>`, oldNet, net,    net * 12] : null,
-          ].filter(Boolean);
-
-          const revTable = revRows.length ? `
-<div class="mx-annexure-box" style="page-break-before:always;border:2px solid #111;padding:18px 22px;">
-<p style="text-align:center;font-weight:bold;font-size:13px;margin:0;">M/S MAXVOLT ENERGY INDUSTRIES LIMITED</p>
-<p style="text-align:center;font-size:11.5px;margin:2px 0 0;">E-82, Bulandshahr Road Industrial Area</p>
-<p style="text-align:center;font-size:11.5px;margin:0 0 14px;">Ghaziabad, UP - 201009</p>
-<p style="text-align:center;font-style:italic;font-weight:bold;text-decoration:underline;margin:14px 0 10px;">SALARY REVISION LETTER &mdash; Annexure &ldquo;A&rdquo;</p>
-<table style="width:100%;border-collapse:collapse;font-size:12px;">
-  <thead><tr style="background:#e5e5e5;">
-    <th style="padding:5px 8px;border:1px solid #999;text-align:left;">Component</th>
-    <th style="padding:5px 8px;border:1px solid #999;text-align:right;">Previous Monthly (₹)</th>
-    <th style="padding:5px 8px;border:1px solid #999;text-align:right;">Revised Monthly (₹)</th>
-    <th style="padding:5px 8px;border:1px solid #999;text-align:right;">Revised Annual (₹)</th>
-  </tr></thead>
-  <tbody>${revRows.map(([label, old, nw, ann]) =>
-    `<tr>
-      <td style="padding:4px 8px;border:1px solid #999;">${label}</td>
-      <td style="padding:4px 8px;border:1px solid #999;text-align:right;">${old ? fmt(old) : '—'}</td>
-      <td style="padding:4px 8px;border:1px solid #999;text-align:right;">${nw ? fmt(nw) : '—'}</td>
-      <td style="padding:4px 8px;border:1px solid #999;text-align:right;">${ann ? fmt(ann) : '—'}</td>
-    </tr>`).join('')}
-  </tbody>
-</table>
-<p style="margin:10px 0 2px;font-size:12px;">* Previous Annual CTC: <strong>${oldAnnualCTC ? fmt(oldAnnualCTC) + '/-' : '[____]'}</strong> &nbsp;|&nbsp; Revised Annual CTC: <strong>${newCTC ? fmt(newCTC) + '/-' : overrideAnnualCTC ? fmt(overrideAnnualCTC) + '/-' : '[____]'}</strong></p>
-<p style="font-size:12px;margin:2px 0;">* TDS deducted as per applicable provisions. * Statutory benefits as per applicable labour laws.</p>
-</div>` : '';
+          const newCTC = revisedCTC;
+          const effDate = fmtDate(extra.effective_date) || '[Effective Date]';
+          const before = previousSS ? breakup(previousSS, { ...salaryRules, effectiveDate: extra.effective_date }) : null;
+          const revTable = buildMeilSalaryBox({
+            heading: 'SALARY REVISION LETTER &mdash; Annexure &ldquo;A&rdquo;',
+            rows: [['Employee Name', empName], ['Employee Code', empCode], ['Effective Date', effDate]],
+            columns: ['Component', 'Previous Monthly (₹)', 'Revised Monthly (₹)', 'Revised Annual (₹)'], body: comparisonRows(before, revised),
+            notes: `<p style="margin:10px 0 2px;font-size:12px;">* Previous Annual CTC: <strong>${previousCTC ? fmt(previousCTC) + '/-' : '[____]'}</strong> &nbsp;|&nbsp; Revised Annual CTC: <strong>${fmt(newCTC)}/-</strong></p>
+  <p style="font-size:12px;margin:2px 0;">* TDS deducted as per applicable provisions. * Statutory benefits as per applicable labour laws.</p>`,
+          });
 
           return wrap(`
 <p style="font-weight:bold;font-size:12px;margin:0 0 16px;">PRIVATE &amp; STRICTLY CONFIDENTIAL</p>
@@ -13376,7 +13304,7 @@ ${signBlock('AGM HR')}`);
 <p style="text-align:right;font-size:12px;color:#555;margin:0 0 24px;"><strong>Ref:</strong> ${ref}</p>
 ${P(`Dear ${sal} ${empName},`)}
 ${P('We are pleased to inform you that the Management has reviewed your performance and contribution to <strong>Maxvolt Energy Industries Limited</strong> and has decided to revise your compensation.')}
-${P(`Effective <strong>${effDate}</strong>, your revised annual CTC will be <strong>INR ${newCTC ? Number(newCTC).toLocaleString('en-IN') : overrideAnnualCTC ? Number(overrideAnnualCTC).toLocaleString('en-IN') : '[____]'}/-</strong>. The detailed salary breakup is enclosed in <strong>Annexure &ldquo;A&rdquo;</strong>.`)}
+${P(`Effective <strong>${effDate}</strong>, your revised annual CTC will be <strong>INR ${Number(newCTC).toLocaleString('en-IN')}/-</strong>. The detailed salary breakup is enclosed in <strong>Annexure &ldquo;A&rdquo;</strong>.`)}
 ${P('All other terms and conditions of your employment remain unchanged. Your salary is strictly confidential and any disclosure will invite disciplinary action.')}
 ${P('Please sign and return a copy of this letter as acknowledgement of the revised compensation.')}
 ${sig('Yours faithfully,', 'For Maxvolt Energy Industries Limited', 'Authorised Signatory')}
@@ -13497,6 +13425,18 @@ Structure: date (plain paragraph), ref (small, right-aligned), salutation, title
       return res.json({ success: true, breakdown });
     }
 
+    /* ── The break-up an increment / revision letter would print, shown while HR fills the form ── */
+    case 'letterSalaryPreview': {
+      if (!(await hasRole(cu, MGR_ROLES))) return res.status(403).json({ error: 'HR/Management access required' });
+      const lpRow = await one("SELECT data FROM entities WHERE type='Employee' AND user_id=$1", [p.user_id]);
+      if (!lpRow) return res.json({ success: false, error: 'Employee not found' });
+      const ctx = await letterSalaryContext(p.user_id, JSON.parse(lpRow.data));
+      const onFile = ctx.current ? { ctc: Number(ctx.current.ctc) || 0, ...breakup(ctx.current, ctx.rules) } : null;
+      if (!(Number(p.annual_ctc) > 0)) return res.json({ success: true, current: onFile, revised: null });
+      const next = letterStructure({ annualCTC: Number(p.annual_ctc), overrides: p.overrides || {}, current: ctx.current, effectiveDate: p.effective_date }, ctx.rules);
+      return res.json({ success: true, current: onFile, revised: next.values ? next : null, errors: next.errors });
+    }
+
     /* ── Version the employee's SalaryStructure from an increment/promotion/
        salary_revision letter — explicit HR-confirmed action (NOT run
        automatically on letter generation/preview, to avoid polluting salary
@@ -13511,42 +13451,23 @@ Structure: date (plain paragraph), ref (small, right-aligned), salutation, title
       const reason = p.reason || 'Salary revision';
       const letterType = p.letter_type || '';
       if (!targetUid || annualCTC <= 0) return res.json({ success: false, error: 'user_id and a positive annual_ctc are required' });
+      const usRow = await one("SELECT data FROM entities WHERE type='Employee' AND user_id=$1", [targetUid]);
+      if (!usRow) return res.json({ success: false, error: 'Employee not found' });
 
-      const cfgRow = await one("SELECT data FROM entities WHERE type='PayrollConfiguration' ORDER BY created_at DESC LIMIT 1", []);
-      const cfg = cfgRow ? JSON.parse(cfgRow.data) : {};
-      const auto = calcSalaryBreakdown(annualCTC, Number(p.medical_contribution) || 0, { pf_ceiling: cfg.pf_ceiling, esi_wage_ceiling: cfg.esi_wage_ceiling });
-      if (!auto) return res.json({ success: false, error: 'Could not compute salary breakdown' });
-
-      // HR-entered component overrides (from the same ctc_override panel used
-      // for letter generation) win over the auto-calculated values.
-      const ovr = p.component_override || {};
-      // Missing-vs-provided (??), not truthy (||) — an override explicitly
-      // set to 0 must stick, not silently fall back to the auto-calculated
-      // value the way a stored 0 was in this exact spot before.
-      // Guards NaN too — see the identical fix on ovrNum above.
-      const ovrN = (v) => { if (v === undefined || v === null || v === '') return undefined; const n = Number(v); return isNaN(n) ? undefined : n; };
+      // the same calculation as the letter, so the structure saved is the one the employee was given
+      const ctx = await letterSalaryContext(targetUid, JSON.parse(usRow.data));
+      const next = letterStructure({ annualCTC, overrides: p.component_override || {}, current: ctx.current, effectiveDate: effectiveFrom }, ctx.rules);
+      if (next.errors.length) return res.json({ success: false, error: next.errors.join('. ') });
       const structure = {
         id: uuidv4(),
         user_id: targetUid,
         effective_from: effectiveFrom,
-        ctc: annualCTC,
-        is_manual_override: Object.keys(ovr).length > 0,
-        basic_salary: ovrN(ovr.basic) ?? auto.basic_salary,
-        hra: ovrN(ovr.hra) ?? auto.hra,
-        conveyance: ovrN(ovr.conveyance) ?? auto.conveyance,
-        lta: 0,
-        special_allowance: ovrN(ovr.special_allowance) ?? auto.special_allowance,
-        performance_bonus: auto.performance_bonus,
-        pf_contribution: auto.pf_contribution,
-        employer_pf_contribution: auto.employer_pf_contribution,
-        esi_contribution: auto.esi_contribution,
-        employer_esi_contribution: auto.employer_esi_contribution,
-        medical_contribution: auto.medical_contribution,
+        ...next.values,
         status: 'active',
         approved_by: cu.id,
         revision_reason: `${letterType ? `${letterType} — ` : ''}${reason}`,
         source: 'letter_generator',
-        ...carLeaseCarry(JSON.parse((await one("SELECT data FROM entities WHERE type='SalaryStructure' AND user_id=$1 AND status='active' ORDER BY created_at DESC LIMIT 1", [targetUid]))?.data || 'null')),
+        ...carLeaseCarry(ctx.current),
       };
 
       await run(

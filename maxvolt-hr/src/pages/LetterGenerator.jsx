@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { toast } from 'sonner';
-import { openLetterheadPrintWindow, fitOnOnePage } from '../utils/letterhead';
+import { openLetterheadPrintWindow, fitOnOnePage, fitLetterAndAnnexure } from '../utils/letterhead';
 import MobileSelect from '@/components/MobileSelect';
 import { safeDate } from '@/lib/dateUtils';
 import { Link } from 'react-router-dom';
@@ -22,7 +22,7 @@ import SendLetterDialog from '@/components/letters/SendLetterDialog';
 const LETTER_TYPES = [
   { key: 'appointment',     label: 'Appointment Letter',      fields: [{ k: 'joining_date', label: 'Joining Date', type: 'date' }] },
   { key: 'confirmation',    label: 'Confirmation Letter',     fields: [{ k: 'effective_date', label: 'Confirmation Effective Date', type: 'date' }] },
-  { key: 'increment',       label: 'Increment Letter',        fields: [{ k: 'old_annual_ctc', label: 'Previous Annual CTC (₹)', type: 'number' }, { k: 'revised_annual_ctc', label: 'Revised Annual CTC (₹)', type: 'number' }, { k: 'effective_date', label: 'Effective Date', type: 'date' }] },
+  { key: 'increment',       label: 'Increment Letter',        fields: [{ k: 'old_annual_ctc', label: 'Previous Annual CTC (₹, blank = from salary structure)', type: 'number' }, { k: 'revised_annual_ctc', label: 'Revised Annual CTC (₹)', type: 'number' }, { k: 'effective_date', label: 'Effective Date', type: 'date' }] },
   { key: 'promotion',       label: 'Promotion Letter',        fields: [{ k: 'new_designation', label: 'New Designation' }, { k: 'effective_date', label: 'Effective Date', type: 'date' }] },
   { key: 'salary_revision', label: 'Salary Revision Letter',  fields: [{ k: 'revised_annual_ctc', label: 'Revised Annual CTC (₹)', type: 'number' }, { k: 'effective_date', label: 'Effective Date', type: 'date' }] },
   { key: 'experience',      label: 'Experience Certificate',  fields: [{ k: 'last_working_day', label: 'Last Working Day (if separated)', type: 'date' }] },
@@ -151,87 +151,92 @@ function initials(name) {
   return (name || '?').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
 }
 
+// what HR may fix by hand; everything else follows the Salary Structure rules
 const CTC_FIELDS = [
-  { k: 'basic', label: 'Basic Pay' },
+  { k: 'basic', label: 'Basic' },
   { k: 'hra', label: 'HRA' },
-  { k: 'conveyance', label: 'Conveyance Allowance' },
-  { k: 'special_allowance', label: 'Special Allowance' },
-  { k: 'other_allowance', label: 'Other Allowance' },
+  { k: 'conveyance', label: 'Conveyance' },
+  { k: 'bonus', label: 'Bonus / VPP' },
+  { k: 'medical', label: 'Medical' },
 ];
+const money = (n) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-function CTCBreakdownPanel({ value, onChange, employee }) {
-  const [open, setOpen] = useState(false);
-  const [calculating, setCalculating] = useState(false);
+// The break-up is worked out by the server — the same calculation the letter prints and "Update Salary Structure" saves.
+function CTCBreakdownPanel({ value, onChange, employee, revision, annualCtc, effectiveDate, savedVersion }) {
+  const [open, setOpen] = useState(revision);
+  const [data, setData] = useState(null);
+  const ctc = revision ? Number(annualCtc) || 0 : Number(value.annual_ctc) || 0;
+  const key = JSON.stringify([employee?.user_id, ctc, effectiveDate, value, savedVersion]);
 
-  const fmt = n => n ? '₹' + Number(n).toLocaleString('en-IN') : '';
-  const computedGross = CTC_FIELDS.reduce((s, f) => s + (Number(value[f.k]) || 0), 0);
-  const pf = value.basic ? Math.round(Number(value.basic) * 0.12) : 0;
-  const net = computedGross ? computedGross - pf : 0;
+  useEffect(() => {
+    if (!employee) { setData(null); return undefined; }
+    let live = true;
+    const t = setTimeout(async () => {
+      try {
+        const res = await base44.functions.invoke('letterSalaryPreview', { user_id: employee.user_id, annual_ctc: ctc, effective_date: effectiveDate, overrides: value });
+        if (live) setData(res.data || res);
+      } catch (e) { if (live) setData({ errors: [e.message] }); }
+    }, 350);
+    return () => { live = false; clearTimeout(t); };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Same Basic/HRA/Conveyance/PF/ESI/Bonus formulas the Salary Structure
-  // page uses — computed server-side (calcSalaryBreakdown) so both stay in
-  // sync off one source of truth instead of duplicating the math here.
-  const autoCalculate = async () => {
-    const ctc = Number(value.annual_ctc);
-    if (!ctc || ctc <= 0) { toast.error('Enter an Annual CTC first'); return; }
-    setCalculating(true);
-    try {
-      const res = await base44.functions.invoke('calcSalaryBreakdown', { annual_ctc: ctc });
-      const d = res.data || res;
-      if (d.success && d.breakdown) {
-        const b = d.breakdown;
-        onChange({
-          ...value,
-          basic: Math.round(b.basic_salary),
-          hra: Math.round(b.hra),
-          conveyance: Math.round(b.conveyance),
-          special_allowance: Math.round(b.special_allowance || 0),
-          other_allowance: 0,
-        });
-      } else toast.error(d.error || 'Calculation failed');
-    } catch (e) { toast.error('Error: ' + e.message); }
-    setCalculating(false);
-  };
+  const next = data?.revised;
+  const auto = { basic: next?.values.basic_salary, hra: next?.values.hra, conveyance: next?.values.conveyance, bonus: next?.values.performance_bonus, medical: next?.values.medical_contribution };
+  const lines = (title, list, totalLabel, total) => (
+    <>
+      <tr><td colSpan={3} className="pt-1.5 font-semibold underline">{title}</td></tr>
+      {list.map(([label, monthly]) => <tr key={label}><td className="pr-2">{label}</td><td className="text-right tabular-nums">{money(monthly * 12)}</td><td className="text-right tabular-nums pl-2">{money(monthly)}</td></tr>)}
+      <tr className="font-semibold border-t"><td>{totalLabel}</td><td className="text-right tabular-nums">{money(total * 12)}</td><td className="text-right tabular-nums pl-2">{money(total)}</td></tr>
+    </>
+  );
 
   return (
     <div className="border rounded-lg overflow-hidden">
       <button type="button" onClick={() => setOpen(o => !o)}
         className="w-full flex items-center justify-between px-3 py-2 bg-amber-50 hover:bg-amber-100 text-sm font-medium text-amber-800">
-        <span>CTC Breakdown (Optional Override)</span>
+        <span>CTC Breakdown (Salary Structure rules)</span>
         {open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
       </button>
       {open && (
         <div className="p-3 space-y-2 bg-white">
-          <p className="text-xs text-gray-500">Leave blank to use salary structure on file. Fill to override for this letter, or auto-calculate from CTC and adjust as needed.</p>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="col-span-2 flex items-end gap-2">
-              <div className="flex-1">
-                <Label className="text-xs">Annual CTC (₹)</Label>
-                <Input type="number" className="mt-1 h-8 text-sm" placeholder="e.g. 600000"
-                  value={value.annual_ctc || ''} onChange={e => onChange({ ...value, annual_ctc: e.target.value })} />
-              </div>
-              <Button type="button" size="sm" variant="outline" className="h-8 text-xs whitespace-nowrap"
-                disabled={calculating} onClick={autoCalculate}>
-                {calculating ? 'Calculating…' : 'Auto-calculate'}
-              </Button>
-            </div>
-            {CTC_FIELDS.map(f => (
-              <div key={f.k}>
-                <Label className="text-xs">{f.label} / month</Label>
-                <Input type="number" className="mt-1 h-8 text-sm" placeholder="monthly"
-                  value={value[f.k] || ''} onChange={e => onChange({ ...value, [f.k]: e.target.value })} />
-              </div>
-            ))}
-          </div>
-          {computedGross > 0 && (
-            <div className="mt-2 p-2 bg-gray-50 rounded text-xs text-gray-600 space-y-0.5">
-              <div className="flex justify-between"><span>Gross Monthly</span><span className="font-medium">{fmt(computedGross)}</span></div>
-              <div className="flex justify-between"><span>Less: PF (12%)</span><span>{fmt(pf)}</span></div>
-              <div className="flex justify-between font-semibold border-t pt-0.5 mt-0.5"><span>Net Take-Home</span><span>{fmt(net)}</span></div>
+          {data?.current && <p className="text-xs text-gray-600">On file: annual CTC <b>₹{Number(data.current.ctc).toLocaleString('en-IN')}</b>, net ₹{money(data.current.net)} a month.</p>}
+          {data && !data.current && <p className="text-xs text-amber-700">No salary structure is on file for this employee.</p>}
+          {!revision && (
+            <div>
+              <Label className="text-xs">Annual CTC (₹)</Label>
+              <Input type="number" min="0" className="mt-1 h-8 text-sm" placeholder="e.g. 600000" value={value.annual_ctc || ''} onChange={e => onChange({ ...value, annual_ctc: e.target.value })} />
             </div>
           )}
-          <Button type="button" size="sm" variant="ghost" className="text-xs text-red-500 h-7"
-            onClick={() => onChange({})}>Clear overrides</Button>
+          {!ctc ? <p className="text-xs text-gray-500">Enter the {revision ? 'revised annual CTC above' : 'annual CTC'} to see the break-up.</p> : (
+            <>
+              <p className="text-xs text-gray-500">Monthly amounts. Leave a box blank to follow the rules; change one only if this employee differs.</p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {CTC_FIELDS.map(f => (
+                  <div key={f.k}>
+                    <Label className="text-xs">{f.label}</Label>
+                    <Input type="number" min="0" aria-label={`${f.label} per month`} className="mt-1 h-8 text-sm" placeholder={auto[f.k] !== undefined ? String(Math.round(auto[f.k] * 100) / 100) : ''}
+                      value={value[f.k] ?? ''} onChange={e => onChange({ ...value, [f.k]: e.target.value })} />
+                  </div>
+                ))}
+              </div>
+              {data?.errors?.length > 0 && <p role="alert" className="text-xs text-red-600">{data.errors.join('. ')}</p>}
+              {next && (
+                <div className="overflow-x-auto bg-gray-50 rounded p-2">
+                  <table className="w-full text-[11px] text-gray-700">
+                    <thead><tr className="text-gray-500"><th className="text-left">Salary head</th><th className="text-right">Annually</th><th className="text-right pl-2">Monthly</th></tr></thead>
+                    <tbody>
+                      {lines('Earnings', next.earnings, 'Gross salary (A)', next.gross)}
+                      {lines('Deduction', next.deductions, 'Total deduction (B)', next.deduction)}
+                      <tr className="font-semibold"><td>Net salary (A − B)</td><td className="text-right tabular-nums">{money(next.net * 12)}</td><td className="text-right tabular-nums pl-2">{money(next.net)}</td></tr>
+                      {lines('Contribution', next.contributions, 'Total contribution (C)', next.contribution)}
+                      <tr className="font-bold border-t-2"><td>CTC (A + C)</td><td className="text-right tabular-nums">{money(next.ctc_annual)}</td><td className="text-right tabular-nums pl-2">{money(next.ctc_annual / 12)}</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          )}
+          {Object.keys(value).length > 0 && <Button type="button" size="sm" variant="ghost" className="text-xs text-red-500 h-7" onClick={() => onChange({})}>Clear changes</Button>}
         </div>
       )}
     </div>
@@ -333,6 +338,8 @@ export default function LetterGenerator() {
     if (!selectedEmp || !letterType) { toast.error('Select an employee and a letter type'); return; }
     setGenerating(true);
     setLetter('');
+    // "Update Salary Structure" saves the figures of the letter on screen, even if the boxes are changed afterwards
+    const inputs = { extra: { ...extra }, ctcOverride: { ...ctcOverride } };
     try {
       const res = await base44.functions.invoke('generateEmployeeLetter', {
         user_id: selectedEmp.user_id, letter_type: letterType,
@@ -354,6 +361,7 @@ export default function LetterGenerator() {
         setApproveSent(false);
         setDocumentId('');
         setStructureUpdated(false);
+        setGeneratedWith(inputs);
       } else toast.error(d.error || 'Generation failed');
     } catch (e) { toast.error('Error: ' + e.message); }
     setGenerating(false);
@@ -394,8 +402,9 @@ export default function LetterGenerator() {
     const html = isHtml ? letter : `<div style="font-size:11px;line-height:1.8;color:#1a1a1a;white-space:pre-wrap;">${
       letter.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br/>')
     }</div>`;
-    // the relieving letter always prints on a single page
-    openLetterheadPrintWindow(`${meta?.label || 'Letter'} - ${selectedEmp?.display_name || ''}`, letterType === 'relieving' ? fitOnOnePage(html) : html, '', false);
+    // the relieving letter always prints on a single page; increment and revision letters on two (letter + annexure)
+    const fitted = letterType === 'relieving' ? fitOnOnePage(html) : ['increment', 'salary_revision'].includes(letterType) ? fitLetterAndAnnexure(html) : html;
+    openLetterheadPrintWindow(`${meta?.label || 'Letter'} - ${selectedEmp?.display_name || ''}`, fitted, '', false);
   };
 
   const copyLetter = () => { navigator.clipboard.writeText(letter); toast.success('Letter copied'); };
@@ -458,12 +467,14 @@ export default function LetterGenerator() {
   // never silently rewrites the employee's official salary history. Only
   // available for the letter types that actually carry a new CTC.
   const SALARY_UPDATING_TYPES = ['increment', 'promotion', 'salary_revision'];
+  const [generatedWith, setGeneratedWith] = useState({ extra: {}, ctcOverride: {} });
   const [updatingStructure, setUpdatingStructure] = useState(false);
   const [structureUpdated, setStructureUpdated] = useState(false);
 
   const updateSalaryStructure = async () => {
     if (!selectedEmp) return;
-    const annualCtc = Number(extra.revised_annual_ctc || ctcOverride.annual_ctc);
+    const { extra: used, ctcOverride: changes } = generatedWith;
+    const annualCtc = Number(used.revised_annual_ctc || changes.annual_ctc);
     if (!annualCtc || annualCtc <= 0) {
       toast.error('Enter the revised Annual CTC (in the letter fields or CTC Breakdown panel) first');
       return;
@@ -473,10 +484,10 @@ export default function LetterGenerator() {
       const res = await base44.functions.invoke('updateSalaryStructureFromLetter', {
         user_id: selectedEmp.user_id,
         annual_ctc: annualCtc,
-        effective_date: extra.effective_date || new Date().toISOString().slice(0, 10),
+        effective_date: used.effective_date || new Date().toISOString().slice(0, 10),
         letter_type: letterType,
         reason: `${meta?.label || 'Letter'} — Ref ${ref}`,
-        ...(Object.keys(ctcOverride).some(k => ctcOverride[k]) ? { component_override: ctcOverride } : {}),
+        ...(Object.keys(changes).some(k => changes[k]) ? { component_override: changes } : {}),
       });
       const d = res.data || res;
       if (d.success) {
@@ -623,7 +634,8 @@ export default function LetterGenerator() {
 
               {/* CTC Breakdown for relevant letter types */}
               {['appointment', 'promotion', 'salary_revision', 'increment'].includes(letterType) && (
-                <CTCBreakdownPanel value={ctcOverride} onChange={setCtcOverride} employee={selectedEmp} />
+                <CTCBreakdownPanel key={`${letterType}-${selectedEmp?.user_id || ''}`} value={ctcOverride} onChange={setCtcOverride} employee={selectedEmp}
+                  revision={['increment', 'salary_revision'].includes(letterType)} annualCtc={extra.revised_annual_ctc} effectiveDate={extra.effective_date} savedVersion={structureUpdated} />
               )}
 
               {/* CC recipients */}

@@ -89,6 +89,42 @@ export function fitOnOnePage(innerHtml) {
 </script>`;
 }
 
+/**
+ * A letter with an annexure (increment, salary revision) prints on exactly TWO pages: the letter up to the annexure box on
+ * the first, the box and whatever follows it on the second. Each page is shrunk on its own until it fits. A letter without
+ * an annexure box is returned unchanged.
+ */
+export function fitLetterAndAnnexure(innerHtml) {
+  const doc = new DOMParser().parseFromString(innerHtml, 'text/html');
+  const box = doc.body.querySelector('.mx-annexure-box');
+  if (!box) return innerHtml;
+  const parent = box.parentElement;
+  parent.style.maxWidth = 'none';   // use the full width of the page, also after shrinking
+  const second = parent.cloneNode(false);   // keeps the letter's font settings
+  while (box.nextSibling) second.appendChild(box.nextSibling);
+  second.insertBefore(box, second.firstChild);
+  box.style.pageBreakBefore = 'auto';
+  const bandMm = 297 - HEAD_SPACE_MM - FOOT_SPACE_MM - 4;
+  return `<div class="lh-part" style="display:flow-root">${doc.body.innerHTML}</div>
+<div class="lh-part" style="display:flow-root;break-before:page;page-break-before:always">${second.outerHTML}</div>
+<script>
+(function () {
+  var MAX = ${bandMm} * 96 / 25.4;
+  function fit() {
+    [].forEach.call(document.querySelectorAll('.lh-part'), function (el) {
+      var z = 1; el.style.zoom = z;
+      while (z > 0.5 && el.getBoundingClientRect().height > MAX) { z = Math.round((z - 0.02) * 100) / 100; el.style.zoom = z; }
+    });
+  }
+  fit();
+  window.addEventListener('load', fit);
+  window.addEventListener('beforeprint', fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  setTimeout(fit, 300); setTimeout(fit, 1200);
+})();
+</script>`;
+}
+
 export function letterheadHeader() {
   return `<div class="lh-bg"><img src="${BG_URL}" alt="" /></div>`;
 }
