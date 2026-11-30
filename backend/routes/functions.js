@@ -12,6 +12,7 @@ import { isRuledOd } from '../utils/odRules.js';
 import { scaleContent, renderOnOnePage, fitScale } from '../utils/pdfFit.js';
 import { snapshotBefore } from '../utils/regularisationRestore.js';
 import { withName } from '../utils/actorName.js';
+import { withCredited } from '../utils/leaveBalance.js';
 import { applyGeofencePunch } from '../utils/geofencePunch.js';
 import { withVisitorNames } from '../utils/visitorNames.js';
 import { withEvent, visitTimeline, exitTime, istText, EVENT_LABELS } from '../utils/visitorRecord.js';
@@ -3275,11 +3276,11 @@ router.post('/:name', async (req, res) => {
           const existing = parseEntities(await all("SELECT data FROM entities WHERE type='LeaveBalance' AND user_id=$1", [emp.user_id]))
             .find(b=>b.leave_policy_id===pol.id && b.year===year);
           if (existing) {
-            const updated = { ...existing, accrued_this_year:(existing.accrued_this_year||0)+monthly, available:(existing.available||0)+monthly };
+            const updated = withCredited({ ...existing, accrued_this_year:(existing.accrued_this_year||0)+monthly, available:(existing.available||0)+monthly });
             await run("UPDATE entities SET data=$1 WHERE id=$2", [JSON.stringify(updated), existing.id]);
           } else {
             const id = uuidv4();
-            const d  = { id, user_id:emp.user_id, leave_policy_id:pol.id, year, total_allocated:pol.total_days, accrued_this_year:monthly, used:0, pending_approval:0, available:monthly, carried_forward:0 };
+            const d  = { id, user_id:emp.user_id, leave_policy_id:pol.id, year, total_allocated:monthly, accrued_this_year:monthly, used:0, pending_approval:0, available:monthly, carried_forward:0 };
             await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'LeaveBalance',$2,'active',$3)", [id,emp.user_id,JSON.stringify(d)]);
           }
           accrued++;
@@ -13813,7 +13814,7 @@ Maxvolt One was built by Jai Pratap Tyagi, who served as its Application Owner a
           }
 
           // Leave balances with policy names
-          const balRows = (await all("SELECT data FROM entities WHERE type='LeaveBalance' AND user_id=$1", [uid])).map(r => JSON.parse(r.data));
+          const balRows = (await all("SELECT data FROM entities WHERE type='LeaveBalance' AND user_id=$1", [uid])).map(r => withCredited(JSON.parse(r.data)));
           const polRows = (await all("SELECT id,data FROM entities WHERE type='LeavePolicy'")).map(r => ({ id: r.id, ...JSON.parse(r.data) }));
           const polName = (pid) => polRows.find(pp => pp.id === pid)?.name || pid;
           const thisYearBals = balRows.filter(b => !b.year || b.year === now.getFullYear());

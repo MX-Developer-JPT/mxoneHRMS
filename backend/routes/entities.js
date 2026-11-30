@@ -1,3 +1,4 @@
+import { withCredited } from '../utils/leaveBalance.js';
 import { withName } from '../utils/actorName.js';
 import { Router } from 'express';
 import { assetProblem, cleanSpecs } from '../utils/assetSpecs.js';
@@ -696,7 +697,7 @@ const parseRow = (row) => {
   d.id           = row.id;
   d.created_date = row.created_at;
   d.updated_date = row.updated_at;
-  return d;
+  return row.type === 'LeaveBalance' ? withCredited(d) : d;   // "available / total" must add up on every screen
 };
 
 const isPrimitive = (v) => v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean';

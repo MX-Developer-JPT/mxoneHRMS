@@ -2,6 +2,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import { one, all, run } from '../db.js';
 import { GRANT_START_DATE, GRANT_RULES, RULES_VERSION, addDays, planGrants } from '../utils/leaveGrantRules.js';
+import { withCredited } from '../utils/leaveBalance.js';
 
 export * from '../utils/leaveGrantRules.js';
 
@@ -20,11 +21,11 @@ async function creditBalance(userId, policy, year, days) {
   const rows = await all("SELECT id,data FROM entities WHERE type='LeaveBalance' AND user_id=$1", [userId]);
   const row = rows.map(r => ({ id: r.id, d: JSON.parse(r.data) })).find(r => r.d.leave_policy_id === policy.id && Number(r.d.year) === year);
   if (row) {
-    const d = { ...row.d, accrued_this_year: (row.d.accrued_this_year || 0) + days, available: (row.d.available || 0) + days };
+    const d = withCredited({ ...row.d, accrued_this_year: (row.d.accrued_this_year || 0) + days, available: (row.d.available || 0) + days });
     await run("UPDATE entities SET data=$1 WHERE id=$2", [JSON.stringify(d), row.id]);
   } else {
     const id = uuidv4();
-    const d = { id, user_id: userId, leave_policy_id: policy.id, year, total_allocated: policy.total_days || 0, accrued_this_year: days, used: 0, pending_approval: 0, available: days, carried_forward: 0 };
+    const d = { id, user_id: userId, leave_policy_id: policy.id, year, total_allocated: days, accrued_this_year: days, used: 0, pending_approval: 0, available: days, carried_forward: 0 };
     await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'LeaveBalance',$2,'active',$3)", [id, userId, JSON.stringify(d)]);
   }
 }
