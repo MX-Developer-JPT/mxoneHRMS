@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import useAutoRefresh from '@/lib/useAutoRefresh';
+import { afterLeaveDecision, afterRegDecision } from '@/lib/requestStatus';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -33,6 +35,7 @@ export default function Approvals() {
   const [historyMonth, setHistoryMonth] = useState(new Date());
 
   useEffect(() => { loadData(); }, []);
+  useAutoRefresh(() => loadData(), '/Approvals');
 
   // Does the current user match a workflow step for the given employee record?
   const matchesStep = (step, empRecord, currentUser, hrRole) => {
@@ -202,7 +205,9 @@ export default function Approvals() {
         toast.error(d.error || 'Failed to update leave');
         return;
       }
-      toast.success(`Leave ${status}`);
+      toast.success(d.status === 'level_approved' ? 'Approved — sent to the next approver' : `Leave ${status}`);
+      // a finished request leaves the list at once; one passed on to the next approver shows its new stage
+      setLeaveRequests(list => list.map(l => (l.id === leaveId ? afterLeaveDecision(l, status === 'approved' ? 'approve' : 'reject', d) : l)).filter(l => l.status === 'pending'));
       loadData();
     } catch (error) {
       // Surface the server's actual reason (e.g. "not authorized for this
@@ -302,6 +307,8 @@ export default function Approvals() {
       const res = await base44.functions.invoke('processRegularisation', { regularisation_id: regId, action, role });
       if (res.data?.success) {
         toast.success(`Regularisation ${action}d`);
+        const mineStill = (r) => r.status === 'pending' || (['hr', 'admin', 'management'].includes(user?.custom_role || user?.role) && r.status === 'manager_approved');
+        setRegularisations(list => list.map(r => (r.id === regId ? afterRegDecision(r, res.data.status) : r)).filter(mineStill));
         loadData();
       } else {
         toast.error(res.data?.error || 'Action failed');

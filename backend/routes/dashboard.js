@@ -26,7 +26,10 @@ async function approvalQueue(v, role) {
   const count = (rows, test) => others(rows).filter((r) => test(owner(r), r)).length;
   const finalStage = orgWide || role === 'management';
   return [
-    { key: 'leave', label: 'Leave requests', page: 'LeaveManagement', count: count(leaves, (u) => orgWide || mine(u)) },
+    // first level waits for the reporting manager (HR only when there is none); after that it is HR's / management's
+    { key: 'leave', label: 'Leave requests', page: 'LeaveManagement', count: count(leaves, (u, l) => ((Number(l.current_approval_level) || 1) <= 1
+      ? v.inChain(u) || (orgWide && !v.byUser[u]?.reporting_manager_id)
+      : orgWide || (role === 'management' && v.inChain(u)))) },
     { key: 'regularisation', label: 'Regularisations', page: 'RegularisationApproval', count: count(regs, (u, r) => (r.status === 'pending' ? orgWide || mine(u) : finalStage && (orgWide || mine(u)))) },
     { key: 'comp_off', label: 'Comp off dates', page: 'CompOff?tab=approvals', count: claims.reduce((a, g) => a + g.items.length, 0) },
     { key: 'gate_pass', label: 'Gate passes', page: 'GatePassApproval', count: count(passes, (u) => orgWide || manager(u)) },

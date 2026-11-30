@@ -1,4 +1,5 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
+import useAutoRefresh from '@/lib/useAutoRefresh';
 import { useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -79,6 +80,7 @@ export default function AttendanceRegularisation() {
   const [calDayReqs, setCalDayReqs] = useState(null);
 
   useEffect(() => { loadData(); }, []);
+  useAutoRefresh(() => loadData(), '/AttendanceRegularisation');
 
   // Opened from an absence alert or the dashboard: ?new=1 opens the form, ?date= fills in the day.
   const [params, setParams] = useSearchParams();

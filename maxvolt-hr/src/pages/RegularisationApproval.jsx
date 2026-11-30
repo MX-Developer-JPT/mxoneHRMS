@@ -1,5 +1,7 @@
-﻿import DataExportBar from '@/components/mis/DataExportBar';
-import React, { useState, useEffect } from 'react';
+import DataExportBar from '@/components/mis/DataExportBar';
+import React, { useState, useEffect, useRef } from 'react';
+import useAutoRefresh from '@/lib/useAutoRefresh';
+import { afterRegDecision } from '@/lib/requestStatus';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -52,6 +54,10 @@ export default function RegularisationApproval() {
   const [bulkSelected, setBulkSelected] = useState([]);
 
   useEffect(() => { loadData(); }, []);
+  useAutoRefresh(() => loadData(), '/RegularisationApproval');
+  const healed = useRef(false);
+  // the new status shows the moment the server confirms it; the full list is read again behind it
+  const showDecision = (id, status) => setRequests(list => list.map(r => (r.id === id ? afterRegDecision(r, status) : r)));
 
   const loadData = async () => {
     try {
@@ -96,7 +102,8 @@ export default function RegularisationApproval() {
       // still shows absent despite an approved request. Runs silently and
       // is idempotent (skips anything already regularised), so it's safe to
       // fire on every HR/admin/management page load.
-      if (isHR) {
+      if (isHR && !healed.current) {
+        healed.current = true;
         base44.functions.invoke('backfillRegularisedAttendance', {}).then(r => {
           if (r?.data?.fixed > 0) {
             toast.success(`Synced ${r.data.fixed} previously-approved regularisation${r.data.fixed === 1 ? '' : 's'} to attendance`);
@@ -137,6 +144,7 @@ export default function RegularisationApproval() {
         role
       });
       if (response.data?.success) {
+        showDecision(actionDialog.request.id, response.data.status);
         toast.success(`Request ${actionDialog.action} successfully`);
         setActionDialog(null);
         setComment('');
@@ -160,7 +168,7 @@ export default function RegularisationApproval() {
     for (const id of ids) {
       try {
         const res = await base44.functions.invoke('processRegularisation', { regularisation_id: id, action, comment: commentToSend, role });
-        if (res.data?.success) successCount++;
+        if (res.data?.success) { successCount++; showDecision(id, res.data.status); }
       } catch (e) { console.error(e); }
     }
     toast.success(`${successCount}/${ids.length} requests ${action}d`);

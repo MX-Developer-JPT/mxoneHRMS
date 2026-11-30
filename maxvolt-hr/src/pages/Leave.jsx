@@ -1,4 +1,6 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
+import useAutoRefresh from '@/lib/useAutoRefresh';
+import { leaveStage, leaveStageLabel } from '@/lib/requestStatus';
 import { useSearchParams } from 'react-router-dom';
 import LeaveTimeline, { fmtIst } from '@/components/leave/LeaveTimeline';
 import { base44 } from '@/api/base44Client';
@@ -79,6 +81,7 @@ export default function Leave() {
   });
 
   useEffect(() => { loadData(); }, []);
+  useAutoRefresh(() => loadData(), '/Leave');   // this screen stays mounted: show decisions as soon as they are made
 
   // Opened from an alert or the Comp Off page: ?apply=1 opens the form, &date= fills the day, &policy=CO picks the type.
   const [params, setParams] = useSearchParams();
@@ -411,11 +414,10 @@ export default function Leave() {
                             : <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${POLICY_COLORS[policy?.code] || 'bg-gray-100'}`}>{policy?.code}</span>
                           }
                           <p className="font-semibold text-sm">{leave.is_wfh || leave.leave_type === 'work_from_home' ? 'Work From Home' : policy?.name}</p>
-                          <Badge className={STATUS_COLORS[leave.status]}>{leave.status.toUpperCase()}</Badge>
-                          {leave.current_approval_level === 2 && leave.status === 'pending' && (
-                            <Badge className="bg-blue-100 text-blue-700">Level 2 Review</Badge>
-                          )}
-                          {(() => { const m = managerApprovalStatus(leave); return m ? <Badge className={m.className}>{m.label}</Badge> : null; })()}
+                          <Badge className={leaveStage(leave) === 'manager_approved' ? 'bg-blue-100 text-blue-800' : STATUS_COLORS[leave.status]}>{leaveStageLabel(leave)}</Badge>
+                          {leaveStage(leave) === 'manager_approved'
+                            ? <Badge className="bg-orange-100 text-orange-800">Awaiting HR</Badge>
+                            : (() => { const m = managerApprovalStatus(leave); return m ? <Badge className={m.className}>{m.label}</Badge> : null; })()}
                         </div>
                         <p className="text-sm text-gray-600">
                           {safeDate(leave.start_date, 'MMM d')} – {safeDate(leave.end_date, 'MMM d, yyyy')}
@@ -458,7 +460,7 @@ export default function Leave() {
                 <div key={leave.id} className="border rounded-lg p-3">
                   <div className="flex items-center gap-2">
                     <p className="font-medium text-sm">{leave.is_wfh || leave.leave_type === 'work_from_home' ? 'Work From Home' : policy?.name}</p>
-                    <Badge className={STATUS_COLORS[leave.status]}>{leave.status.toUpperCase()}</Badge>
+                    <Badge className={leaveStage(leave) === 'manager_approved' ? 'bg-blue-100 text-blue-800' : STATUS_COLORS[leave.status]}>{leaveStageLabel(leave)}</Badge>
                   </div>
                   <p className="text-xs text-gray-500 mt-1">{safeDate(leave.start_date, 'MMM d')} – {safeDate(leave.end_date, 'MMM d, yyyy')} ({leave.total_days} day{leave.total_days !== 1 ? 's' : ''})</p>
                   {leave.reason && <p className="text-xs text-gray-400 mt-1">{leave.reason}</p>}

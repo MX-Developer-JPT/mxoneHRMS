@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import useAutoRefresh from '@/lib/useAutoRefresh';
+import { afterLeaveDecision, leaveStage, leaveStageLabel } from '@/lib/requestStatus';
 import LeaveTimeline from '@/components/leave/LeaveTimeline';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -66,6 +68,8 @@ export default function LeaveManagement() {
   const historyFileInputRef = useRef(null);
 
   useEffect(() => { loadData(); }, []);
+  useAutoRefresh(() => loadData(), '/LeaveManagement');
+  const [acting, setActing] = useState(false);
 
   const loadData = async () => {
     try {
@@ -210,6 +214,8 @@ export default function LeaveManagement() {
     // The backend now resolves the approval chain and authorization the
     // same way canApproveLevel() above does, so nothing level/workflow-
     // related needs to be sent from here.
+    if (acting) return;
+    setActing(true);
     try {
       const res = await base44.functions.invoke('processLeaveAction', {
         leave_id: selectedLeave.id,
@@ -228,12 +234,16 @@ export default function LeaveManagement() {
       } else {
         toast.success('Leave rejected and balance restored.');
       }
+      const decidedId = selectedLeave.id;
+      setLeaveRequests(list => list.map(l => (l.id === decidedId ? afterLeaveDecision(l, actionType, d) : l)));
       setSelectedLeave(null);
       setActionType(null);
       setComment('');
       loadData();
     } catch (error) {
       toast.error('Action failed: ' + error.message);
+    } finally {
+      setActing(false);
     }
   };
 
@@ -258,6 +268,9 @@ export default function LeaveManagement() {
         const other = r.errors.filter(e => !e.error?.startsWith('This request is at approval level'));
         if (other.length) toast.error(`${other.length} request(s) failed: ${other[0].error}`);
       }
+      const failed = new Set((r.errors || []).map(e => e.leave_id));
+      setLeaveRequests(list => list.map(l => (selectedIds.has(l.id) && !failed.has(l.id)
+        ? afterLeaveDecision(l, action, action === 'approve' && (Number(l.current_approval_level) || 1) < 2 ? { status: 'level_approved' } : {}) : l)));
       setSelectedIds(new Set());
       loadData();
     } catch (e) { toast.error('Bulk action failed: ' + e.message); }
@@ -856,7 +869,7 @@ export default function LeaveManagement() {
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${POLICY_COLORS[policy?.code] || 'bg-gray-100'}`}>{policy?.code}</span>
                                 <span className="font-medium text-sm">{policy?.name}</span>
-                                <Badge className={STATUS_COLORS[leave.status]}>{leave.status.toUpperCase()}</Badge>
+                                <Badge className={leaveStage(leave) === 'manager_approved' ? 'bg-blue-100 text-blue-800' : STATUS_COLORS[leave.status]}>{leaveStageLabel(leave)}</Badge>
                                 {leave.status === 'pending' && (
                                   <Badge className={leave.current_approval_level === 1 ? 'bg-yellow-100 text-yellow-800' : 'bg-orange-100 text-orange-800'}>
                                     <Clock className="w-3 h-3 mr-1 inline" />
@@ -947,8 +960,8 @@ export default function LeaveManagement() {
               <Button
                 className={actionType === 'approve' ? 'bg-green-600 hover:bg-green-700' : ''}
                 variant={actionType === 'reject' ? 'destructive' : 'default'}
-                onClick={handleAction}>
-                {actionType === 'approve' ? 'Confirm Approval' : 'Confirm Rejection'}
+                disabled={acting} onClick={handleAction}>
+                {acting ? 'Saving…' : actionType === 'approve' ? 'Confirm Approval' : 'Confirm Rejection'}
               </Button>
             </div>
           </div>
