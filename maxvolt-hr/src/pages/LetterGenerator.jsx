@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { toast } from 'sonner';
-import { openLetterheadPrintWindow, fitOnOnePage, fitLetterAndAnnexure } from '../utils/letterhead';
+import { openLetterheadPrintWindow, fitOnOnePage, fitLetterAndAnnexure, fitLetter } from '../utils/letterhead';
 import MobileSelect from '@/components/MobileSelect';
 import { safeDate } from '@/lib/dateUtils';
 import { Link } from 'react-router-dom';
@@ -402,8 +402,8 @@ export default function LetterGenerator() {
     const html = isHtml ? letter : `<div style="font-size:11px;line-height:1.8;color:#1a1a1a;white-space:pre-wrap;">${
       letter.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br/>')
     }</div>`;
-    // the relieving letter always prints on a single page; increment and revision letters on two (letter + annexure)
-    const fitted = letterType === 'relieving' ? fitOnOnePage(html) : ['increment', 'salary_revision'].includes(letterType) ? fitLetterAndAnnexure(html) : html;
+    // no letter prints more pages than it needs; relieving is always one, increment and revision two (letter + annexure)
+    const fitted = letterType === 'relieving' ? fitOnOnePage(html) : ['increment', 'salary_revision'].includes(letterType) ? fitLetterAndAnnexure(html) : fitLetter(html);
     openLetterheadPrintWindow(`${meta?.label || 'Letter'} - ${selectedEmp?.display_name || ''}`, fitted, '', false);
   };
 

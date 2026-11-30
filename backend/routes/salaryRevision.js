@@ -19,6 +19,7 @@ import { JWT_SECRET } from './auth.js';
 import { sendEmail } from '../utils/email.js';
 import { renderPdf, getLetterheadBgDataUrl, getStampDataUrl, LETTERHEAD_MARGINS } from './functions.js';
 import { listSignatories } from '../utils/signatoryStore.js';
+import { renderOnOnePage, scaleContent } from '../utils/pdfFit.js';
 import { cacheInvalidate } from './entities.js';
 import {
   parseRevisionWorkbook, computeDiff, rowWarnings, namesAgree, pickEmployee,
@@ -110,7 +111,14 @@ function batchSummary(b, st) {
 
 const assets = async () => ({ signatories: await listSignatories(), letterhead: getLetterheadBgDataUrl(), stamp: getStampDataUrl(), marginTop: LETTERHEAD_MARGINS.top, marginBottom: LETTERHEAD_MARGINS.bottom });
 const empOf = (r) => ({ code: r.code, name: r.name, designation: r.designation, department: r.department });
-const letterFor = async (b, r) => renderPdf(buildLetterDocDef({ emp: empOf(r), previous: r.previous, revised: r.revised, batch: b, assets: await assets() }));
+const letterFor = async (b, r) => {
+  const a = await assets();
+  // one page per employee, even with every component and a long reason: it shrinks until it fits
+  return renderOnOnePage((scale) => {
+    const def = buildLetterDocDef({ emp: empOf(r), previous: r.previous, revised: r.revised, batch: b, assets: a });
+    return { ...def, content: scaleContent(def.content, scale), defaultStyle: { ...def.defaultStyle, fontSize: Math.round(def.defaultStyle.fontSize * scale * 100) / 100 } };
+  }, renderPdf);
+};
 const safeName = (s) => String(s || '').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60);
 const letterFilename = (r) => `${safeName(r.code)}_${safeName(r.name)}_Salary_Revision_Letter.pdf`;
 

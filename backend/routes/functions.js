@@ -9,7 +9,7 @@ import { sendEmail, emailTemplates } from '../utils/email.js';
 import { rosterFor, afterExit, isLeaver, lastWorkingDay, joinedFrom } from '../utils/leavers.js';
 import { PROTECTED_FIELDS } from '../utils/confirmationRules.js';
 import { isRuledOd } from '../utils/odRules.js';
-import { scaleContent, renderOnOnePage, fitScale } from '../utils/pdfFit.js';
+import { scaleContent, renderOnOnePage, fitScale, compact, fitLevel } from '../utils/pdfFit.js';
 import { snapshotBefore } from '../utils/regularisationRestore.js';
 import { withName } from '../utils/actorName.js';
 import { withCredited } from '../utils/leaveBalance.js';
@@ -137,6 +137,8 @@ function htmlLetterToPdfContent(html, signers = []) {
     .replace(/&ndash;/g, '–').replace(/&mdash;/g, '—')
     .replace(/&eacute;/g, 'é')
     .replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/&hellip;/g, '…')
+    .replace(/&#x([0-9a-f]{2,6});/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d{2,7});/g, (_, d) => String.fromCodePoint(Number(d)))
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
   const stripTags = s => s.replace(/<[^>]*>/g, '');
@@ -517,18 +519,21 @@ async function buildLetterPdf(label, ref, htmlContent, extraImages = {}) {
   if (/relieving/i.test(label)) return renderOnOnePage(docDef, renderPdf);
 
   // increment and salary revision letters are two pages: the letter on one, Annexure "A" on the other
+  const page = (content, level) => ({ ...docDef(1), content, defaultStyle: { font: 'Roboto', fontSize: Math.round(10.5 * level.scale * 100) / 100, lineHeight: level.lh } });
   const isAnnexure = (n) => n && n.pageBreak === 'before' && n.table;
   if (/increment|salary[ _]revision/i.test(label) && buildContent().some(isAnnexure)) {
-    const part = (which, scale) => {
+    const part = (which, level) => {
       const all = buildContent(), at = all.findIndex(isAnnexure);
-      if (which === 1) { delete all[at].pageBreak; }
-      return { stack: scaleContent(which === 0 ? all.slice(0, at) : all.slice(at), scale), fontSize: Math.round(10.5 * scale * 100) / 100, lineHeight: 1.15 };
+      delete all[at].pageBreak;
+      return { stack: compact(which === 0 ? all.slice(0, at) : all.slice(at), level), fontSize: Math.round(10.5 * level.scale * 100) / 100, lineHeight: level.lh };
     };
-    const scales = [];
-    for (const which of [0, 1]) scales.push(await fitScale((scale) => ({ ...docDef(1), content: [part(which, scale)] }), renderPdf));
-    return renderPdf({ ...docDef(1), content: [part(0, scales[0]), { ...part(1, scales[1]), pageBreak: 'before' }] });
+    const levels = [];
+    for (const which of [0, 1]) levels.push(await fitLevel((level) => page([part(which, level)], level), renderPdf));
+    return renderPdf({ ...docDef(1), content: [part(0, levels[0]), { ...part(1, levels[1]), pageBreak: 'before' }] });
   }
-  return renderPdf(docDef(1));
+  // every other letter: spacing (and, if it saves a page, type size) closes up until no page is wasted
+  const flow = (level) => page(compact(buildContent(), level), level);
+  return renderPdf(flow(await fitLevel(flow, renderPdf)));
 }
 
 /* ── PDF generation helper (salary structure) ──────────────
@@ -800,6 +805,28 @@ function buildOfferPdfParams(cand, p) {
 // reference offer letter's clauses verbatim with dynamic fields substituted
 // in; page 2 is the boxed salary break-up table matching the reference's
 // page 2 layout exactly.
+/* The offer letter is three parts, each starting a page: the letter, the terms with the signatures, the salary break-up
+   (already fitted). A long benefits or terms list closes up so that a part never runs onto an extra page. */
+async function fitOfferPages(docDef) {
+  const starts = docDef.content.map((n, i) => (n && n.pageBreak === 'before' ? i : -1)).filter((i) => i >= 0);
+  if (starts.length < 2) return renderPdf(docDef);
+  // the definition holds only data and layout functions; each trial works on its own copy of the data
+  const copy = (n) => (Array.isArray(n) ? n.map(copy) : n && typeof n === 'object' ? Object.fromEntries(Object.entries(n).map(([k, v]) => [k, copy(v)])) : n);
+  const spans = [[0, starts[0]], [starts[0], starts[starts.length - 1]]];
+  const content = [];
+  for (const [from, to] of spans) {
+    const part = (level) => {
+      const nodes = copy(docDef.content.slice(from, to));
+      delete nodes[0].pageBreak;
+      return { stack: compact(nodes, level), fontSize: Math.round(docDef.defaultStyle.fontSize * level.scale * 100) / 100, lineHeight: Math.min(docDef.defaultStyle.lineHeight, level.lh) };
+    };
+    const level = await fitLevel((l) => ({ ...docDef, content: [part(l)] }), renderPdf);
+    content.push({ ...part(level), ...(from ? { pageBreak: 'before' } : {}) });
+  }
+  content.push(...docDef.content.slice(starts[starts.length - 1]));
+  return renderPdf({ ...docDef, content });
+}
+
 async function buildOfferLetterPdf(offer) {
   const signer = resolveSigner(await listSignatories(), { ...offer.signatory, role: 'Manager - HR' });
   const logoDataUrl = getLogoDataUrl();
@@ -883,7 +910,7 @@ async function buildOfferLetterPdf(offer) {
   ].map((node) => ({ ...node, lineHeight: 1.15 })), scale);
   const salaryScale = await fitScale(salaryPage, (content) => renderPdf({ pageSize: 'A4', pageMargins: [50, LETTERHEAD_MARGINS.top, 50, LETTERHEAD_MARGINS.bottom], defaultStyle: { font: 'Roboto', fontSize: 10.5, lineHeight: 1.4 }, content }));   // the letter's own default style
 
-  return new Promise((resolve, reject) => {
+  const definition = await new Promise((resolve, reject) => {
     try {
       const term = (k, v) => [cell(k, { bold: true }), cell(v)];
       const terms = [
@@ -976,14 +1003,10 @@ async function buildOfferLetterPdf(offer) {
         ],
       };
 
-      const doc = getPdfPrinter().createPdfKitDocument(docDef);
-      const chunks = [];
-      doc.on('data', c => chunks.push(c));
-      doc.on('end', () => resolve(Buffer.concat(chunks)));
-      doc.on('error', reject);
-      doc.end();
+      resolve(docDef);
     } catch (err) { reject(err); }
   });
+  return fitOfferPages(definition);
 }
 
 // One entry in the candidate's offer letter history: what was generated or sent, to whom, with the exact PDF.
@@ -1011,8 +1034,8 @@ async function recordOfferVersion({ candidate_id, cand, params, input, pdfBuffer
 // ── Consent Form PDF — candidate details + the background-verification
 // consent prose (matches OfferAcceptPage.jsx's on-screen text) + the
 // candidate's drawn signature embedded as an image + submission timestamp.
-function buildConsentFormPdf(data) {
-  return new Promise((resolve, reject) => {
+async function buildConsentFormPdf(data) {
+  const made = new Promise((resolve, reject) => {
     try {
       const logoDataUrl = getLogoDataUrl();
       const { headerFn, footerFn, backgroundFn } = makeLetterheadChrome(logoDataUrl);
@@ -1079,14 +1102,13 @@ function buildConsentFormPdf(data) {
         ],
       };
 
-      const doc = getPdfPrinter().createPdfKitDocument(docDef);
-      const chunks = [];
-      doc.on('data', c => chunks.push(c));
-      doc.on('end', () => resolve(Buffer.concat(chunks)));
-      doc.on('error', reject);
-      doc.end();
+      resolve(docDef);
     } catch (err) { reject(err); }
   });
+  const copy = (n) => (Array.isArray(n) ? n.map(copy) : n && typeof n === 'object' ? Object.fromEntries(Object.entries(n).map(([k, v]) => [k, copy(v)])) : n);
+  const base = await made;
+  const flow = (level) => ({ ...base, content: compact(copy(base.content), level), defaultStyle: { ...base.defaultStyle, fontSize: Math.round(10.5 * level.scale * 100) / 100, lineHeight: Math.min(base.defaultStyle.lineHeight, level.lh) } });
+  return renderPdf(flow(await fitLevel(flow, renderPdf)));
 }
 
 import { keyedLock } from '../utils/keyedLock.js';

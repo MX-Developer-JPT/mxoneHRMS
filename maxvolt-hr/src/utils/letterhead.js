@@ -89,33 +89,43 @@ export function fitOnOnePage(innerHtml) {
 </script>`;
 }
 
-/**
- * A letter with an annexure (increment, salary revision) prints on exactly TWO pages: the letter up to the annexure box on
- * the first, the box and whatever follows it on the second. Each page is shrunk on its own until it fits. A letter without
- * an annexure box is returned unchanged.
- */
-export function fitLetterAndAnnexure(innerHtml) {
-  const doc = new DOMParser().parseFromString(innerHtml, 'text/html');
-  const box = doc.body.querySelector('.mx-annexure-box');
-  if (!box) return innerHtml;
-  const parent = box.parentElement;
-  parent.style.maxWidth = 'none';   // use the full width of the page, also after shrinking
-  const second = parent.cloneNode(false);   // keeps the letter's font settings
-  while (box.nextSibling) second.appendChild(box.nextSibling);
-  second.insertBefore(box, second.firstChild);
-  box.style.pageBreakBefore = 'auto';
+/* Closes a letter up until it uses no more printed pages than it needs: line spacing and gaps first, type size only when
+   that saves a page. Blocks marked data-one="1" must fit on a single page. */
+function printFitter() {
   const bandMm = 297 - HEAD_SPACE_MM - FOOT_SPACE_MM - 4;
-  return `<div class="lh-part" style="display:flow-root">${doc.body.innerHTML}</div>
-<div class="lh-part" style="display:flow-root;break-before:page;page-break-before:always">${second.outerHTML}</div>
-<script>
+  return `<script>
 (function () {
   var MAX = ${bandMm} * 96 / 25.4;
-  function fit() {
-    [].forEach.call(document.querySelectorAll('.lh-part'), function (el) {
-      var z = 1; el.style.zoom = z;
-      while (z > 0.5 && el.getBoundingClientRect().height > MAX) { z = Math.round((z - 0.02) * 100) / 100; el.style.zoom = z; }
+  var LEVELS = [[0, 1, 1], [1.55, 0.85, 1], [1.4, 0.7, 1], [1.3, 0.6, 1], [1.25, 0.55, 0.95], [1.2, 0.45, 0.9], [1.18, 0.4, 0.85], [1.15, 0.35, 0.8], [1.12, 0.3, 0.74], [1.1, 0.25, 0.66], [1.1, 0.2, 0.58], [1.1, 0.2, 0.5]];
+  var LONG_FLOOR = 5, LAST_READABLE = 8;
+  function items(el) {
+    if (!el.mxItems) el.mxItems = [].filter.call(el.querySelectorAll('*'), function (n) { return !n.closest('.mx-signatory') || n.classList.contains('mx-signatory'); }).map(function (n) {
+      var s = getComputedStyle(n);
+      return { n: n, top: parseFloat(s.marginTop) || 0, bottom: parseFloat(s.marginBottom) || 0, line: n.style.lineHeight };
     });
+    return el.mxItems;
   }
+  function apply(el, l) {
+    items(el).forEach(function (x) {
+      if (x.n.classList.contains('mx-signatory')) return;
+      x.n.style.lineHeight = l[0] ? String(l[0]) : x.line;
+      if (l[1] !== 1) { x.n.style.marginTop = (x.top * l[1]) + 'px'; x.n.style.marginBottom = (x.bottom * l[1]) + 'px'; }
+      else { x.n.style.marginTop = x.top + 'px'; x.n.style.marginBottom = x.bottom + 'px'; }
+    });
+    el.style.zoom = l[2];
+    var h = el.getBoundingClientRect().height;
+    return h <= MAX ? 1 : Math.ceil(h / (MAX * 0.95));
+  }
+  function fitBlock(el) {
+    items(el);
+    if (el.firstElementChild) el.firstElementChild.style.maxWidth = 'none';
+    var one = el.getAttribute('data-one') === '1';
+    if (apply(el, LEVELS[0]) <= 1) return;
+    var last = one ? LEVELS.length - 1 : LAST_READABLE;
+    var target = one || apply(el, LEVELS[LAST_READABLE]) <= 1 ? 1 : apply(el, LEVELS[LONG_FLOOR]);
+    for (var i = 0; i <= last; i++) if (apply(el, LEVELS[i]) <= target) return;
+  }
+  function fit() { [].forEach.call(document.querySelectorAll('.lh-part'), fitBlock); }
   fit();
   window.addEventListener('load', fit);
   window.addEventListener('beforeprint', fit);
@@ -123,6 +133,28 @@ export function fitLetterAndAnnexure(innerHtml) {
   setTimeout(fit, 300); setTimeout(fit, 1200);
 })();
 </script>`;
+}
+
+/** Any letter: no printed page more than its text needs. */
+export function fitLetter(innerHtml) {
+  return `<div class="lh-part" style="display:flow-root">${innerHtml}</div>${printFitter()}`;
+}
+
+/**
+ * A letter with an annexure (increment, salary revision) prints on exactly TWO pages: the letter up to the annexure box on
+ * the first, the box and whatever follows it on the second. A letter without an annexure box is fitted as any other.
+ */
+export function fitLetterAndAnnexure(innerHtml) {
+  const doc = new DOMParser().parseFromString(innerHtml, 'text/html');
+  const box = doc.body.querySelector('.mx-annexure-box');
+  if (!box) return fitLetter(innerHtml);
+  const parent = box.parentElement;
+  const second = parent.cloneNode(false);   // keeps the letter's font settings
+  while (box.nextSibling) second.appendChild(box.nextSibling);
+  second.insertBefore(box, second.firstChild);
+  box.style.pageBreakBefore = 'auto';
+  return `<div class="lh-part" data-one="1" style="display:flow-root">${doc.body.innerHTML}</div>
+<div class="lh-part" data-one="1" style="display:flow-root;break-before:page;page-break-before:always">${second.outerHTML}</div>${printFitter()}`;
 }
 
 export function letterheadHeader() {
