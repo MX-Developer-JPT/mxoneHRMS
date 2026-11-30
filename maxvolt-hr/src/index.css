@@ -858,3 +858,22 @@
 
 /* native tick boxes and radios follow the theme */
 input[type="checkbox"], input[type="radio"], progress { accent-color: hsl(var(--primary)); }
+
+/* coloured label text (-800 / -900) stays readable on the dark badge backgrounds */
+.dark .text-green-800, .dark .text-green-900 { color: hsl(142 75% 72%) !important; }
+.dark .text-emerald-800, .dark .text-emerald-900 { color: hsl(152 75% 72%) !important; }
+.dark .text-teal-800, .dark .text-teal-900 { color: hsl(175 75% 72%) !important; }
+.dark .text-cyan-800, .dark .text-cyan-900 { color: hsl(189 75% 72%) !important; }
+.dark .text-sky-800, .dark .text-sky-900 { color: hsl(199 75% 72%) !important; }
+.dark .text-blue-800, .dark .text-blue-900 { color: hsl(218 75% 72%) !important; }
+.dark .text-indigo-800, .dark .text-indigo-900 { color: hsl(232 75% 72%) !important; }
+.dark .text-violet-800, .dark .text-violet-900 { color: hsl(258 75% 72%) !important; }
+.dark .text-purple-800, .dark .text-purple-900 { color: hsl(270 75% 72%) !important; }
+.dark .text-fuchsia-800, .dark .text-fuchsia-900 { color: hsl(292 75% 72%) !important; }
+.dark .text-pink-800, .dark .text-pink-900 { color: hsl(330 75% 72%) !important; }
+.dark .text-rose-800, .dark .text-rose-900 { color: hsl(350 75% 72%) !important; }
+.dark .text-red-800, .dark .text-red-900 { color: hsl(2 75% 72%) !important; }
+.dark .text-orange-800, .dark .text-orange-900 { color: hsl(25 75% 72%) !important; }
+.dark .text-amber-800, .dark .text-amber-900 { color: hsl(38 75% 72%) !important; }
+.dark .text-yellow-800, .dark .text-yellow-900 { color: hsl(48 75% 72%) !important; }
+.dark .text-lime-800, .dark .text-lime-900 { color: hsl(84 75% 72%) !important; }
