@@ -23,6 +23,8 @@ const DEFAULTS = {
 const fromRec = (r) => { const o = { ...DEFAULTS }; for (const k of Object.keys(DEFAULTS)) if (r && r[k] !== undefined && r[k] !== null) o[k] = r[k]; return o; };
 // what must be filled before moving on (label shown if missing)
 const REQUIRED = [['budget_status', 'Budget status'], ['requisition_type', 'Requisition type'], ['department', 'Department'], ['designation', 'Designation'], ['position_tier', 'Position tier'], ['hiring_manager_id', 'Hiring Manager'], ['employment_type', 'Employment type'], ['priority', 'Priority'], ['work_arrangement', 'Work arrangement']];
+const MIN_NOTE = 20;
+const NOTE_EXAMPLE = 'e.g. MaxVolt Energy is looking for a Software Developer to support in-house development of various business solutions. The candidate must understand business needs and requirements and implement them into software.';
 const num = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
 const payload = (cur) => ({ ...cur, ctc_min: num(cur.ctc_min), ctc_max: num(cur.ctc_max), exp_min_years: num(cur.exp_min_years), exp_max_years: num(cur.exp_max_years) });
 const expError = (a, b) => {
@@ -146,7 +148,7 @@ export default function MrfForm({ open, onClose, options, initial, onSaved }) {
     ? `Not allowed: the date must be between ${fmt(win.from)} and ${fmt(win.to)} (${win.min_days}–${win.max_days} days from submission).` : '';
 
   // suggestions for the role, refreshed when the position changes
-  const kwKey = [f.department, f.designation, f.position_tier, f.exp_min_years, f.exp_max_years, f.employment_type, f.work_location].join('~');
+  const kwKey = [f.department, f.designation, f.position_tier, f.exp_min_years, f.exp_max_years, f.employment_type, f.work_location, step === 1 ? f.position_overview : ''].join('~');
   useEffect(() => {
     if (!open || !(f.department && f.designation)) { setKw(null); return undefined; }
     const t = setTimeout(async () => {
@@ -186,12 +188,13 @@ export default function MrfForm({ open, onClose, options, initial, onSaved }) {
     if (expError(f.exp_min_years, f.exp_max_years)) m.push('experience');
     if (targetError) m.push('target_hire_date');
     if (!(Number(f.number_of_positions) >= 1)) m.push('number_of_positions');
+    if (f.position_overview.trim().length < MIN_NOTE) m.push('position_overview');
     const remote = f.work_arrangement === 'remote';
     if (remote && !f.remote_region_detail.trim()) m.push('remote_region_detail');
     else if (!remote && !f.work_location.trim() && !f.work_city.trim()) m.push('work_location');
     setMissing(m);
     if (m.length) {
-      const names = Object.fromEntries(REQUIRED); names.work_location = 'Work location'; names.remote_region_detail = 'Remote location'; names.number_of_positions = 'Vacancies'; names.replaced_employee_user_id = 'Replacement Of'; names.experience = 'Experience range'; names.target_hire_date = 'Hiring target date (15–45 days)'; names.replacement_reason = 'Reason for replacement'; names.position_tier_custom = 'Custom tier';
+      const names = Object.fromEntries(REQUIRED); names.work_location = 'Work location'; names.remote_region_detail = 'Remote location'; names.number_of_positions = 'Vacancies'; names.replaced_employee_user_id = 'Replacement Of'; names.experience = 'Experience range'; names.target_hire_date = 'Hiring target date (15–45 days)'; names.replacement_reason = 'Reason for replacement'; names.position_tier_custom = 'Custom tier'; names.position_overview = 'Short note on the role';
       toast.error(`Still needed: ${m.slice(0, 4).map((k) => names[k]).join(', ')}${m.length > 4 ? '…' : ''}`);
       setTimeout(() => document.querySelector('[data-bad="1"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
       return false;
@@ -203,19 +206,23 @@ export default function MrfForm({ open, onClose, options, initial, onSaved }) {
     setStep(to);
   };
 
-  // entering the JD step for the first time writes the draft automatically
+  // Entering the JD step writes the draft from the note; a changed note rewrites it, unless the text was edited by hand
   useEffect(() => {
-    if (!open || step !== 2 || autoTried.current) return;
+    if (!open || step !== 2) return;
+    const cur = recRef.current;
+    const has = !!cur?.jd_current_text;
+    const noteChanged = has && cur.jd_note !== undefined && cur.jd_note !== fRef.current.position_overview.trim();
+    const handEdited = cur?.jd_versions?.[cur.jd_versions.length - 1]?.source === 'manual';
+    if (has ? !noteChanged || handEdited : autoTried.current) return;
     autoTried.current = true;
-    if (recRef.current?.jd_current_text) return;
     (async () => {
       setAutoGen(true);
       try {
         const id = await ensureSaved(); if (!id) return;
-        const d = await mrf('mrf_jd_generate', { id, action: 'generate' });
-        setRec(d.requisition);
+        const d = await mrf('mrf_jd_generate', { id, action: has ? 'regenerate' : 'generate' });
+        recRef.current = d.requisition; setRec(d.requisition);
       } catch (e) { toast.error(e.message); }
-      setAutoGen(false);
+      finally { setAutoGen(false); }
     })();
   }, [open, step]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -276,7 +283,7 @@ export default function MrfForm({ open, onClose, options, initial, onSaved }) {
 
         {step === 0 && (
           <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">Fill these few fields — everything else is optional and the Job Description is written for you.</p>
+            <p className="text-sm text-muted-foreground">Fill these few fields and a short note on the role — the Job Description is written from your note. Everything else is optional.</p>
             <div className="grid sm:grid-cols-2 gap-4">
               {wrap('budget_status', <Field label="Budget Status" required error={bad('budget_status')}>{sel('budget_status', 'budget_status')}</Field>)}
               {wrap('requisition_type', <Field label="What kind of requisition?" required error={bad('requisition_type')}>
@@ -341,6 +348,11 @@ export default function MrfForm({ open, onClose, options, initial, onSaved }) {
               </Field>
             </div>
 
+            {wrap('position_overview', <Field label="Short note on the role" required error={bad('position_overview')} hint="In your own words: why this person is needed and what they must do. The Job Description is written from this note.">
+              <textarea aria-label="Short note on the role" maxLength={1500} className={`w-full rounded-md border bg-background p-2 text-sm min-h-[96px] ${bad('position_overview') ? 'border-red-500' : 'border-input'}`} {...inputP('position_overview')} placeholder={NOTE_EXAMPLE} />
+              {f.position_overview.trim().length > 0 && f.position_overview.trim().length < MIN_NOTE && <p className="text-xs text-amber-700 mt-1">Add a little more detail (at least {MIN_NOTE} characters).</p>}
+            </Field>)}
+
             <Toggle open={more} onClick={() => setMore((v) => !v)}>More options (all optional)</Toggle>
             {more && (
               <div className="grid sm:grid-cols-2 gap-4 rounded-lg border p-3">
@@ -374,7 +386,6 @@ export default function MrfForm({ open, onClose, options, initial, onSaved }) {
               <Field label="Key responsibilities" className="sm:col-span-2"><TagInput value={f.key_responsibilities} onChange={(v) => set('key_responsibilities', v)} placeholder="Type a responsibility and press Enter" /></Field>
               <Field label="Education / qualification"><TagInput value={f.qualification} onChange={(v) => set('qualification', v)} suggestions={opt('qualification').map((o) => o.label)} placeholder="Add qualification" /></Field>
               <Field label="Anything else to tell candidates? (optional)"><textarea className="w-full rounded-md border border-input bg-background p-2 text-sm min-h-[70px]" {...inputP('additional_notes')} /></Field>
-              <Field label="Short note on the role (optional)" hint="Leave blank — the Job Description’s “About the role” is written for you." className="sm:col-span-2"><textarea className="w-full rounded-md border border-input bg-background p-2 text-sm min-h-[70px]" {...inputP('position_overview')} /></Field>
             </div>
             <Toggle open={more2} onClick={() => setMore2((v) => !v)}>More role details (optional)</Toggle>
             {more2 && (

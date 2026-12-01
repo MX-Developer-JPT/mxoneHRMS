@@ -129,9 +129,28 @@ export function submitProblems(f, masters = {}, { submissionDate } = {}) {
   if (f.ctc_min != null && f.ctc_max != null && Number(f.ctc_max) < Number(f.ctc_min)) e.push('Maximum CTC cannot be lower than the minimum CTC');
   need(f.work_arrangement, 'Work arrangement');
   if (!String(f.work_location || '').trim() && !String(f.work_city || '').trim() && !(f.is_remote && (f.remote_region || f.remote_region_detail))) e.push('Work location (or city / remote region) is required');
-  if (!String(f.position_overview || '').trim() && !(f.key_responsibilities || []).length) e.push('Add a position overview or at least one key responsibility');
+  if (String(f.position_overview || '').trim().length < MIN_ROLE_NOTE) e.push('Add a short note on the role: why the person is needed and what they must do');
   if (submissionDate) { const t = targetDateProblem(submissionDate, f.target_hire_date); if (t) e.push(t); }
   return e;
+}
+
+// ── the requester's short note, which the Job Description is written from (stored as position_overview) ──
+export const MIN_ROLE_NOTE = 20;
+/** The note as sentences, with the company's name and sentence capitals put right. */
+export const noteSentences = (note) => String(note || '').replace(/\bmax\s?volt(\s+energy)?\b/gi, (_, energy) => (energy ? 'MaxVolt Energy' : 'MaxVolt'))
+  .split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim().replace(/^[•\-*]\s*/, '')).filter(Boolean)
+  .map((x) => `${x.charAt(0).toUpperCase()}${x.slice(1)}${/[.!?]$/.test(x) ? '' : '.'}`);
+/** The duties the note states ("… to support X", "must understand Y"), as responsibility lines. */
+export function dutiesFromNote(note) {
+  const out = [];
+  for (const s of noteSentences(note)) {
+    const m = /\b(?:must|should|will|shall|needs? to|has to|have to|responsible for)\s+(?:be able to\s+)?(.+?)[.!?]*$/i.exec(s)
+      || /\bto\s+((?:support|manage|lead|handle|develop|drive|build|maintain|design|oversee|coordinate|run|improve)\b.+?)[.!?]*$/i.exec(s);
+    const duty = m?.[1]?.trim();
+    // "must be a graduate" or "should have 3 years" describe the person, not a duty
+    if (duty && duty.length > 8 && !/^(be|have|possess)\b/i.test(duty)) out.push(duty.charAt(0).toUpperCase() + duty.slice(1));
+  }
+  return out.slice(0, 6);
 }
 
 // ── JD text ──
@@ -191,6 +210,7 @@ export function templateJd(f, ctx = {}) {
   const reports = ctx.reportsToDesignation || '';   // a designation, never a person's name
 
   const resp = [...(f.key_responsibilities || [])];
+  for (const r of dutiesFromNote(f.position_overview)) if (!resp.some((x) => x.toLowerCase() === r.toLowerCase())) resp.push(r);
   for (const r of kw.responsibilities || []) { if (resp.length >= 7) break; if (!resp.some((x) => x.toLowerCase() === r.toLowerCase())) resp.push(r); }
   const skills = [...(f.required_skills || []), ...(f.technical_skills || [])].filter((x, i, a) => a.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i);
   const quals = [...(f.qualification || [])];
@@ -200,7 +220,7 @@ export function templateJd(f, ctx = {}) {
     /^fresher/i.test(exp) ? 'Freshers are welcome to apply' : exp && exp !== 'As per role' ? `${/year/i.test(exp) ? exp : exp + ' years'} of relevant experience${(f.industry_experience || []).length ? ` in ${listOf(f.industry_experience)}` : ''}` : ((f.industry_experience || []).length ? `Experience in ${listOf(f.industry_experience)}` : '')].filter(Boolean);
 
   const about = f.position_overview
-    ? String(f.position_overview).trim()
+    ? [...noteSentences(f.position_overview), reports ? `You will report to the ${reports}.` : ''].filter(Boolean).join(' ')
     : [`MaxVolt Energy is looking for ${n > 1 ? `${n} ` : `${article(title)} `}${title}${n > 1 ? 's' : ''} to join our ${f.department || ''} team${loc ? ` at ${loc}` : ''}.`,
       f.purpose_of_hiring ? sentence(f.purpose_of_hiring) + '.' : `This is ${article(etype)} ${etype.toLowerCase()} ${f.requisition_type === 'replacement' ? 'replacement ' : ''}position${tier ? ` at the ${tier} level` : ''} that supports our growing operations.`,
       resp.length ? `In this role you will ${resp.slice(0, 2).map((r) => r.charAt(0).toLowerCase() + r.slice(1)).join(' and ')}, working closely with colleagues across the organisation.` : '',

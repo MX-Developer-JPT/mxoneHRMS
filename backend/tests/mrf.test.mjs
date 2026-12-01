@@ -1,6 +1,6 @@
 // MRF pure rules. Run: node backend/tests/mrf.test.mjs
 import assert from 'node:assert/strict';
-import { normalizeJdText, jdLooksComplete, cleanForm, submitProblems, isMaterialJdChange, templateJd, fallbackKeywords, canTransition, nextReqId, legacyMirror, DEFAULT_MASTERS } from '../utils/mrf.js';
+import { normalizeJdText, jdLooksComplete, cleanForm, submitProblems, isMaterialJdChange, templateJd, fallbackKeywords, canTransition, noteSentences, dutiesFromNote, nextReqId, legacyMirror, DEFAULT_MASTERS } from '../utils/mrf.js';
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok  ', name); };
 const masters = { experience_range: DEFAULT_MASTERS.experience_range };
 t('tags are de-duplicated case-insensitively and numbers/dates sanitised', () => {
@@ -8,7 +8,7 @@ t('tags are de-duplicated case-insensitively and numbers/dates sanitised', () =>
   assert.deepEqual(f.required_skills, ['React', 'Node']); assert.equal(f.number_of_positions, 3); assert.equal(f.ctc_min, null); assert.equal(f.target_hire_date, ''); assert.ok(!('hack' in f));
 });
 t('submission checks the essentials, replacement fields and experience / CTC order', () => {
-  const ok = { budget_status: 'budgeted', exp_min_years: 1, exp_max_years: 2, requisition_type: 'new_position', department: 'Sales', designation: 'BDE', position_tier: 'executive', number_of_positions: 1, hiring_manager_id: 'u', employment_type: 'full_time', priority: 'high', work_arrangement: 'on_site', work_location: 'Noida', position_overview: 'x' };
+  const ok = { budget_status: 'budgeted', exp_min_years: 1, exp_max_years: 2, requisition_type: 'new_position', department: 'Sales', designation: 'BDE', position_tier: 'executive', number_of_positions: 1, hiring_manager_id: 'u', employment_type: 'full_time', priority: 'high', work_arrangement: 'on_site', work_location: 'Noida', position_overview: 'Needed to grow dealer sales in Noida' };
   assert.deepEqual(submitProblems(ok, masters), []);
   assert.ok(submitProblems({ ...ok, requisition_type: 'replacement' }, masters).some(e => /replaced/i.test(e)));
   assert.ok(submitProblems({ ...ok, exp_min_years: 3, exp_max_years: 1 }, masters).some(e => /experience/i.test(e)));
@@ -20,6 +20,18 @@ t('submission checks the essentials, replacement fields and experience / CTC ord
   assert.deepEqual(submitProblems({ ...ok, target_hire_date: '2026-11-20' }, masters, { submissionDate: '2026-11-01' }), []);
   assert.ok(submitProblems({ ...ok, ctc_min: 9, ctc_max: 5 }, masters).some(e => /CTC/.test(e)));
   assert.equal(submitProblems({ ...ok, is_remote: true, work_location: '', remote_region: 'pan_india' }, masters).length, 0, 'custom / remote locations are accepted');
+});
+t('a short note on the role is required, and the Job Description is written from it', () => {
+  const base = { budget_status: 'budgeted', exp_min_years: 1, exp_max_years: 2, requisition_type: 'new_position', department: 'IT', designation: 'Software Developer', position_tier: 'executive', number_of_positions: 1, hiring_manager_id: 'u', employment_type: 'full_time', priority: 'high', work_arrangement: 'on_site', work_location: 'Noida' };
+  for (const note of [undefined, '', 'too short', ]) assert.ok(submitProblems({ ...base, position_overview: note, key_responsibilities: ['Code'] }, masters).some((e) => /short note/.test(e)));
+  const note = 'maxvolt energy is looking for a software developer to support inhouse development of various business solutions. the candidate must understand business needs and requirements and implement them into a software';
+  assert.deepEqual(submitProblems({ ...base, position_overview: note }, masters), []);
+  assert.match(noteSentences(note)[0], /^MaxVolt Energy is looking .* solutions\.$/);
+  assert.deepEqual(dutiesFromNote(note), ['Support inhouse development of various business solutions', 'Understand business needs and requirements and implement them into a software']);
+  assert.deepEqual(dutiesFromNote('The person must be a graduate. They should have 3 years of work.'), []);
+  const jd = templateJd({ ...base, position_overview: note });
+  assert.match(jd, /ABOUT THE ROLE\s+MaxVolt Energy is looking for a software developer/);
+  assert.ok(jd.includes('• Understand business needs and requirements'));
 });
 t('formatting edits are not material, wording edits are', () => {
   assert.equal(isMaterialJdChange('• Lead  the team.', '- lead the TEAM'), false); assert.equal(isMaterialJdChange('Lead the team', 'Lead the sales team'), true);
