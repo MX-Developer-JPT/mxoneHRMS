@@ -33,6 +33,12 @@ export async function documentCc(candidate) {
   return hr.filter((e) => e !== String(candidate.email || '').toLowerCase());
 }
 
+/** Copied on the offer letter mail: every HR mailbox set in the Admin Panel, and the addresses added on the offer. */
+export async function offerCc(recipient, added = []) {
+  const { all: hr } = await loadHrDirectory();
+  return R.ccList([...hr, ...added]).filter((e) => e !== String(recipient || '').trim().toLowerCase());
+}
+
 export async function offerAudit(candidate_id, action, actor, detail = {}) {
   try {
     const id = uuidv4();
@@ -226,7 +232,7 @@ export async function handleOffers(name, p, cu, res) {
   if (name === 'of_options') {
     const m = await offerMasters();
     const signatories = (await listSignatories()).map(({ id, name: n, designation, is_default }) => ({ id, name: n, designation, is_default }));
-    return res.json({ success: true, departments: m.departments, offices: m.offices, designations: m.designations, managers: m.managers, schedules: m.schedules, employment_types: R.OFFER_EMPLOYMENT_TYPES, signatories, today: istToday() });
+    return res.json({ success: true, departments: m.departments, offices: m.offices, designations: m.designations, managers: m.managers, schedules: m.schedules, employment_types: R.OFFER_EMPLOYMENT_TYPES, signatories, today: istToday(), hr_cc: (await loadHrDirectory()).all });
   }
 
   // Create a direct offer record, or save the offer form of an existing candidate

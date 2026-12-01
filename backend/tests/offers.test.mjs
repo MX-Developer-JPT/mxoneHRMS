@@ -44,4 +44,11 @@ t('existing employees are matched by email or phone; a name alone is weak', () =
     { user_id: '1', display_name: 'Asha  Rao' }, { user_id: '2', display_name: 'Other', phone: '9876543210' }, { user_id: '3', display_name: 'Z', personal_email: 'A@X.com' }, { user_id: '4', display_name: 'No', phone: '' }]);
   assert.deepEqual(m.map((x) => [x.employee.user_id, x.strong]), [['2', true], ['3', true], ['1', false]]);
 });
+t('CC addresses are cleaned, and a bad one or too many are refused', () => {
+  assert.deepEqual(R.cleanOffer({ cc_emails: ' A@x.com, b@y.com;a@x.com ' }).cc_emails, ['a@x.com', 'b@y.com']);
+  assert.deepEqual(R.cleanOffer({ cc_emails: [] }).cc_emails, []);
+  assert.deepEqual(problems({ cc_emails: ['a@x.com'] }), []);
+  assert.match(problems({ cc_emails: ['nobody'] })[0], /not valid/);
+  assert.match(problems({ cc_emails: Array.from({ length: 11 }, (_, i) => `p${i}@x.com`) })[0], /at most 10/);
+});
 console.log(`\n${n} passed`);

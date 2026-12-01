@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { Loader2, Send, Eye, Save, FileDown, Download, Copy, CheckCircle2, X, History, Paperclip, ClipboardList, Mail } from 'lucide-react';
+import { Loader2, Send, Eye, Save, FileDown, Download, Copy, CheckCircle2, Plus, X, History, Paperclip, ClipboardList, Mail } from 'lucide-react';
 import { openPdfBlob } from '@/utils/letterhead';
 import { serverDate } from '@/lib/dateUtils';
 import ApprovalSection from './ApprovalSection';
@@ -18,7 +18,7 @@ const SELECT = 'w-full h-9 border rounded-md px-2 text-sm bg-white disabled:bg-g
 const today = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
 const blank = () => ({
   salutation: '', full_name: '', email: '', phone: '', department: '', designation: '', employment_type: 'Permanent', location: '', is_remote: false, reporting_manager_id: '',
-  joining_date: '', issue_date: today(), offer_valid_days: 7, annual_ctc: '', medical_contribution: 0, recipient_email: '', attachments: [],
+  joining_date: '', issue_date: today(), offer_valid_days: 7, annual_ctc: '', medical_contribution: 0, recipient_email: '', cc_emails: [], attachments: [],
 });
 const blankComp = (o) => ({ basic: o?.basic ?? '', hra: o?.hra ?? '', bonus: o?.bonus ?? '', pf: o?.pf !== false });
 const ACTIONS = { direct_created: 'Direct offer created', edited: 'Offer details edited', generated: 'Letter generated', sent: 'Offer sent', send_failed: 'Sending failed', accepted: 'Accepted by the candidate', declined: 'Marked declined', onboarding_started: 'Onboarding started', onboarding_cancelled: 'Onboarding cancelled', joined: 'Joined', employee_linked: 'Linked to an employee profile', documents_requested: 'Documents requested', documents_reminded: 'Document reminder sent', documents_request_failed: 'Document request email failed', approval_requested: 'Approval requested', approval_approved: 'Approved', approval_rejected: 'Approval rejected', approval_cancelled: 'Approval request withdrawn' };
@@ -41,6 +41,8 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
   const [manager, setManager] = useState('');
   const [salary, setSalary] = useState(null);
   const [calcError, setCalcError] = useState('');
+  const [ccText, setCcText] = useState('');
+  const [people, setPeople] = useState([]);
   const [history, setHistory] = useState([]);
   const [audit, setAudit] = useState([]);
   const [approval, setApproval] = useState(null);
@@ -67,6 +69,8 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
       try {
         const opts = await call('of_options', {});
         setOptions(opts);
+        // employees who can be picked for CC; typing an address works without this list
+        call('of_approvers', {}).then((d) => setPeople(d.approvers || [])).catch(() => {});
         if (!candidateId) return;
         const d = await call('of_context', { candidate_id: candidateId });
         setCandidate(d.candidate); setSource(d.source); setRequisition(d.requisition);
@@ -90,8 +94,21 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
   const payload = (cid) => ({
     ...form, candidate_id: cid || undefined,
     annual_ctc: Number(form.annual_ctc) || 0,
-    offer_valid_days: Number(form.offer_valid_days), medical_contribution: Number(form.medical_contribution) || 0, salary_overrides: overrides,
+    offer_valid_days: Number(form.offer_valid_days), medical_contribution: Number(form.medical_contribution) || 0, salary_overrides: overrides, cc_emails: ccAll(),
   });
+
+  // an address still in the box counts too, so it is not lost when Send is pressed without pressing Add
+  const ccAll = (extra = ccText) => [...new Set([...(form.cc_emails || []), ...extra.split(/[,;\s]+/)].map((x) => x.trim().toLowerCase()).filter(Boolean))];
+  const badCc = ccAll().filter((x) => !EMAIL.test(x));
+  const addCc = (text = ccText) => {
+    if (!text.trim()) return;
+    const all = ccAll(text);
+    const bad = all.filter((x) => !EMAIL.test(x));
+    set('cc_emails', all.filter((x) => EMAIL.test(x)));
+    setCcText(bad.join(', '));
+    if (bad.length) toast.error(`Not a valid email address: ${bad.join(', ')}`);
+  };
+  const hrCc = options?.hr_cc || [];
 
   const calcKey = JSON.stringify([form.annual_ctc, form.medical_contribution, overrides]);
   useEffect(() => {
@@ -111,7 +128,7 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
     !form.reporting_manager_id && 'reporting manager (pick from the list)', !form.joining_date && 'date of joining', !(Number(form.annual_ctc) > 0) && 'annual CTC',
   ].filter(Boolean);
   const badRecipient = !!form.recipient_email.trim() && !EMAIL.test(form.recipient_email.trim());
-  const blocked = !options || missing.length > 0 || badRecipient || !salary || salary.problems.length > 0;
+  const blocked = !options || missing.length > 0 || badRecipient || badCc.length > 0 || ccAll().length > 10 || !salary || salary.problems.length > 0;
   const joined = candidate?.status === 'joined';
 
   // A new direct offer gets its record the first time it is saved, previewed or sent.
@@ -150,7 +167,8 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
 
   const send = () => {
     const to = form.recipient_email.trim() || form.email.trim();
-    if (!window.confirm(`Send this offer letter to ${to}?`)) return;
+    const copies = [...new Set([...hrCc, ...ccAll()])].filter((x) => x !== to.toLowerCase());
+    if (!window.confirm(`Send this offer letter to ${to}?${copies.length ? `\n\nIn CC: ${copies.join(', ')}` : ''}`)) return;
     run('send', async () => {
       const cid = await ensureRecord(); if (!cid) return;
       const d = await call('sendOfferLetter', payload(cid));
@@ -352,6 +370,28 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
         <div><Label className="text-xs">Recipient email address</Label>
           <Input type="email" placeholder={form.email || 'Candidate’s email'} value={form.recipient_email} onChange={(e) => set('recipient_email', e.target.value)} />
           <p className={`text-xs mt-0.5 ${badRecipient ? 'text-red-600' : 'text-gray-500'}`}>{badRecipient ? 'This is not a valid email address.' : 'Leave blank to send to the candidate’s email.'}</p></div>
+        <div className="space-y-1.5">
+          <Label className="text-xs">CC</Label>
+          <p className="text-xs text-gray-500">{hrCc.length ? <>Always copied (HR accounts set in the Admin Panel): <span className="font-medium text-gray-700">{hrCc.join(', ')}</span></> : <span className="text-amber-700">No HR email address is set in the Admin Panel, so no HR account will be copied.</span>}</p>
+          {(form.cc_emails || []).length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {form.cc_emails.map((x) => (
+                <span key={x} className="flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-xs">{x}
+                  <button type="button" aria-label={`Remove ${x} from CC`} onClick={() => set('cc_emails', form.cc_emails.filter((y) => y !== x))}><X className="w-3 h-3 text-gray-500" /></button></span>
+              ))}
+            </div>
+          )}
+          <div className="flex gap-2">
+            <Input aria-label="Add to CC" list="offer-cc-people" placeholder="Type an email address, or pick an employee" value={ccText}
+              onChange={(e) => { const v = e.target.value; if (people.some((x) => x.email.toLowerCase() === v.toLowerCase())) addCc(v); else setCcText(v); }}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCc(); } }} />
+            <Button type="button" variant="outline" onClick={() => addCc()} disabled={!ccText.trim()}><Plus className="w-4 h-4 mr-1" />Add</Button>
+          </div>
+          <datalist id="offer-cc-people">{people.map((x) => <option key={x.id} value={x.email}>{x.name}</option>)}</datalist>
+          {badCc.length > 0 && <p className="text-xs text-red-600">Not yet a valid email address: {badCc.join(', ')}. Correct it or clear the box.</p>}
+          {ccAll().length > 10 &&<p className="text-xs text-red-600">Add at most 10 addresses in CC.</p>}
+          <p className="text-xs text-gray-500">Everyone in CC receives the letter, the salary details and the candidate’s acceptance link.</p>
+        </div>
         {!verified && (
           <div className="border border-amber-300 bg-amber-50 rounded-lg p-3 text-xs text-amber-900 space-y-2">
             <p>The mandatory pre-offer documents are not verified. {canOverride ? 'To send anyway, give a reason; it is recorded with the offer.' : 'Only HR or admin can send before they are verified. You can still preview and generate the letter.'}</p>
@@ -378,7 +418,7 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
         {history.length === 0 ? <p className="p-3 text-xs text-gray-400">Nothing generated or sent yet.</p> : history.map((h) => (
           <div key={h.id} className="px-3 py-2 border-t flex items-center gap-3 text-xs">
             <span className={`px-2 py-0.5 rounded-full capitalize ${h.status === 'sent' ? 'bg-green-100 text-green-700' : h.status === 'failed' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600'}`}>{h.status.replace(/_/g, ' ')}</span>
-            <span className="flex-1 min-w-0">v{h.version} · {serverDate(h.created_at, true)} · ₹{fmt(h.annual_ctc)} · {h.by_name}{h.recipient_email ? ` · to ${h.recipient_email}` : ''}{h.error ? ` · ${h.error}` : ''}</span>
+            <span className="flex-1 min-w-0">v{h.version} · {serverDate(h.created_at, true)} · ₹{fmt(h.annual_ctc)} · {h.by_name}{h.recipient_email ? ` · to ${h.recipient_email}` : ''}{h.cc?.length ? ` · CC ${h.cc.join(', ')}` : ''}{h.error ? ` · ${h.error}` : ''}</span>
             {h.has_pdf && <button type="button" onClick={() => download(h.id)} className="text-primary flex items-center gap-1"><Download className="w-3 h-3" />PDF</button>}
           </div>
         ))}

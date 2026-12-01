@@ -784,7 +784,7 @@ function buildOfferPdfParams(cand, p) {
 }
 
 // One entry in the candidate's offer letter history: what was generated or sent, to whom, with the exact PDF.
-async function recordOfferVersion({ candidate_id, cand, params, input, pdfBuffer, filename, status, error = '', offerRef = '', cu, overrideReason = '', recipient = '', source = '' }) {
+async function recordOfferVersion({ candidate_id, cand, params, input, pdfBuffer, filename, status, error = '', offerRef = '', cu, overrideReason = '', recipient = '', cc = [], source = '' }) {
   try {
     const id = uuidv4(), at = new Date().toISOString();
     let file = { pdf_base64: pdfBuffer.toString('base64') };
@@ -795,7 +795,7 @@ async function recordOfferVersion({ candidate_id, cand, params, input, pdfBuffer
     const version = Number((await one("SELECT COUNT(*) AS n FROM entities WHERE type='OfferLetterDispatch' AND data::jsonb->>'candidate_id'=$1", [candidate_id]))?.n || 0) + 1;
     await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'OfferLetterDispatch',NULL,$2,$3)", [id, status, JSON.stringify({
       id, candidate_id, version, status, error: error || '', offer_ref: offerRef, filename, ...file,
-      recipient_email: status === 'generated' ? '' : recipient || cand.email, candidate_name: params.name, source,
+      recipient_email: status === 'generated' ? '' : recipient || cand.email, cc, candidate_name: params.name, source,
       requisition_id: cand.requisition_id || cand.job_id || cand.job_requisition_id || '', issue_date: input.issue_date || at.slice(0, 10),
       attachments: (input.attachments || []).map((a) => a.name),
       designation: params.designation, department: params.department, annual_ctc: params.annualCTC, monthly_gross: params.sal.gross_monthly,
@@ -12563,6 +12563,8 @@ router.post('/:name', async (req, res) => {
   </div>
 </div>`;
 
+      const cc = await Offers.offerCc(recipient, input.cc_emails);
+
       // The PDF is built first: if it fails, nothing is sent and the candidate record stays as it was.
       const attached = await Offers.loadAttachments(input.attachments);
       if (attached.error) return res.json({ success: false, error: attached.error });
@@ -12609,6 +12611,7 @@ router.post('/:name', async (req, res) => {
       try {
         await sendEmail({
           to:      recipient,
+          cc,
           meta:    { source: 'offer-letter', confirm: true },
           subject: `Offer Letter – ${pos} at Maxvolt Energy Industries Limited`,
           html:    emailHtml,
@@ -12623,12 +12626,12 @@ router.post('/:name', async (req, res) => {
       }
 
       await recordOfferVersion({
-        candidate_id, cand, params: pdfParams, input, pdfBuffer, recipient, source, filename: `Offer_Letter_${name.replace(/\s+/g, '_')}.pdf`,
+        candidate_id, cand, params: pdfParams, input, pdfBuffer, recipient, cc, source, filename: `Offer_Letter_${name.replace(/\s+/g, '_')}.pdf`,
         status: emailError ? 'failed' : 'sent', error: emailError, offerRef, cu: { id: actor.id, full_name: actor.name }, overrideReason: cand.doc_collection_status !== 'verified' ? overrideReason : '',
       });
 
-      await Offers.offerAudit(candidate_id, emailError ? 'send_failed' : 'sent', actor, { recipient_email: recipient, offer_ref: offerRef, annual_ctc: ctc, ...(emailError ? { error: emailError } : {}), ...(overrideReason && cand.doc_collection_status !== 'verified' ? { override_reason: overrideReason } : {}) });
-      return res.json({ success: true, accept_link: acceptLink, offer_ref: offerRef, recipient_email: recipient, email_error: emailError });
+      await Offers.offerAudit(candidate_id, emailError ? 'send_failed' : 'sent', actor, { recipient_email: recipient, cc, offer_ref: offerRef, annual_ctc: ctc, ...(emailError ? { error: emailError } : {}), ...(overrideReason && cand.doc_collection_status !== 'verified' ? { override_reason: overrideReason } : {}) });
+      return res.json({ success: true, accept_link: acceptLink, offer_ref: offerRef, recipient_email: recipient, cc, email_error: emailError });
     }
 
     /* ── Get Offer by Accept Token (public) ─────────── */

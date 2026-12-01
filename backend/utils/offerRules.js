@@ -10,6 +10,9 @@ export const onboardingType = (v) => ONBOARDING_TYPE[String(v || '').trim().toLo
 export const offerType = (v) => { const s = String(v || '').trim(); const k = s.toLowerCase(); return OFFER_EMPLOYMENT_TYPES.find((t) => t.toLowerCase() === k) || FROM_ANY[k] || ''; };
 
 export const NO_MANAGER = 'none';
+export const MAX_CC = 10;
+/** The addresses HR added in CC, as typed or as a list: trimmed, lower-cased, each once. */
+export const ccList = (v) => [...new Set((Array.isArray(v) ? v : String(v ?? '').split(/[,;\s]+/)).map((x) => String(x ?? '').trim().toLowerCase().slice(0, 160)).filter(Boolean))];
 export const SALUTATIONS = ['Mr.', 'Ms.', 'Mrs.'];
 const salutationFor = (gender) => ({ male: 'Mr.', m: 'Mr.', female: 'Ms.', f: 'Ms.' })[String(gender || '').trim().toLowerCase()] || '';
 /**
@@ -41,6 +44,7 @@ export function cleanOffer(p = {}) {
   for (const [k, n] of Object.entries(TEXT_FIELDS)) if (p[k] !== undefined && p[k] !== null) out[k] = clean(p[k], n);
   for (const k of NUMBER_FIELDS) if (p[k] !== undefined && p[k] !== null && p[k] !== '') out[k] = Number(p[k]);
   if (p.salary_overrides && typeof p.salary_overrides === 'object') out.salary_overrides = offerOverrides(p.salary_overrides);
+  if (p.cc_emails !== undefined && p.cc_emails !== null) out.cc_emails = ccList(p.cc_emails);
   if (p.is_remote !== undefined) out.is_remote = p.is_remote === true || p.is_remote === 'true';
   if (p.attachments !== undefined) out.attachments = cleanAttachments(p.attachments);
   return out;
@@ -54,6 +58,9 @@ export function offerProblems(o = {}, masters = {}, today = '') {
   const e = [];
   const need = (v, label) => { if (!clean(v)) e.push(`${label} is required`); };
   need(o.full_name, 'Candidate’s full name');
+  const cc = ccList(o.cc_emails), bad = cc.filter((x) => !VALID_EMAIL.test(x));
+  if (bad.length) e.push(`These CC addresses are not valid: ${bad.join(', ')}`);
+  if (cc.length > MAX_CC) e.push(`Add at most ${MAX_CC} addresses in CC`);
   if (!SALUTATIONS.includes(o.salutation)) e.push('Choose the title (Mr. / Ms. / Mrs.)');
   for (const [k, label] of [['full_name', 'name'], ['designation', 'designation'], ['department', 'department'], ['location', 'location']]) if (!printable(o[k])) e.push(`Type the ${label} in English letters, so that it can be printed on the letter`);
   if (!VALID_EMAIL.test(clean(o.email))) e.push('A valid personal email address is required');
