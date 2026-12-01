@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import MobileSelect from '@/components/MobileSelect';
+import WorkLocationSelect from '@/components/common/WorkLocationSelect';
 import SalarySection, { blankSalary } from '@/components/onboarding/SalarySection';
 import { toast } from 'sonner';
 import { Loader2, Send, Copy, RefreshCw, Trash2, UserPlus, CheckCircle2, Mail, FolderOpen, Eye, RotateCcw } from 'lucide-react';
@@ -287,7 +288,7 @@ export default function OnboardingHR() {
             <F label="Designation tier" req><Sel value={f.designation_tier} onChange={v => set('designation_tier', v)}><option value="">Select…</option>{DESIGNATION_TIERS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</Sel></F>
             <F label="Date of joining" req><Input type="date" value={f.date_of_joining} onChange={e => set('date_of_joining', e.target.value)} /></F>
             <F label="Confirmation due date" hint={f.employment_type === 'trainee' ? 'Not applicable to trainees' : 'Leave empty for 6 months after joining'}><Input type="date" disabled={f.employment_type === 'trainee'} value={f.employee_confirmation_date} onChange={e => set('employee_confirmation_date', e.target.value)} /></F>
-            <F label="Work location" req><Sel value={f.work_location} onChange={v => set('work_location', v)}><option value="">Select…</option>{locs.map(l => <option key={l.id} value={l.name}>{l.name}</option>)}</Sel></F>
+            <F label="Work location" req><WorkLocationSelect value={f.work_location} offices={locs.map(l => l.name)} onChange={v => set('work_location', v)} /></F>
             <F label="Shift" req><Sel value={f.shift_id} onChange={v => set('shift_id', v)}><option value="">Select…</option>{shifts.map(s => <option key={s.id} value={s.id}>{s.name} ({s.start_time}–{s.end_time})</option>)}</Sel></F>
             <F label="Reporting manager" req>
               <MobileSelect value={f.reporting_manager_id} onValueChange={v => set('reporting_manager_id', v)} placeholder={f.no_reporting_manager ? 'None' : 'Select manager'} label="Reporting manager" options={people} disabled={f.no_reporting_manager} />

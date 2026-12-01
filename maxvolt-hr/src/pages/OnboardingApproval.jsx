@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Label } from "@/components/ui/label";
 import { UserPlus, CheckCircle, XCircle, FileText, Eye, Clock, Home, Search, X } from 'lucide-react';
 import DocViewerModal from '@/components/DocViewerModal';
+import WorkLocationSelect from '@/components/common/WorkLocationSelect';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 
@@ -396,14 +397,7 @@ export default function OnboardingApproval() {
 
                 <div>
                   <Label>Work Location *</Label>
-                  <Select value={formData.work_location} onValueChange={(value) => setFormData({...formData, work_location: value})}>
-                    <SelectTrigger><SelectValue placeholder="Select location" /></SelectTrigger>
-                    <SelectContent>
-                      {locations.map(loc => (
-                        <SelectItem key={loc.id} value={loc.name}>{loc.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <WorkLocationSelect value={formData.work_location} offices={locations.map(loc => loc.name)} empty="Select location" onChange={(value) => setFormData(prev => ({ ...prev, work_location: value }))} />
                 </div>
 
                 <div>

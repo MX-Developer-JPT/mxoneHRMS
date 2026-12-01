@@ -63,8 +63,7 @@ const row = (k, v) => `<tr><td style="padding:8px 12px;border:1px solid #e5e7eb;
 const summaryTable = (a) => `<table style="width:100%;border-collapse:collapse;font-size:13px;margin:14px 0">
   ${row('Candidate', esc(a.summary.candidate_name))}${row('Position', esc(a.summary.designation))}${row('Department', esc(a.summary.department))}${row('Location', esc(a.summary.location))}
   ${row('Employment type', esc(a.summary.employment_type))}${row('Reporting manager', esc(a.summary.reporting_to || '—'))}${row('Date of joining', esc(day(a.summary.joining_date)))}
-  ${row('Annual CTC', `<b>${inr(a.summary.annual_ctc)}</b>`)}${row('Monthly gross / net', `${inr(a.summary.gross_monthly)} / ${inr(a.summary.net_monthly)}`)}
-  ${row('Probation / notice', `${esc(a.summary.probation_months)} months / ${esc(a.summary.notice_period_days)} days`)}</table>`;
+  ${row('Annual CTC', `<b>${inr(a.summary.annual_ctc)}</b>`)}${row('Monthly gross / net', `${inr(a.summary.gross_monthly)} / ${inr(a.summary.net_monthly)}`)}</table>`;
 const button = (href, label, color) => `<a href="${href}" style="display:inline-block;background:${color};color:#ffffff;padding:13px 34px;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px;margin:0 10px 8px 0">${label}</a>`;
 
 function requestMail(a) {

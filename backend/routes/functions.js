@@ -9,7 +9,7 @@ import { sendEmail, emailTemplates } from '../utils/email.js';
 import { rosterFor, afterExit, isLeaver, lastWorkingDay, joinedFrom } from '../utils/leavers.js';
 import { PROTECTED_FIELDS } from '../utils/confirmationRules.js';
 import { isRuledOd } from '../utils/odRules.js';
-import { scaleContent, renderOnOnePage, fitScale, compact, fitLevel } from '../utils/pdfFit.js';
+import { scaleContent, renderOnOnePage, compact, fitLevel } from '../utils/pdfFit.js';
 import { snapshotBefore } from '../utils/regularisationRestore.js';
 import { withName } from '../utils/actorName.js';
 import { withCredited } from '../utils/leaveBalance.js';
@@ -23,6 +23,8 @@ import { overtimeForDay, workedFromPunches, otAmount } from '../utils/overtime.j
 import { resolveSigner, signatoryNode, signatoryHtml, parseSignatoryBlock } from '../utils/signatory.js';
 import { listSignatories } from '../utils/signatoryStore.js';
 import { computeOfferSalary as offerSalaryRules } from '../utils/offerSalary.js';
+import { buildOfferLetterDoc } from '../utils/offerLetterDoc.js';
+import { offerOverrides, addDays } from '../utils/offerRules.js';
 import { letterStructure, breakup, annexureRows, comparisonRows, ceilingsFrom } from '../utils/letterSalary.js';
 import { validEmail } from '../utils/hrMail.js';
 import { loadOvertimeContext, decorateOvertime } from '../utils/overtimeData.js';
@@ -693,7 +695,7 @@ async function buildSalaryStructurePdf({ candidateName, employeeCode, designatio
 
 // ── Shared: canonical offer-letter salary math (utils/offerSalary.js) with the organisation's PF wage ceiling, so the
 // on-screen breakdown, the preview and the sent letter can never compute different numbers for the same inputs.
-const computeOfferSalary = (annualCTC, medicalContribution = 0, overrides = {}) => offerSalaryRules(annualCTC, medicalContribution, overrides, { pfCeiling: PF_WAGE_CEILING });
+const computeOfferSalary = (annualCTC, medicalContribution = 0, overrides = {}) => offerSalaryRules(annualCTC, medicalContribution, offerOverrides(overrides), { pfCeiling: PF_WAGE_CEILING });
 
 // ── Shared: the 3 mandatory pre-offer documents every candidate must submit
 // and have HR-verified before an offer letter can be sent. Stored as
@@ -760,254 +762,25 @@ async function rejectOneCandidate(candRow, { reason, notes, notifyCandidate = tr
   return { candidate_id: cand.id, name: cand.full_name || cand.name, email_sent: emailSent, email_error: emailError };
 }
 
-// ── Shared: builds the exact params buildOfferLetterPdf() needs from a
-// candidate row + the same override params sendOfferLetter accepts — shared
-// by previewOfferLetterPdf and sendOfferLetter so they can never diverge.
+// ── Shared: what one offer letter is made of, from the candidate row and the offer form — used by the preview, the
+// approval request and the send, so they can never differ. The letter itself is utils/offerLetterDoc.js.
 function buildOfferPdfParams(cand, p) {
   const { joining_date, designation, department, location, reporting_to, annual_ctc, probation_months = 6, offer_valid_days = 7, medical_contribution = 0, salary_overrides } = p;
-  const name = cand.full_name || cand.name || 'Candidate';
-  const position = designation || cand.position_applied || 'Position';
-  const department_ = department || cand.department || 'Department';
-  const workLocation = location || 'Ghaziabad, Uttar Pradesh';
   const ctc = Number(annual_ctc || cand.expected_ctc || 0);
   const jDate = joining_date || '';
-  // validity runs from the offer issue date, to the end of that day in India
-  const issued = /^\d{4}-\d{2}-\d{2}$/.test(String(p.issue_date || '')) ? new Date(`${p.issue_date}T23:59:00+05:30`) : new Date();
-  const validTill = new Date(issued.getTime() + (Number(offer_valid_days) || 7) * 24 * 60 * 60 * 1000);
-  const fmtDate = (d) => new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
-  const jDateStr = jDate ? fmtDate(jDate) : 'As mutually agreed';
-  const lineList = (v, n) => String(v || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, n);
-  const sal = computeOfferSalary(ctc, Number(medical_contribution) || 0, salary_overrides);
-  const clip = (v, n = 300) => String(v || '').trim().slice(0, n);
+  const issueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(p.issue_date || '')) ? p.issue_date : new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+  const validDate = addDays(issueDate, Number(offer_valid_days) || 7);
   return {
-    name, position, department: department_, workLocation,
-    email: cand.email || '', phone: cand.phone || '',
-    employmentType: clip(p.employment_type, 60) || 'Full time', noticeDays: Number(p.notice_period_days) > 0 ? Number(p.notice_period_days) : 30,
-    probationMonths: Number(probation_months) >= 0 ? Number(probation_months) : 6,
-    benefits: String(p.benefits || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 15),
-    otherTerms: String(p.other_terms || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 20),
-    notes: clip(p.notes, 1000), offerRef: clip(p.offer_ref, 60),
-    signatory: { id: p.signatory_id, name: p.signatory_name, designation: p.signatory_designation },
-    jDateStr, docDateStr: jDateStr,
-    todayStr: fmtDate(issued), validTillStr: fmtDate(validTill),
-    address: clip(p.current_address, 400), workingSchedule: clip(p.working_schedule, 200), variablePay: clip(p.variable_pay, 600),
-    specialClauses: lineList(p.special_clauses, 20),
-    annualCTC: ctc, sal,
-    reportingTo: reporting_to || '', employeeCode: cand.employee_code || '',
-    _jDate: jDate, _validTill: validTill, _probation: probation_months,
+    salutation: p.salutation || cand.salutation || '', name: cand.full_name || cand.name || 'Candidate',
+    designation: designation || cand.position_applied || 'Position', department: department || cand.department || '',
+    location: location || 'Ghaziabad, Uttar Pradesh', employmentType: String(p.employment_type || '').trim().slice(0, 60) || 'Full time',
+    noticeDays: Number(p.notice_period_days) > 0 ? Number(p.notice_period_days) : 30,
+    issueDate, validDate, joiningDate: jDate,
+    annualCTC: ctc, sal: computeOfferSalary(ctc, Number(medical_contribution) || 0, salary_overrides),
+    reportingTo: reporting_to || '',
+    // validity runs from the offer issue date, to the end of that day in India
+    _jDate: jDate, _validTill: new Date(`${validDate}T23:59:00+05:30`), _probation: probation_months,
   };
-}
-
-// ── Shared: the real offer-letter PDF — one function, used by BOTH the
-// Preview button (previewOfferLetterPdf) and the actual send (sendOfferLetter)
-// so there is never a discrepancy between what HR previews and what the
-// candidate receives. Two pages, same letterhead chrome as every other
-// generated document (makeLetterheadChrome) — page 1 reproduces the
-// reference offer letter's clauses verbatim with dynamic fields substituted
-// in; page 2 is the boxed salary break-up table matching the reference's
-// page 2 layout exactly.
-/* The offer letter is three parts, each starting a page: the letter, the terms with the signatures, the salary break-up
-   (already fitted). A long benefits or terms list closes up so that a part never runs onto an extra page. */
-async function fitOfferPages(docDef) {
-  const starts = docDef.content.map((n, i) => (n && n.pageBreak === 'before' ? i : -1)).filter((i) => i >= 0);
-  if (starts.length < 2) return renderPdf(docDef);
-  // the definition holds only data and layout functions; each trial works on its own copy of the data
-  const copy = (n) => (Array.isArray(n) ? n.map(copy) : n && typeof n === 'object' ? Object.fromEntries(Object.entries(n).map(([k, v]) => [k, copy(v)])) : n);
-  const spans = [[0, starts[0]], [starts[0], starts[starts.length - 1]]];
-  const content = [];
-  for (const [from, to] of spans) {
-    const part = (level) => {
-      const nodes = copy(docDef.content.slice(from, to));
-      delete nodes[0].pageBreak;
-      return { stack: compact(nodes, level), fontSize: Math.round(docDef.defaultStyle.fontSize * level.scale * 100) / 100, lineHeight: Math.min(docDef.defaultStyle.lineHeight, level.lh) };
-    };
-    const level = await fitLevel((l) => ({ ...docDef, content: [part(l)] }), renderPdf);
-    content.push({ ...part(level), ...(from ? { pageBreak: 'before' } : {}) });
-  }
-  content.push(...docDef.content.slice(starts[starts.length - 1]));
-  return renderPdf({ ...docDef, content });
-}
-
-async function buildOfferLetterPdf(offer) {
-  const signer = resolveSigner(await listSignatories(), { ...offer.signatory, role: 'Manager - HR' });
-  const logoDataUrl = getLogoDataUrl();
-  const stampDataUrl = getStampDataUrl();
-  const { headerFn, footerFn, backgroundFn } = makeLetterheadChrome(logoDataUrl);
-  const {
-    name, position, department, workLocation, jDateStr, docDateStr, todayStr, validTillStr,
-    annualCTC, sal, reportingTo, employeeCode,
-  } = offer;
-  const L = (n) => Number(n || 0).toLocaleString('en-IN');
-  const GRAY = '#d9d9d9', BLUE = '#1d4ed8';
-  // Tight vertical padding — page 2 has ~16 table rows plus the header
-  // block, and needs to fit on one page like the reference does; the
-  // original [4,3,4,3] cell margin pushed it onto a 4th page, splitting
-  // the outer bordered box across a page break.
-  const cell   = (text, opts = {}) => ({ text: String(text ?? ''), fontSize: 9.5, lineHeight: 1.15, margin: [4, 1.5, 4, 1.5], ...opts });
-  const hCell  = (text) => cell(text, { bold: true, fillColor: GRAY, alignment: 'right' });
-  const hLCell = (text) => cell(text, { bold: true, fillColor: GRAY });
-  const dRow   = (label, annual, monthly) => [cell(label), cell(L(annual), { alignment: 'right' }), cell(L(monthly), { alignment: 'right' })];
-  const sRow   = (label) => [{ text: label, bold: true, decoration: 'underline', colSpan: 3, fontSize: 9.5, lineHeight: 1.15, margin: [4, 3, 4, 1.5] }, {}, {}];
-  const tRow   = (label, annual, monthly, color) => [
-    cell(label, { bold: true, fillColor: GRAY, ...(color ? { color } : {}) }),
-    cell(L(annual),  { bold: true, fillColor: GRAY, alignment: 'right', ...(color ? { color } : {}) }),
-    cell(L(monthly), { bold: true, fillColor: GRAY, alignment: 'right', ...(color ? { color } : {}) }),
-  ];
-  const salRows = (list) => list.map(([label, annual, monthly]) => dRow(label, annual, monthly));
-  // fonts, spacing and rows shrink together when there are many components
-  const rowPadding = (scale) => ({ paddingTop: () => (scale === 1 ? 2 : 0.5), paddingBottom: () => (scale === 1 ? 2 : 0.5) });
-  const salaryPage = (scale) => scaleContent([
-          {
-            table: {
-              widths: ['*'],
-              body: [[{
-                margin: [0, 0, 0, 0],
-                stack: [
-                  { text: 'M/S MAXVOLT ENERGY INDUSTRIES LIMITED', bold: true, alignment: 'center', fontSize: 11 },
-                  { text: 'E- 82, Bulandshahr Road Industrial Area', alignment: 'center', fontSize: 9 },
-                  { text: 'Ghaziabad, UP - 201009', alignment: 'center', fontSize: 9, margin: [0, 0, 0, 6] },
-                  {
-                    table: {
-                      widths: ['32%', '68%'],
-                      body: [
-                        [cell('Employee Name', { bold: true }), cell(name, { bold: true, alignment: 'right' })],
-                        [cell('Designation', { bold: true }), cell(position, { alignment: 'right' })],
-                        [cell('Department', { bold: true }), cell(department, { alignment: 'right' })],
-                        [cell('Date of Joining', { bold: true }), cell(jDateStr, { alignment: 'right' })],
-                      ],
-                    },
-                    layout: { hLineWidth: () => 0, vLineWidth: () => 0, ...rowPadding(scale) }, margin: [0, 0, 0, 4],
-                  },
-                  { text: 'Break-up of various components of Salary', fontSize: 10.5, italics: true, decoration: 'underline', alignment: 'center', margin: [0, 2, 0, 6] },
-                  {
-                    table: {
-                      headerRows: 1,
-                      widths: ['*', 90, 90],
-                      body: [
-                        [hLCell('Salary Head'), hCell('Annually'), hCell('Monthly')],
-                        sRow('Earnings'),
-                        ...salRows(sal.rows.earnings),
-                        tRow('Total Gross Salary (A)', sal.gross_annual, sal.gross_monthly),
-                        sRow('Deduction'),
-                        ...salRows(sal.rows.deductions),
-                        tRow('Total Deduction (B)', sal.deduction_annual, sal.deduction_monthly),
-                        tRow('Total Net Salary (A-B)', sal.net_annual, sal.net_monthly),
-                        sRow('Contribution'),
-                        ...salRows(sal.rows.contributions),
-                        tRow('Total Contribution (C)', sal.contribution_annual, sal.contribution_monthly),
-                        tRow('Annually CTC (A+C)', annualCTC, Math.round(annualCTC / 12), BLUE),
-                      ],
-                    },
-                    layout: { hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => '#cccccc', vLineColor: () => '#cccccc', ...rowPadding(scale) },
-                  },
-                ],
-                border: [true, true, true, true],
-              }]],
-            },
-            layout: { hLineWidth: () => 1, vLineWidth: () => 1, hLineColor: () => '#1a1a1a', vLineColor: () => '#1a1a1a' },
-            margin: [0, 0, 0, 10],
-          },
-          { text: '(Confidential)', fontSize: 10.5, bold: true, alignment: 'center' },
-  ].map((node) => ({ ...node, lineHeight: 1.15 })), scale);
-  const salaryScale = await fitScale(salaryPage, (content) => renderPdf({ pageSize: 'A4', pageMargins: [50, LETTERHEAD_MARGINS.top, 50, LETTERHEAD_MARGINS.bottom], defaultStyle: { font: 'Roboto', fontSize: 10.5, lineHeight: 1.4 }, content }));   // the letter's own default style
-
-  const definition = await new Promise((resolve, reject) => {
-    try {
-      const term = (k, v) => [cell(k, { bold: true }), cell(v)];
-      const terms = [
-        term('Designation', position), term('Department', department), term('Employment type', offer.employmentType),
-        term('Work location', workLocation), term('Reporting manager', reportingTo || 'As assigned'), term('Date of joining', jDateStr),
-        term('Probation period', offer.probationMonths ? `${offer.probationMonths} month(s)` : 'Not applicable'),
-        term('Notice period', `${offer.noticeDays} days`),
-        ...(offer.workingSchedule ? [term('Working days / schedule', offer.workingSchedule)] : []),
-        term('Annual CTC', `INR ${L(annualCTC)}`), term('Monthly gross salary', `INR ${L(sal.gross_monthly)}`),
-        ...(offer.variablePay ? [term('Variable pay / incentives', offer.variablePay)] : []),
-        ...(offer.phone || offer.email ? [term('Your contact', [offer.phone, offer.email].filter(Boolean).join('  |  '))] : []),
-      ];
-
-      const docsList = [
-        'Proof of address & ID (Local & Permanent).',
-        'Five color recent passport-size photos (Not older than three months)',
-        'Photocopies of your 10th, 12th certificate & highest degree certificates,',
-        'Offer, Appointment & Increment Letters (Past 3)',
-        'Proof of work experience – Experience / relieving letter (Past 3)',
-        'Last 3 months salary slips & 6 months bank statement.',
-      ];
-
-      const docDef = {
-        pageSize: 'A4',
-        pageMargins: [50, LETTERHEAD_MARGINS.top, 50, LETTERHEAD_MARGINS.bottom],
-        header: headerFn,
-        background: backgroundFn,
-        footer: footerFn,
-        images: {
-          ...(logoDataUrl ? { logo: logoDataUrl } : {}),
-          ...(stampDataUrl ? { stamp: stampDataUrl } : {}),
-        },
-        defaultStyle: { font: 'Roboto', fontSize: 10.5, lineHeight: 1.4 },
-        content: [
-          // ── PAGE 1 — letter body ──
-          { text: 'OFFER LETTER', bold: true, fontSize: 14, decoration: 'underline', alignment: 'center', margin: [0, 0, 0, 16] },
-          { columns: [{ text: todayStr }, { text: offer.offerRef ? `Ref: ${offer.offerRef}` : '', alignment: 'right' }], margin: [0, 0, 0, 14] },
-          ...(offer.address ? [{ text: `${name}\n${offer.address}`, fontSize: 9.5, margin: [0, 0, 0, 10] }] : []),
-          { text: [{ text: 'Dear ' }, { text: name, bold: true }, { text: ',' }], margin: [0, 0, 0, 10] },
-          { text: 'Congratulation!!', bold: true, margin: [0, 0, 0, 8] },
-          { text: [{ text: 'Subject: ', bold: true }, { text: `Offer to the Post of ` }, { text: position, bold: true }, { text: '.' }], margin: [0, 0, 0, 10] },
-          { text: [
-            { text: 'We are pleased to offer you the position of ' }, { text: position, bold: true },
-            { text: ' in the ' }, { text: `${department} Department`, bold: true },
-            { text: ' in ' }, { text: workLocation, bold: true },
-            { text: ' location with MaxVolt Energy Industries Limited.' },
-          ], alignment: 'justify', margin: [0, 0, 0, 10] },
-          { text: 'We trust that your knowledge, skills and experience will be among our most valuable assets. As discussed, and agreed with you, you will be eligible to receive the following beginning on your joining date:', alignment: 'justify', margin: [0, 0, 0, 8] },
-          {
-            ul: [
-              { text: [{ text: 'Salary: Annual CTC- INR ' }, { text: `${L(annualCTC)}/-`, bold: true }] },
-              { text: [{ text: 'Date of Joining: ' }, { text: jDateStr, bold: true }] },
-              { text: [{ text: 'Documentation: ' }, { text: docDateStr, bold: true }] },
-            ],
-            margin: [10, 0, 0, 12],
-          },
-          { text: [
-            { text: 'This offer letter is valid until ' }, { text: validTillStr, bold: true },
-            { text: '. Please send a signed copy of this letter indicating your acceptance to join and a resignation acceptance letter from your current employer to our HR.' },
-          ], alignment: 'justify', margin: [0, 0, 0, 10] },
-          { text: `The joining formalities and induction will be carried out in our ${workLocation}${/office$/i.test(workLocation.trim()) ? '' : ' office'}. Please submit the following documents to HR at the time of your joining:`, alignment: 'justify', margin: [0, 0, 0, 8] },
-          { ul: docsList, margin: [10, 0, 0, 12] },
-          // page 2: the terms, closing and signatures stay together
-          { text: 'Terms of employment', bold: true, margin: [0, 0, 0, 4], pageBreak: 'before' },
-          { table: { widths: ['34%', '*'], body: terms }, layout: { hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => '#cccccc', vLineColor: () => '#cccccc', paddingTop: () => 0, paddingBottom: () => 0 }, lineHeight: 1.1, margin: [0, 0, 0, 8] },
-          ...(offer.benefits.length ? [{ text: 'Benefits', bold: true, margin: [0, 2, 0, 3] }, { ul: offer.benefits, margin: [10, 0, 0, 8] }] : []),
-          ...(offer.otherTerms.length ? [{ text: 'Other terms and conditions', bold: true, margin: [0, 2, 0, 3] }, { ul: offer.otherTerms, margin: [10, 0, 0, 8] }] : []),
-          ...(offer.specialClauses.length ? [{ text: 'Special clauses', bold: true, margin: [0, 2, 0, 3] }, { ul: offer.specialClauses, margin: [10, 0, 0, 8] }] : []),
-          ...(offer.notes ? [{ text: offer.notes, alignment: 'justify', margin: [0, 0, 0, 10] }] : []),
-          { text: 'We look forward to welcome you aboard. Sincerely,', margin: [0, 4, 0, 6] },
-          {
-            unbreakable: true,
-            columns: [
-              { width: '50%', ...signatoryNode(signer, { stamp: stampDataUrl || '' }) },
-              {
-                width: '50%',
-                stack: [
-                  { text: 'I accept the offer on the terms and conditions as described in this letter', bold: true, margin: [0, 0, 0, 2] },
-                  { text: 'Employee Name__________________________', margin: [0, 34, 0, 2] },
-                  { text: 'Date:', margin: [0, 0, 0, 2] },
-                  { text: 'Signature:' },
-                ],
-              },
-            ],
-          },
-
-          // ── LAST PAGE — salary break-up, always on one page ──
-          // the break sits on the first block itself: an empty line before it would take height the fitting did not measure
-          ...salaryPage(salaryScale).map((node, i) => (i ? node : { ...node, pageBreak: 'before' })),
-        ],
-      };
-
-      resolve(docDef);
-    } catch (err) { reject(err); }
-  });
-  return fitOfferPages(definition);
 }
 
 // One entry in the candidate's offer letter history: what was generated or sent, to whom, with the exact PDF.
@@ -1025,7 +798,7 @@ async function recordOfferVersion({ candidate_id, cand, params, input, pdfBuffer
       recipient_email: status === 'generated' ? '' : recipient || cand.email, candidate_name: params.name, source,
       requisition_id: cand.requisition_id || cand.job_id || cand.job_requisition_id || '', issue_date: input.issue_date || at.slice(0, 10),
       attachments: (input.attachments || []).map((a) => a.name),
-      designation: params.position, department: params.department, annual_ctc: params.annualCTC, monthly_gross: params.sal.gross_monthly,
+      designation: params.designation, department: params.department, annual_ctc: params.annualCTC, monthly_gross: params.sal.gross_monthly,
       joining_date: params._jDate, terms: { ...input, salary: params.sal }, override_reason: overrideReason,
       by: cu.id, by_name: cu.full_name || cu.email || '', created_at: at,
     })]);
@@ -12672,7 +12445,7 @@ router.post('/:name', async (req, res) => {
       try {
         const params = buildOfferPdfParams(cand, input);
         if (params.sal.problems.length) return res.json({ success: false, error: params.sal.problems.join(' ') });
-        const pdfBuffer = await buildOfferLetterPdf(params);
+        const pdfBuffer = await buildOfferLetterDoc(params);
         const filename = `Offer_Letter_${(cand.full_name || 'Candidate').replace(/\s+/g, '_')}.pdf`;
         // "Generate" saves the form and keeps this version in the offer history; a plain preview changes nothing
         if (p.record) {
@@ -12700,7 +12473,7 @@ router.post('/:name', async (req, res) => {
       const params = buildOfferPdfParams(cand, input);
       if (params.sal.problems.length) return res.json({ success: false, error: params.sal.problems.join(' ') });
       let pdf;
-      try { pdf = await buildOfferLetterPdf(params); }
+      try { pdf = await buildOfferLetterDoc(params); }
       catch (e) { console.error('[pdf] offer letter for approval failed:', e.message); return res.json({ success: false, error: 'The offer letter PDF could not be generated, so nothing was sent.' }); }
       const filename = `Offer_Letter_${(cand.full_name || 'Candidate').replace(/\s+/g, '_')}.pdf`;
       await run("UPDATE entities SET data=$1, updated_at=NOW()::TEXT WHERE type='Candidate' AND id=$2", [JSON.stringify(cand), candidate_id]);
@@ -12750,7 +12523,6 @@ router.post('/:name', async (req, res) => {
       // the two can never compute different numbers for the same inputs.
       const sal = computeOfferSalary(ctc, medical_contribution, salary_overrides);
       if (sal.problems.length) return res.json({ success: false, error: sal.problems.join(' ') });
-      const isESI = sal.isESI;
 
       // once approval has been asked for, the offer waits for it, and goes out only with the terms that were approved
       const waiting = await (await import('./offerApproval.js')).sendProblem(candidate_id, input, buildOfferPdfParams(cand, input).sal);
@@ -12758,98 +12530,45 @@ router.post('/:name', async (req, res) => {
 
       const offerRef    = `MEIL/HR/OL/${new Date().getFullYear()}/${String(Math.floor(Math.random() * 9000) + 1000)}`;
       const acceptToken = uuidv4();
-      const todayStr    = buildOfferPdfParams(cand, input).todayStr;
-      const jDateStr    = jDate ? new Date(jDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' }) : 'As mutually agreed';
-      const validTillStr = validTill.toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
-      const fmtIN       = n => Number(n || 0).toLocaleString('en-IN');
+      const validTillStr = validTill.toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
 
       const appBase = process.env.APP_URL || 'https://maxone.maxvoltenergy.com';
       const acceptLink = `${appBase}/offer-accept/${acceptToken}`;
 
-      const td   = (v) => `<td style="padding:6px 8px;border:1px solid #ddd;">${v}</td>`;
-      const tdr  = (v) => `<td style="padding:6px 8px;border:1px solid #ddd;text-align:right;">${v}</td>`;
       const esc  = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      const salRows = (list) => list.map(([label, annual, monthly]) => `<tr>${td(esc(label))}${tdr(fmtIN(annual))}${tdr(fmtIN(monthly))}</tr>`).join('');
 
-      const th  = (t, right) => `<th style="padding:8px;border:1px solid #ccc;${right?'text-align:right;':''}">${t}</th>`;
-      const sub = (label, annual, monthly) => `<tr style="background:#d9d9d9;font-weight:700;"><td style="padding:6px 10px;border:1px solid #ccc;">${label}</td><td style="padding:6px 10px;border:1px solid #ccc;text-align:right;">${fmtIN(annual)}</td><td style="padding:6px 10px;border:1px solid #ccc;text-align:right;">${fmtIN(monthly)}</td></tr>`;
-      const sec = (label) => `<tr><td colspan="3" style="padding:5px 10px;border:1px solid #ccc;font-weight:bold;text-decoration:underline;font-size:11px;">${label}</td></tr>`;
-      const salaryTableHtml = `
-<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:11px;border:1px solid #ccc;">
-  <thead>
-    <tr style="background:#d9d9d9;">${th('Salary Head')}${th('Annually (₹)',true)}${th('Monthly (₹)',true)}</tr>
-  </thead>
-  <tbody>
-    ${sec('Earnings')}
-    ${salRows(sal.rows.earnings)}
-    ${sub('Total Gross Salary (A)', sal.gross_annual, sal.gross_monthly)}
-    ${sec('Deduction')}
-    ${salRows(sal.rows.deductions)}
-    ${sub('Total Deduction (B)', sal.deduction_annual, sal.deduction_monthly)}
-    ${sub('Total Net Salary (A-B)', sal.net_annual, sal.net_monthly)}
-    ${sec('Contribution')}
-    ${salRows(sal.rows.contributions)}
-    ${sub('Total Contribution (C)', sal.contribution_annual, sal.contribution_monthly)}
-    <tr style="background:#d9d9d9;font-weight:700;font-size:12px;"><td style="padding:8px 10px;border:1px solid #ccc;">Annually CTC (A+C)</td><td style="padding:8px 10px;border:1px solid #ccc;text-align:right;color:#1d4ed8;">${fmtIN(sal.gross_annual + sal.contribution_annual)}</td><td style="padding:8px 10px;border:1px solid #ccc;text-align:right;color:#1d4ed8;">${fmtIN(sal.gross_monthly + sal.contribution_monthly)}</td></tr>
-  </tbody>
-</table>`;
-
+      // a cover note only: everything about the offer is in the attached letter
       const emailHtml = `
-<div style="font-family:Arial,sans-serif;max-width:700px;margin:0 auto;color:#1a1a1a;">
+<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;color:#1a1a1a;">
   <div style="background:#ea580c;color:#fff;padding:24px;border-radius:12px 12px 0 0;text-align:center;">
     <h1 style="margin:0;font-size:22px;">Offer Letter</h1>
     <p style="margin:4px 0 0;opacity:.9;font-size:13px;">Maxvolt Energy Industries Limited</p>
   </div>
   <div style="background:#fff;padding:32px;border:1px solid #e5e7eb;border-top:none;">
-    <p style="margin:0 0 8px;"><strong>Ref:</strong> ${offerRef}</p>
-    <p style="margin:0 0 20px;"><strong>Date:</strong> ${todayStr}</p>
-    <p style="margin:0 0 6px;">Dear <strong>${esc(name)}</strong>,</p>
-    <p style="margin:0 0 16px;"><strong>Congratulations!</strong></p>
-    <p style="margin:0 0 16px;">We are pleased to offer you the position of <strong>${esc(pos)}</strong> in the <strong>${esc(dept)}</strong> department at <strong>Maxvolt Energy Industries Limited</strong>.</p>
-    <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
-      <tr style="background:#f9fafb;"><td style="padding:8px 12px;border:1px solid #e5e7eb;font-weight:600;width:40%;">Designation</td><td style="padding:8px 12px;border:1px solid #e5e7eb;">${esc(pos)}</td></tr>
-      <tr><td style="padding:8px 12px;border:1px solid #e5e7eb;font-weight:600;">Department</td><td style="padding:8px 12px;border:1px solid #e5e7eb;">${esc(dept)}</td></tr>
-      <tr style="background:#f9fafb;"><td style="padding:8px 12px;border:1px solid #e5e7eb;font-weight:600;">Date of Joining</td><td style="padding:8px 12px;border:1px solid #e5e7eb;">${jDateStr}</td></tr>
-      <tr><td style="padding:8px 12px;border:1px solid #e5e7eb;font-weight:600;">Work Location</td><td style="padding:8px 12px;border:1px solid #e5e7eb;">${esc(loc)}</td></tr>
-      ${reporting_to ? `<tr style="background:#f9fafb;"><td style="padding:8px 12px;border:1px solid #e5e7eb;font-weight:600;">Reporting To</td><td style="padding:8px 12px;border:1px solid #e5e7eb;">${esc(reporting_to)}</td></tr>` : ''}
-      <tr style="background:#f9fafb;"><td style="padding:8px 12px;border:1px solid #e5e7eb;font-weight:600;">Probation Period</td><td style="padding:8px 12px;border:1px solid #e5e7eb;">${probation} months</td></tr>
-      <tr><td style="padding:8px 12px;border:1px solid #e5e7eb;font-weight:600;">Annual CTC</td><td style="padding:8px 12px;border:1px solid #e5e7eb;font-weight:600;color:#ea580c;">₹${fmtIN(ctc)} per annum</td></tr>
-    </table>
-    <h3 style="margin:20px 0 8px;font-size:14px;">Salary Structure</h3>
-    ${salaryTableHtml}
-    ${notes ? `<div style="background:#f9fafb;border-left:4px solid #ea580c;padding:12px;margin:16px 0;font-size:13px;"><strong>Additional Note:</strong> ${esc(notes)}</div>` : ''}
-    <p style="margin:16px 0;font-size:13px;">This offer is valid until <strong>${validTillStr}</strong>.</p>
+    <p style="margin:0 0 16px;">Dear <strong>${esc([input.salutation, name].filter(Boolean).join(' '))}</strong>,</p>
+    <p style="margin:0 0 16px;"><strong>Congratulations!</strong> Please find attached your offer letter for the post of <strong>${esc(pos)}</strong> with Maxvolt Energy Industries Limited.</p>
+    <p style="margin:0 0 16px;">This offer is valid until <strong>${validTillStr}</strong>.</p>
     <div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:16px;margin:20px 0;">
       <p style="margin:0 0 8px;font-weight:600;font-size:14px;">Action Required: Accept Your Offer</p>
-      <p style="margin:0 0 12px;font-size:13px;">Please click the button below to review the complete offer, sign the background verification consent form, and formally accept this offer digitally.</p>
+      <p style="margin:0 0 12px;font-size:13px;">Please click the button below to review your offer, sign the background verification consent form, and formally accept the offer digitally.</p>
       <a href="${acceptLink}" style="display:inline-block;background:#ea580c;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;">Accept Offer Letter</a>
     </div>
-    <p style="font-size:13px;">Documents required at joining:</p>
-    <ul style="font-size:12px;color:#555;padding-left:16px;">
-      <li>Proof of address &amp; ID (Local &amp; Permanent)</li>
-      <li>Five color recent passport-size photos</li>
-      <li>10th, 12th &amp; highest degree certificates</li>
-      <li>Offer, Appointment &amp; Increment Letters (last 3)</li>
-      <li>Experience/Relieving letters (last 3)</li>
-      <li>Last 3 months salary slips &amp; 6 months bank statement</li>
-    </ul>
-    <p style="margin-top:20px;font-size:13px;">We look forward to welcoming you to the Maxvolt Energy family!</p>
     <p style="font-size:13px;">Warm regards,<br/><strong>Human Resources</strong><br/>Maxvolt Energy Industries Limited</p>
     <div style="margin-top:20px;padding:10px 14px;background:#fef9f0;border:1px solid #fcd34d;border-radius:6px;font-size:11px;color:#92400e;">
       <strong>Important:</strong> Please do not reply to this email. This is an automated notification. To accept your offer, use the button above. For any queries, contact us at <a href="mailto:hr@maxvoltenergy.com" style="color:#ea580c;">hr@maxvoltenergy.com</a>
     </div>
   </div>
   <div style="background:#f9fafb;padding:12px;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 12px 12px;text-align:center;font-size:11px;color:#999;">
-    E-82 Bulandshahr Road Industrial Area, Ghaziabad, UP – 201009 &nbsp;|&nbsp; CIN: U40106DL2019PLC349854
+    E-82 Bulandshahr Road Industrial Area, Ghaziabad, UP – 201009 &nbsp;|&nbsp; CIN: L40106DL2019PLC349854
   </div>
 </div>`;
 
       // The PDF is built first: if it fails, nothing is sent and the candidate record stays as it was.
       const attached = await Offers.loadAttachments(input.attachments);
       if (attached.error) return res.json({ success: false, error: attached.error });
-      const pdfParams = buildOfferPdfParams(cand, { ...input, offer_ref: offerRef });
+      const pdfParams = buildOfferPdfParams(cand, input);
       let pdfBuffer;
-      try { pdfBuffer = await buildOfferLetterPdf(pdfParams); }
+      try { pdfBuffer = await buildOfferLetterDoc(pdfParams); }
       catch (pdfErr) {
         console.error('[pdf] offer letter generation failed:', pdfErr.message);
         return res.json({ success: false, error: 'The offer letter PDF could not be generated, so nothing was sent.' });
@@ -12880,6 +12599,8 @@ router.post('/:name', async (req, res) => {
         offer_valid_till: validTill.toISOString(),
         offer_status: 'sent',
         employment_type: pdfParams.employmentType,
+        salutation: input.salutation,
+        is_remote: !!input.is_remote,
         ...(overrideReason && cand.doc_collection_status !== 'verified' ? { offer_document_override: { reason: overrideReason, by: cu.id, by_name: actor.name, at: new Date().toISOString() } } : {}),
       };
       await run("UPDATE entities SET status='offered', data=$1 WHERE id=$2", [JSON.stringify(offerData), candidate_id]);

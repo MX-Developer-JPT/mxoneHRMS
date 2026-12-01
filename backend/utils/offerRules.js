@@ -1,6 +1,7 @@
 // Offer letters (pure): the fields one offer needs, what is mandatory, where the offer came from, how a recruitment record
 // pre-fills the form, and how a candidate is matched to an employee who already exists.
 import { requisitionOf } from './hiringLifecycle.js';
+import { printable } from './offerLetterDoc.js';
 
 export const OFFER_EMPLOYMENT_TYPES = ['Permanent', 'Probationary', 'Contractual', 'Intern', 'Trainee', 'Part time', 'Consultant'];
 const ONBOARDING_TYPE = { permanent: 'full_time', probationary: 'full_time', 'full time': 'full_time', full_time: 'full_time', contractual: 'contract', contract: 'contract', 'fixed term contract': 'contract', consultant: 'contract', intern: 'intern', internship: 'intern', trainee: 'trainee', 'part time': 'part_time', part_time: 'part_time' };
@@ -9,6 +10,13 @@ export const onboardingType = (v) => ONBOARDING_TYPE[String(v || '').trim().toLo
 export const offerType = (v) => { const s = String(v || '').trim(); const k = s.toLowerCase(); return OFFER_EMPLOYMENT_TYPES.find((t) => t.toLowerCase() === k) || FROM_ANY[k] || ''; };
 
 export const NO_MANAGER = 'none';
+export const SALUTATIONS = ['Mr.', 'Ms.', 'Mrs.'];
+const salutationFor = (gender) => ({ male: 'Mr.', m: 'Mr.', female: 'Ms.', f: 'Ms.' })[String(gender || '').trim().toLowerCase()] || '';
+/**
+ * The salary components HR may fix on an offer. The letter has fixed rows, so extra allowances, deductions, gratuity and
+ * a fixed conveyance (which would add a "special allowance") are not part of an offer: conveyance is always the balance.
+ */
+export const offerOverrides = (o) => (o && typeof o === 'object' ? { basic: o.basic, hra: o.hra, bonus: o.bonus, pf: o.pf !== false } : {});
 export const MAX_ATTACHMENTS = 5;
 export const VALID_EMAIL = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[A-Za-z]{2,}$/;
 const PHONE = /^\+?[\d\s-]{10,15}$/;
@@ -24,7 +32,7 @@ export const SOURCE_LABEL = { direct: 'Direct', mrf: 'MRF', recruitment: 'Recrui
 export const cleanAttachments = (list) => (Array.isArray(list) ? list : []).map((a) => ({ url: clean(a?.url, 600), name: clean(a?.name, 120) || 'Attachment' }))
   .filter((a) => /\/api\/upload\/file\/[0-9a-f-]{36}(\.[A-Za-z0-9]{1,8})?$/.test(a.url)).slice(0, MAX_ATTACHMENTS);
 
-const TEXT_FIELDS = { full_name: 100, email: 160, phone: 20, current_address: 400, department: 100, designation: 120, employment_type: 40, location: 160, reporting_manager_id: 60, reporting_to: 120, joining_date: 10, issue_date: 10, working_schedule: 200, benefits: 2000, variable_pay: 600, other_terms: 3000, special_clauses: 3000, notes: 1000, signatory_id: 60, recipient_email: 160 };
+const TEXT_FIELDS = { salutation: 6, full_name: 100, email: 160, phone: 20, current_address: 400, department: 100, designation: 120, employment_type: 40, location: 160, reporting_manager_id: 60, reporting_to: 120, joining_date: 10, issue_date: 10, working_schedule: 200, benefits: 2000, variable_pay: 600, other_terms: 3000, special_clauses: 3000, notes: 1000, signatory_id: 60, recipient_email: 160 };
 const NUMBER_FIELDS = ['annual_ctc', 'probation_months', 'notice_period_days', 'offer_valid_days', 'medical_contribution'];
 
 /** Only the offer fields from a request, trimmed; absent fields stay absent. */
@@ -32,7 +40,8 @@ export function cleanOffer(p = {}) {
   const out = {};
   for (const [k, n] of Object.entries(TEXT_FIELDS)) if (p[k] !== undefined && p[k] !== null) out[k] = clean(p[k], n);
   for (const k of NUMBER_FIELDS) if (p[k] !== undefined && p[k] !== null && p[k] !== '') out[k] = Number(p[k]);
-  if (p.salary_overrides && typeof p.salary_overrides === 'object') out.salary_overrides = p.salary_overrides;
+  if (p.salary_overrides && typeof p.salary_overrides === 'object') out.salary_overrides = offerOverrides(p.salary_overrides);
+  if (p.is_remote !== undefined) out.is_remote = p.is_remote === true || p.is_remote === 'true';
   if (p.attachments !== undefined) out.attachments = cleanAttachments(p.attachments);
   return out;
 }
@@ -45,12 +54,14 @@ export function offerProblems(o = {}, masters = {}, today = '') {
   const e = [];
   const need = (v, label) => { if (!clean(v)) e.push(`${label} is required`); };
   need(o.full_name, 'Candidate’s full name');
+  if (!SALUTATIONS.includes(o.salutation)) e.push('Choose the title (Mr. / Ms. / Mrs.)');
+  for (const [k, label] of [['full_name', 'name'], ['designation', 'designation'], ['department', 'department'], ['location', 'location']]) if (!printable(o[k])) e.push(`Type the ${label} in English letters, so that it can be printed on the letter`);
   if (!VALID_EMAIL.test(clean(o.email))) e.push('A valid personal email address is required');
   if (!PHONE.test(clean(o.phone))) e.push('A valid contact number is required');
   need(o.department, 'Department'); need(o.designation, 'Designation'); need(o.employment_type, 'Employment type'); need(o.location, 'Office / location');
   const listed = (list, v) => !list?.length || list.includes(v);
   if (clean(o.department) && !listed(masters.departments, o.department)) e.push(`"${o.department}" is not an active department — choose one from the list`);
-  if (clean(o.location) && !listed(masters.offices, o.location)) e.push(`"${o.location}" is not a company office — choose one from the list`);
+  if (clean(o.location) && !o.is_remote && !listed(masters.offices, o.location)) e.push(`"${o.location}" is not a company office — choose one from the list, or choose "Remote location"`);
   if (clean(o.employment_type) && !offerType(o.employment_type)) e.push('Choose the employment type from the list');
   if (!clean(o.reporting_manager_id)) e.push('Reporting manager is required (or choose "No reporting manager")');
   else if (o.reporting_manager_id !== NO_MANAGER && masters.managerIds?.length && !masters.managerIds.includes(o.reporting_manager_id)) e.push('The reporting manager is not an active employee');
@@ -77,11 +88,12 @@ export function offerPrefill(c = {}, mrf = null, { offices = [], today = '' } = 
   const draft = c.offer_draft || {};
   const annualFromMrf = mrf?.ctc_max != null ? Number(mrf.ctc_max) * (mrf.ctc_frequency === 'monthly' ? 12 : 1) : '';
   const base = {
+    salutation: pick(c.salutation, salutationFor(c.gender)), is_remote: !!c.is_remote,
     full_name: pick(c.full_name, c.name), email: pick(c.email), phone: pick(c.phone, c.mobile),
     current_address: pick(c.current_address, c.consent_address, c.address),
     department: pick(c.department, mrf?.department), designation: pick(c.designation, c.position_applied, mrf?.designation),
     employment_type: offerType(pick(c.employment_type, mrf?.employment_type)) || 'Permanent',
-    location: office(c.location, mrf?.work_location, c.work_location),
+    location: c.is_remote ? pick(c.location) : office(c.location, mrf?.work_location, c.work_location),
     reporting_manager_id: pick(c.reporting_manager_id, mrf?.reports_to_user_id, mrf?.hiring_manager_id),
     reporting_to: pick(c.reporting_to),
     joining_date: pick(c.joining_date, c.expected_doj, today && addDays(today, 14)),
@@ -94,6 +106,7 @@ export function offerPrefill(c = {}, mrf = null, { offices = [], today = '' } = 
   // the saved draft wins, except the issue date, which is today again whenever the saved one has passed
   const merged = { ...base, ...draft };
   if (today && (!merged.issue_date || merged.issue_date < today)) merged.issue_date = today;
+  if (merged.salary_overrides) merged.salary_overrides = offerOverrides(merged.salary_overrides);
   return { form: merged, ctc_suggestion: annualFromMrf };
 }
 

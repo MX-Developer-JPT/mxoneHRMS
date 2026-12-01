@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as R from '../utils/offerRules.js';
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok  ', name); };
 const masters = { departments: ['Sales', 'Production'], offices: ['Head Office'], managerIds: ['m1'] };
-const full = { full_name: 'Asha Rao', email: 'asha@example.com', phone: '9876543210', department: 'Sales', designation: 'Executive', employment_type: 'Permanent', location: 'Head Office', reporting_manager_id: 'm1', joining_date: '2026-12-15', issue_date: '2026-12-01', annual_ctc: 600000, probation_months: 6, notice_period_days: 30, offer_valid_days: 7 };
+const full = { salutation: 'Ms.', full_name: 'Asha Rao', email: 'asha@example.com', phone: '9876543210', department: 'Sales', designation: 'Executive', employment_type: 'Permanent', location: 'Head Office', reporting_manager_id: 'm1', joining_date: '2026-12-15', issue_date: '2026-12-01', annual_ctc: 600000, probation_months: 6, notice_period_days: 30, offer_valid_days: 7 };
 const problems = (o) => R.offerProblems({ ...full, ...o }, masters, '2026-12-01');
 
 t('a complete offer has no problems; every mandatory field is checked', () => {

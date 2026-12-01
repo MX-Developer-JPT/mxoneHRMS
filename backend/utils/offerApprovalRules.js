@@ -19,6 +19,8 @@ export function offerFingerprint(input = {}, salary = {}) {
     probation_months: Number(input.probation_months ?? 6), notice_period_days: Number(input.notice_period_days ?? 30), offer_valid_days: Number(input.offer_valid_days ?? 7),
     annual_ctc: Number(input.annual_ctc) || 0, salary: salary.rows || {}, monthly: [salary.gross_monthly, salary.net_monthly, salary.monthly_ctc].map((v) => Number(v) || 0),
     attachments: (input.attachments || []).map((a) => a.url).sort(),
+    // only when set, so that offers approved before these fields existed keep their fingerprint
+    ...(input.salutation ? { salutation: input.salutation } : {}), ...(input.is_remote ? { is_remote: true } : {}),
   };
   return createHash('sha256').update(JSON.stringify(terms)).digest('hex');
 }

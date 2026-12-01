@@ -155,7 +155,6 @@ export default function OfferAcceptPage() {
               [MapPin, 'Work Location', offer?.location],
               [Calendar, 'Date of Joining', offer?.joining_date ? new Date(offer.joining_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' }) : '—'],
               [User, 'Reporting To', offer?.reporting_to],
-              [FileText, 'Probation Period', `${offer?.probation_months || 6} months`],
             ].map(([Icon, label, value]) => (
               <div key={label} className="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">
                 <Icon className="w-4 h-4 text-gray-400 flex-shrink-0" />

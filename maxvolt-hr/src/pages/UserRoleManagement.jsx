@@ -13,6 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { toast } from 'sonner';
 import CreateUserDialog from '@/components/users/CreateUserDialog';
+import WorkLocationSelect from '@/components/common/WorkLocationSelect';
 
 const ROLES = ['admin', 'hr', 'management', 'manager', 'recruiter', 'ld_trainer', 'employee', 'user', 'onboarding_pending', 'gate_admin', 'front_desk_admin'];
 
@@ -673,7 +674,7 @@ export default function UserRoleManagement() {
             <hr />
             <p className="text-xs text-gray-500 font-semibold uppercase tracking-wide">Employee Details</p>
 
-            {['display_name', 'employee_code', 'phone', 'personal_email', 'work_location'].map(field => (
+            {['display_name', 'employee_code', 'phone', 'personal_email'].map(field => (
               <div key={field} className="space-y-2">
                 <Label className="capitalize">{field.replace(/_/g, ' ')}</Label>
                 <Input
@@ -682,6 +683,11 @@ export default function UserRoleManagement() {
                 />
               </div>
             ))}
+
+            <div className="space-y-2">
+              <Label>Work Location</Label>
+              <WorkLocationSelect value={editForm.work_location || ''} offices={appLocations.map(l => l.name)} empty="— None —" onChange={v => setEditForm(f => ({ ...f, work_location: v }))} />
+            </div>
 
             <div className="space-y-2">
               <Label>Department</Label>

@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
+import WorkLocationSelect from '@/components/common/WorkLocationSelect';
 
 const ROLES = [
   ['employee', 'Employee'], ['manager', 'Manager'], ['management', 'Management'], ['hr', 'HR'], ['admin', 'Admin'],
@@ -163,8 +164,7 @@ export default function CreateUserDialog({ open, onClose, onCreated, canMakeAdmi
               <Field label="Phone"><Input value={form.phone} onChange={set('phone')} /></Field>
               <Field label="Personal email"><Input type="email" value={form.personal_email} onChange={set('personal_email')} /></Field>
               <Field label="Work location">
-                <Input list="create-user-locations" value={form.work_location} onChange={set('work_location')} />
-                <datalist id="create-user-locations">{lists.locations.map((l) => <option key={l.id} value={l.name} />)}</datalist>
+                <WorkLocationSelect value={form.work_location} offices={lists.locations.map((l) => l.name)} onChange={(v) => setForm((f) => ({ ...f, work_location: v }))} />
               </Field>
               <p className="text-xs text-muted-foreground sm:col-span-2">Salary structure, bank details and documents are added later from their usual pages.</p>
             </div>

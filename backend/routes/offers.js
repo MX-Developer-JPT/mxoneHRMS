@@ -113,6 +113,7 @@ export function withDraft(candidate, input) {
     ...candidate,
     offer_draft: input,
     ...(direct ? { offer_source: 'direct', full_name: input.full_name || candidate.full_name, email: String(input.email || candidate.email || '').toLowerCase(), position_applied: input.designation || candidate.position_applied, designation: input.designation || candidate.designation, department: input.department || candidate.department } : {}),
+    salutation: input.salutation || candidate.salutation || '', is_remote: !!input.is_remote,
     phone: input.phone || candidate.phone, current_address: input.current_address || candidate.current_address || '',
   };
 }
@@ -220,7 +221,7 @@ export async function handleOffers(name, p, cu, res) {
   const actor = await offerActor(cu);
   if (!actor.canOffer) return fail(res, 'HR / Recruiter access required', 403);
 
-  if (name === 'of_calculate') return res.json({ success: true, salary: computeOfferSalary(p.annual_ctc, p.medical_contribution, p.salary_overrides) });
+  if (name === 'of_calculate') return res.json({ success: true, salary: computeOfferSalary(p.annual_ctc, p.medical_contribution, R.offerOverrides(p.salary_overrides)) });
 
   if (name === 'of_options') {
     const m = await offerMasters();

@@ -3,12 +3,12 @@ import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
-import { Loader2, Send, Eye, Save, FileDown, Download, Copy, CheckCircle2, Plus, X, History, Paperclip, ClipboardList, Mail } from 'lucide-react';
+import { Loader2, Send, Eye, Save, FileDown, Download, Copy, CheckCircle2, X, History, Paperclip, ClipboardList, Mail } from 'lucide-react';
 import { openPdfBlob } from '@/utils/letterhead';
 import { serverDate } from '@/lib/dateUtils';
 import ApprovalSection from './ApprovalSection';
+import WorkLocationSelect from '@/components/common/WorkLocationSelect';
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-IN');
 const EMAIL = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[A-Za-z]{2,}$/;
@@ -17,11 +17,10 @@ const NO_MANAGER = 'No reporting manager';
 const SELECT = 'w-full h-9 border rounded-md px-2 text-sm bg-white disabled:bg-gray-100';
 const today = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
 const blank = () => ({
-  full_name: '', email: '', phone: '', current_address: '', department: '', designation: '', employment_type: 'Permanent', location: '', reporting_manager_id: '',
-  joining_date: '', issue_date: today(), probation_months: 6, notice_period_days: 30, offer_valid_days: 7, working_schedule: '', annual_ctc: '', medical_contribution: 0,
-  variable_pay: '', benefits: '', other_terms: '', special_clauses: '', notes: '', signatory_id: '', recipient_email: '', attachments: [],
+  salutation: '', full_name: '', email: '', phone: '', department: '', designation: '', employment_type: 'Permanent', location: '', is_remote: false, reporting_manager_id: '',
+  joining_date: '', issue_date: today(), offer_valid_days: 7, annual_ctc: '', medical_contribution: 0, recipient_email: '', attachments: [],
 });
-const blankComp = (o) => ({ basic: o?.basic ?? '', hra: o?.hra ?? '', conveyance: o?.conveyance ?? '', bonus: o?.bonus ?? '', pf: o?.pf !== false, gratuity: !!o?.gratuity, allowances: o?.allowances || [], deductions: o?.deductions || [] });
+const blankComp = (o) => ({ basic: o?.basic ?? '', hra: o?.hra ?? '', bonus: o?.bonus ?? '', pf: o?.pf !== false });
 const ACTIONS = { direct_created: 'Direct offer created', edited: 'Offer details edited', generated: 'Letter generated', sent: 'Offer sent', send_failed: 'Sending failed', accepted: 'Accepted by the candidate', declined: 'Marked declined', onboarding_started: 'Onboarding started', onboarding_cancelled: 'Onboarding cancelled', joined: 'Joined', employee_linked: 'Linked to an employee profile', documents_requested: 'Documents requested', documents_reminded: 'Document reminder sent', documents_request_failed: 'Document request email failed', approval_requested: 'Approval requested', approval_approved: 'Approved', approval_rejected: 'Approval rejected', approval_cancelled: 'Approval request withdrawn' };
 const call = async (name, args) => { const r = await base44.functions.invoke(name, args); return r?.data || r; };
 
@@ -87,10 +86,10 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
   };
 
   const num = (v) => (v === '' || v === null || v === undefined ? undefined : Number(v));
-  const overrides = { basic: num(comp.basic), hra: num(comp.hra), conveyance: num(comp.conveyance), bonus: num(comp.bonus), pf: comp.pf, gratuity: comp.gratuity, allowances: comp.allowances, deductions: comp.deductions };
+  const overrides = { basic: num(comp.basic), hra: num(comp.hra), bonus: num(comp.bonus), pf: comp.pf };
   const payload = (cid) => ({
     ...form, candidate_id: cid || undefined,
-    annual_ctc: Number(form.annual_ctc) || 0, probation_months: Number(form.probation_months), notice_period_days: Number(form.notice_period_days),
+    annual_ctc: Number(form.annual_ctc) || 0,
     offer_valid_days: Number(form.offer_valid_days), medical_contribution: Number(form.medical_contribution) || 0, salary_overrides: overrides,
   });
 
@@ -107,8 +106,8 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
   }, [calcKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const missing = [
-    !form.full_name.trim() && 'full name', !EMAIL.test(form.email.trim()) && 'a valid personal email', !PHONE.test(String(form.phone).trim()) && 'a valid contact number',
-    !form.department && 'department', !form.designation.trim() && 'designation', !form.location && 'office / location', !form.employment_type && 'employment type',
+    !form.salutation && 'title (Mr. / Ms. / Mrs.)', !form.full_name.trim() && 'full name', !EMAIL.test(form.email.trim()) && 'a valid personal email', !PHONE.test(String(form.phone).trim()) && 'a valid contact number',
+    !form.department && 'department', !form.designation.trim() && 'designation', !form.location.trim() && 'office / location', !form.employment_type && 'employment type',
     !form.reporting_manager_id && 'reporting manager (pick from the list)', !form.joining_date && 'date of joining', !(Number(form.annual_ctc) > 0) && 'annual CTC',
   ].filter(Boolean);
   const badRecipient = !!form.recipient_email.trim() && !EMAIL.test(form.recipient_email.trim());
@@ -230,22 +229,6 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
       </select>
     </div>
   );
-  const area = (label, key, rows = 3, hint = '') => (
-    <div><Label className="text-xs">{label}</Label><Textarea rows={rows} placeholder={hint} value={form[key]} onChange={(e) => set(key, e.target.value)} /></div>
-  );
-  const list = (key, title) => (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between"><Label className="text-xs">{title}</Label>
-        <button type="button" className="text-xs text-primary flex items-center gap-1" onClick={() => setC(key, [...comp[key], { name: '', monthly: '' }])}><Plus className="w-3 h-3" />Add</button></div>
-      {comp[key].map((x, i) => (
-        <div key={i} className="flex gap-2">
-          <Input className="h-8 text-xs" placeholder="Name" value={x.name} onChange={(e) => setC(key, comp[key].map((y, j) => (j === i ? { ...y, name: e.target.value } : y)))} />
-          <Input className="h-8 text-xs w-32" type="number" min="0" placeholder="₹ / month" value={x.monthly} onChange={(e) => setC(key, comp[key].map((y, j) => (j === i ? { ...y, monthly: e.target.value } : y)))} />
-          <button type="button" aria-label="Remove" onClick={() => setC(key, comp[key].filter((_, j) => j !== i))}><X className="w-4 h-4 text-gray-400" /></button>
-        </div>
-      ))}
-    </div>
-  );
   const rows = (items) => items.map(([l, a, m]) => <tr key={l} className="border-b"><td className="px-3 py-1">{l}</td><td className="px-3 py-1 text-right">{fmt(a)}</td><td className="px-3 py-1 text-right">{fmt(m)}</td></tr>);
   const total = (label, a, m, cls) => <tr className={`font-semibold border-b ${cls}`}><td className="px-3 py-1.5">{label}</td><td className="px-3 py-1.5 text-right">{fmt(a)}</td><td className="px-3 py-1.5 text-right">{fmt(m)}</td></tr>;
   const spin = (what, Icon) => (busy === what ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Icon className="w-4 h-4 mr-2" />);
@@ -275,11 +258,11 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
       )}
 
       <Section title="A. Personal details">
-        <div className="grid md:grid-cols-3 gap-3">
+        <div className="grid md:grid-cols-4 gap-3">
+          {choose('Title *', 'salutation', ['Mr.', 'Ms.', 'Mrs.'])}
           {field('Candidate’s full name *', 'full_name', 'text', { disabled: !direct })}
           {field('Personal email address *', 'email', 'email', { disabled: !direct })}
           {field('Contact number *', 'phone', 'tel')}
-          <div className="md:col-span-3">{area('Current address (printed on the letter when filled)', 'current_address', 2)}</div>
         </div>
       </Section>
 
@@ -305,22 +288,14 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
           {choose('Department *', 'department', options.departments)}
           <div><Label className="text-xs">Designation *</Label><Input list="offer-designations" placeholder="Type to search" value={form.designation} onChange={(e) => set('designation', e.target.value)} /><datalist id="offer-designations">{options.designations.map((d) => <option key={d} value={d} />)}</datalist></div>
           {choose('Employment type *', 'employment_type', options.employment_types)}
-          {choose('Office / location *', 'location', options.offices)}
+          <div><Label className="text-xs">Office / location *</Label>
+            <WorkLocationSelect value={form.location} remote={form.is_remote} offices={options.offices} onChange={(location, is_remote) => setForm((f) => ({ ...f, location, is_remote }))} /></div>
           <div><Label className="text-xs">Reporting manager *</Label><Input list="offer-managers" placeholder="Type a name or code" value={manager} onChange={(e) => pickManager(e.target.value)} />
             <datalist id="offer-managers"><option value={NO_MANAGER} />{options.managers.map((m) => <option key={m.id} value={managerLabel(m)}>{m.designation}</option>)}</datalist>
             {manager && !form.reporting_manager_id && <p className="text-xs text-amber-700 mt-0.5">Pick a name from the list.</p>}</div>
           {field('Date of joining *', 'joining_date', 'date')}
           {field('Offer issue date', 'issue_date', 'date')}
           {field('Offer valid for (days)', 'offer_valid_days', 'number', { min: 1, max: 180 })}
-          {field('Probation period (months)', 'probation_months', 'number', { min: 0 })}
-          {field('Notice period (days)', 'notice_period_days', 'number', { min: 0 })}
-          <div className="md:col-span-2"><Label className="text-xs">Working days / work schedule</Label><Input list="offer-schedules" placeholder="e.g. Monday to Saturday, 9:00 – 18:00" value={form.working_schedule} onChange={(e) => set('working_schedule', e.target.value)} /><datalist id="offer-schedules">{options.schedules.map((s) => <option key={s} value={s} />)}</datalist></div>
-          <div className="md:col-span-3"><Label className="text-xs">Authorised signatory</Label>
-            <select className={SELECT} value={form.signatory_id} onChange={(e) => set('signatory_id', e.target.value)}>
-              <option value="">Default signatory</option>{options.signatories.map((s) => <option key={s.id} value={s.id}>{s.name} — {s.designation}</option>)}
-            </select>
-            {!options.signatories.length && <p className="text-xs text-amber-700 mt-1">No signatory is set up yet. Add one under Letter Generator → Signatories.</p>}
-          </div>
         </div>
       </Section>
 
@@ -329,18 +304,16 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
           {field('Annual CTC (₹) *', 'annual_ctc', 'number', { min: 0 })}
           <div><Label className="text-xs">Monthly gross salary (₹, worked out from the break-up)</Label><Input readOnly className="bg-gray-100" value={salary ? fmt(salary.gross_monthly) : ''} /></div>
         </div>
-        <p className="text-xs text-gray-500">Salary components (monthly ₹; leave blank for the automatic value)</p>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
-          {[['Basic', 'basic', salary?.basic_monthly], ['HRA', 'hra', salary?.hra_monthly], ['Conveyance', 'conveyance', salary?.conveyance_monthly], ['Bonus / VPP', 'bonus', salary?.bonus_monthly]].map(([l, k, ph]) => (
+        <p className="text-xs text-gray-500">Salary components (monthly ₹; leave blank for the automatic value). Conveyance is the balance of the CTC.</p>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+          {[['Basic', 'basic', salary?.basic_monthly], ['HRA', 'hra', salary?.hra_monthly], ['Bonus', 'bonus', salary?.bonus_monthly]].map(([l, k, ph]) => (
             <div key={k}><Label className="text-xs">{l}</Label><Input type="number" min="0" className="h-8 text-xs" placeholder={ph != null ? String(ph) : ''} value={comp[k]} onChange={(e) => setC(k, e.target.value)} /></div>
           ))}
           <div><Label className="text-xs">Medical</Label><Input type="number" min="0" className="h-8 text-xs" value={form.medical_contribution} onChange={(e) => set('medical_contribution', e.target.value)} /></div>
         </div>
         <div className="flex gap-4 flex-wrap text-xs">
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={comp.pf} onChange={(e) => setC('pf', e.target.checked)} />Provident fund applies</label>
-          <label className="flex items-center gap-1.5"><input type="checkbox" checked={comp.gratuity} onChange={(e) => setC('gratuity', e.target.checked)} />Include gratuity (4.81% of Basic) in CTC</label>
         </div>
-        <div className="grid md:grid-cols-2 gap-3">{list('allowances', 'Other allowances')}{list('deductions', 'Other deductions')}</div>
         {calcError && <p className="text-sm text-red-600">{calcError}</p>}
         {salary && (
           <div className="border rounded-lg overflow-x-auto">
@@ -357,18 +330,9 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
             </table>
           </div>
         )}
-        <div className="grid md:grid-cols-2 gap-3">
-          {area('Variable pay or incentives', 'variable_pay', 2, 'e.g. Quarterly sales incentive as per policy')}
-          {area('Other benefits and allowances (one per line)', 'benefits', 2)}
-        </div>
       </Section>
 
-      <Section title="D. Additional details">
-        <div className="grid md:grid-cols-2 gap-3">
-          {area('Specific terms and conditions (one per line)', 'other_terms')}
-          {area('Special clauses (one per line)', 'special_clauses')}
-          <div className="md:col-span-2">{area('Special instructions / note printed on the letter', 'notes', 2)}</div>
-        </div>
+      <Section title="D. Email attachments">
         <div className="space-y-1">
           <Label className="text-xs">Documents to attach to the email (up to 5, 7 MB together)</Label>
           {form.attachments.map((a, i) => (
