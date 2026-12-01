@@ -493,7 +493,7 @@ function BreakdownTable({ title, icon: Icon, data }) {
                   </div>
                 </div>
                 <div className="text-left sm:text-right">
-                  <p className="text-xl md:text-2xl font-bold text-blue-600">{fmtK(row.currentCost)}</p>
+                  <p className="text-xl md:text-2xl font-bold text-primary">{fmtK(row.currentCost)}</p>
                   <div className="flex items-center gap-1 mt-1">
                     {row.change >= 0 ? <TrendingUp className="w-3 h-3 text-green-600" /> : <TrendingDown className="w-3 h-3 text-red-600" />}
                     <span className={`text-xs ${row.change >= 0 ? 'text-green-600' : 'text-red-600'}`}>{fmtK(Math.abs(row.change))} vs last month</span>

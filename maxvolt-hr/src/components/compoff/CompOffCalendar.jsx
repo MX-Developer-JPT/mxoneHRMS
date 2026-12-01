@@ -103,7 +103,7 @@ export default function CompOffCalendar({ data, month, onMonth, loading, onSubmi
               </ul>
             )}
             <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Work done on these days (optional)" maxLength={500} />
-            <Button className="w-full bg-emerald-600 hover:bg-emerald-700 text-white" disabled={!picked.length || busy} onClick={submit}>
+            <Button className="w-full bg-emerald-600 hover:bg-emerald-600 hover:brightness-95 text-white" disabled={!picked.length || busy} onClick={submit}>
               {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}Submit Comp Off Application
             </Button>
           </CardContent>
@@ -153,7 +153,7 @@ export default function CompOffCalendar({ data, month, onMonth, loading, onSubmi
               {detail.reason && <p className="text-xs text-muted-foreground">{detail.claim_status === 'rejected' ? `Remarks: ${detail.reason}` : detail.reason}</p>}
               {detail.discrepancy && <p className="text-xs text-red-600">Attendance for this day changed after approval. HR can correct the entitlement.</p>}
               {detail.claimable && (
-                <Button className="w-full bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => { if (!selected[detail.date]) toggle(detail); setDetail(null); }}>
+                <Button className="w-full bg-emerald-600 hover:bg-emerald-600 hover:brightness-95 text-white" onClick={() => { if (!selected[detail.date]) toggle(detail); setDetail(null); }}>
                   {selected[detail.date] ? 'Selected — close' : 'Apply for Comp Off'}
                 </Button>
               )}

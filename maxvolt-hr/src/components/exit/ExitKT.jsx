@@ -73,7 +73,7 @@ export default function ExitKT({ exit, currentUser, canManage, employees = [], o
             {canManage && i.status === 'handed_over' && (
               <div className="flex gap-2 items-center flex-wrap">
                 <Input className="h-8 flex-1 min-w-[160px] text-xs" placeholder="Comment (required if sending back)" value={notes[i.id] ?? ''} onChange={e => setNotes(n => ({ ...n, [i.id]: e.target.value }))} />
-                <Button size="sm" className="bg-green-600 hover:bg-green-700" disabled={!!busy} onClick={() => call('ex_kt_verify', { item_id: i.id, action: 'verified', comment: notes[i.id] || '' }, 'Handover verified', i.id)}><CheckCircle2 className="w-3.5 h-3.5 mr-1" />Verify</Button>
+                <Button size="sm" className="bg-green-600 hover:bg-green-600 hover:brightness-95" disabled={!!busy} onClick={() => call('ex_kt_verify', { item_id: i.id, action: 'verified', comment: notes[i.id] || '' }, 'Handover verified', i.id)}><CheckCircle2 className="w-3.5 h-3.5 mr-1" />Verify</Button>
                 <Button size="sm" variant="outline" disabled={!!busy} onClick={() => call('ex_kt_verify', { item_id: i.id, action: 'sent_back', comment: notes[i.id] || '' }, 'Sent back', i.id)}><Undo2 className="w-3.5 h-3.5 mr-1" />Send back</Button>
               </div>)}
             {canManage && i.status !== 'verified' && <button className="text-xs text-red-600 flex items-center gap-1" onClick={() => window.confirm('Remove this handover item?') && call('ex_kt_remove', { item_id: i.id }, 'Removed', 'rm' + i.id)}><Trash2 className="w-3 h-3" />Remove</button>}

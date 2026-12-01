@@ -161,7 +161,7 @@ export default function OffCyclePayments() {
           </div>
           <Dialog open={showDialog} onOpenChange={setShowDialog}>
             <DialogTrigger asChild>
-              <Button className="bg-blue-600 hover:bg-blue-700">
+              <Button className="bg-primary hover:bg-primary/90">
                 <Plus className="w-4 h-4 mr-2" />
                 New Payment
               </Button>
@@ -287,11 +287,11 @@ export default function OffCyclePayments() {
             <CardContent className="p-6">
               <div className="flex items-center gap-4">
                 <div className="p-4 bg-blue-100 rounded-full">
-                  <DollarSign className="w-8 h-8 text-blue-600" />
+                  <DollarSign className="w-8 h-8 text-primary" />
                 </div>
                 <div>
                   <p className="text-sm text-gray-600">Total Payments</p>
-                  <p className="text-2xl font-bold text-blue-600">{payments.length}</p>
+                  <p className="text-2xl font-bold text-primary">{payments.length}</p>
                 </div>
               </div>
             </CardContent>
@@ -359,7 +359,7 @@ export default function OffCyclePayments() {
                           </Badge>
                           {payment.status === 'pending' && (
                             <>
-                              <Button size="sm" onClick={() => handleApprove(payment.id)} className="bg-green-600 hover:bg-green-700">
+                              <Button size="sm" onClick={() => handleApprove(payment.id)} className="bg-green-600 hover:bg-green-600 hover:brightness-95">
                                 <Check className="w-3 h-3" />
                               </Button>
                               <Button size="sm" variant="destructive" onClick={() => handleReject(payment.id)}>
@@ -368,7 +368,7 @@ export default function OffCyclePayments() {
                             </>
                           )}
                           {payment.status === 'approved' && (
-                            <Button size="sm" onClick={() => handleMarkPaid(payment.id)} className="bg-blue-600 hover:bg-blue-700">
+                            <Button size="sm" onClick={() => handleMarkPaid(payment.id)} className="bg-primary hover:bg-primary/90">
                               Mark Paid
                             </Button>
                           )}

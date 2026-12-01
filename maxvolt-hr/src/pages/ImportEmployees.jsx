@@ -83,7 +83,7 @@ export default function ImportEmployees() {
       {/* Header */}
       <div className="flex items-center gap-3 mb-6">
         <div className="bg-blue-100 p-2 rounded-lg">
-          <FileSpreadsheet className="w-6 h-6 text-blue-600" />
+          <FileSpreadsheet className="w-6 h-6 text-primary" />
         </div>
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Import Employees</h1>
@@ -98,12 +98,12 @@ export default function ImportEmployees() {
             <div className="flex items-center gap-2">
               <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
                 i < step ? 'bg-green-500 text-white' :
-                i === step ? 'bg-blue-600 text-white' :
+                i === step ? 'bg-primary text-primary-foreground' :
                 'bg-gray-200 text-gray-500'
               }`}>
                 {i < step ? <CheckCircle2 className="w-4 h-4" /> : i + 1}
               </div>
-              <span className={`text-sm hidden sm:block ${i === step ? 'text-blue-700 font-semibold' : 'text-gray-400'}`}>{s}</span>
+              <span className={`text-sm hidden sm:block ${i === step ? 'text-primary font-semibold' : 'text-gray-400'}`}>{s}</span>
             </div>
             {i < STEPS.length - 1 && <div className={`flex-1 h-0.5 mx-2 ${i < step ? 'bg-green-400' : 'bg-gray-200'}`} />}
           </React.Fragment>
@@ -179,12 +179,12 @@ export default function ImportEmployees() {
             <h2 className="text-lg font-semibold text-gray-800">Confirm Import</h2>
             <div className="bg-blue-50 border border-blue-100 rounded-lg p-4 space-y-2">
               <p className="text-sm font-medium text-blue-800">You are about to import:</p>
-              <ul className="text-sm text-blue-700 space-y-1 list-disc list-inside">
+              <ul className="text-sm text-primary space-y-1 list-disc list-inside">
                 <li><strong>{preview.total_employees}</strong> employee profiles</li>
                 <li><strong>{preview.salary_structure?.length || 0}</strong> salary structures</li>
                 <li><strong>{preview.insurance_policies?.length || 0}</strong> insurance policy records</li>
               </ul>
-              <p className="text-sm text-blue-700 mt-2">
+              <p className="text-sm text-primary mt-2">
                 Employee <strong>user accounts will be created immediately</strong> with all records (profile, salary, bank details) linked. Each employee gets a temporary default password.
                 Leave balances are never imported here — use the Leave History page to set or update them.
               </p>
@@ -198,7 +198,7 @@ export default function ImportEmployees() {
               <Button variant="outline" onClick={() => setStep(1)} className="gap-2">
                 <ArrowLeft className="w-4 h-4" /> Back to Preview
               </Button>
-              <Button onClick={handleImport} disabled={loading} className="gap-2 bg-green-600 hover:bg-green-700">
+              <Button onClick={handleImport} disabled={loading} className="gap-2 bg-green-600 hover:bg-green-600 hover:brightness-95">
                 {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                 {loading ? 'Importing...' : 'Confirm & Import'}
               </Button>
@@ -284,7 +284,7 @@ export default function ImportEmployees() {
         )}
 
         {loading && step === 0 && (
-          <div className="flex items-center justify-center py-8 gap-2 text-blue-600">
+          <div className="flex items-center justify-center py-8 gap-2 text-primary">
             <Loader2 className="w-5 h-5 animate-spin" />
             <span className="text-sm">Parsing and validating file...</span>
           </div>

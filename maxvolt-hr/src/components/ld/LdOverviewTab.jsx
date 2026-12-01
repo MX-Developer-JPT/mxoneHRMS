@@ -44,7 +44,7 @@ export function PublishOpeningDialog({ onClose, onDone }) {
   );
 }
 
-const ICON = { ok: [CheckCircle2, 'text-green-600'], warn: [AlertTriangle, 'text-amber-600'], fail: [XCircle, 'text-red-600'], info: [Info, 'text-blue-500'] };
+const ICON = { ok: [CheckCircle2, 'text-green-600'], warn: [AlertTriangle, 'text-amber-600'], fail: [XCircle, 'text-red-600'], info: [Info, 'text-primary'] };
 
 // "Are we ready to run the induction?" — live checks with a one-click way to fix what can be fixed from here.
 function ReadinessCard({ onTab }) {
@@ -121,7 +121,7 @@ export default function LdOverviewTab({ onTab }) {
     setBusy('');
   };
 
-  if (!d) return <div className="flex justify-center p-10"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>;
+  if (!d) return <div className="flex justify-center p-10"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
   const k = d.kpis;
   return (
     <div className="space-y-5">
@@ -134,7 +134,7 @@ export default function LdOverviewTab({ onTab }) {
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
         <Tile label="New joiners (inductions)" value={k.total} />
         <Tile label="Not started" value={k.not_started} tone={k.not_started ? 'text-amber-600' : ''} />
-        <Tile label="In progress" value={k.in_progress} tone="text-blue-600" />
+        <Tile label="In progress" value={k.in_progress} tone="text-primary" />
         <Tile label="Completed" value={k.completed} tone="text-green-600" />
         <Tile label="With overdue steps" value={k.overdue} tone={k.overdue ? 'text-red-600' : ''} />
         <Tile label="Blocked" value={k.blocked} tone={k.blocked ? 'text-orange-600' : ''} />
@@ -219,7 +219,7 @@ export default function LdOverviewTab({ onTab }) {
         <CardContent className="overflow-x-auto">
           <table className="w-full text-sm min-w-[700px]"><thead><tr className="text-left text-xs text-gray-500 border-b"><th className="py-1">Employee</th><th>Department</th><th>Joined</th><th>Progress</th><th>Current step</th><th>Status</th></tr></thead>
             <tbody>{d.inductions.slice(0, 12).map(i => (
-              <tr key={i.id} className="border-b last:border-0 hover:bg-gray-50"><td className="py-1.5"><Link className="text-blue-700 hover:underline font-medium" to={`/LdInductionDetail?id=${i.id}`}>{i.name}</Link></td><td>{i.department}</td><td>{fmtDate(i.doj)}</td><td>{i.progress.percent}%</td><td className="text-xs">{i.current_gate}</td><td className={i.overdue_gates ? 'text-red-600' : ''}>{i.overdue_gates ? 'Overdue' : i.status_label}</td></tr>
+              <tr key={i.id} className="border-b last:border-0 hover:bg-gray-50"><td className="py-1.5"><Link className="text-primary hover:underline font-medium" to={`/LdInductionDetail?id=${i.id}`}>{i.name}</Link></td><td>{i.department}</td><td>{fmtDate(i.doj)}</td><td>{i.progress.percent}%</td><td className="text-xs">{i.current_gate}</td><td className={i.overdue_gates ? 'text-red-600' : ''}>{i.overdue_gates ? 'Overdue' : i.status_label}</td></tr>
             ))}</tbody></table>
         </CardContent>
       </Card>

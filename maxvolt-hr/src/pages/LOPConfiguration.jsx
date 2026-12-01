@@ -203,7 +203,7 @@ export default function LOPConfiguration() {
             </div>
           )}
 
-          <Button onClick={handleSave} disabled={saving} className="bg-blue-600 hover:bg-blue-700 text-white">
+          <Button onClick={handleSave} disabled={saving} className="bg-primary hover:bg-primary/90 text-primary-foreground">
             <Save className="w-4 h-4 mr-2" />
             {saving ? 'Saving...' : 'Save Configuration'}
           </Button>

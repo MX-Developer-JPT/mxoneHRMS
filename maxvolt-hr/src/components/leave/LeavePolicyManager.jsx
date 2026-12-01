@@ -137,7 +137,7 @@ export default function LeavePolicyManager({ onUpdate }) {
               </div>
             </CardHeader>
             <CardContent className="space-y-2">
-              <p className="text-2xl font-bold text-blue-600">{policy.total_days} days/yr</p>
+              <p className="text-2xl font-bold text-primary">{policy.total_days} days/yr</p>
               <p className="text-sm text-gray-600 capitalize">{policy.accrual_type} accrual</p>
               {(policy.total_leave_per_month || policy.max_leave_per_month) && (
                 <div className="text-xs text-gray-500 space-y-0.5">

@@ -103,7 +103,7 @@ function DeptCard({ dept, checklist, currentUser, isHR, exitRecord, onUpdate }) 
               <Button
                 size="sm"
                 disabled={saving || status === 'cleared'}
-                className="bg-green-600 hover:bg-green-700 flex-1 h-7 text-xs"
+                className="bg-green-600 hover:bg-green-600 hover:brightness-95 flex-1 h-7 text-xs"
                 onClick={() => handleAction('cleared')}
               >
                 <CheckCircle2 className="w-3 h-3 mr-1" /> {status === 'cleared' ? 'Cleared ✓' : 'Mark Cleared'}

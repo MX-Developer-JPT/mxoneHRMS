@@ -74,7 +74,7 @@ export default function ExitConfigPanel() {
       <Card><CardHeader className="pb-2"><CardTitle className="text-base">Letter templates</CardTitle></CardHeader><CardContent className="space-y-4">
         <p className="text-xs text-gray-500">Use these placeholders: <span className="font-mono">{PLACEHOLDERS}</span></p>
         {Object.keys(DOC_NAMES).map(k => tpl[k] && (
-          <div key={k} className="space-y-1"><div className="flex items-center justify-between"><Label className="text-sm font-semibold">{DOC_NAMES[k]}{tpl[k].custom ? ' (customised)' : ''}</Label><button className="text-xs text-blue-700" onClick={() => setTpl(t => ({ ...t, [k]: { ...t[k], body: defaults[k].body, custom: false } }))}>Reset to standard wording</button></div>
+          <div key={k} className="space-y-1"><div className="flex items-center justify-between"><Label className="text-sm font-semibold">{DOC_NAMES[k]}{tpl[k].custom ? ' (customised)' : ''}</Label><button className="text-xs text-primary" onClick={() => setTpl(t => ({ ...t, [k]: { ...t[k], body: defaults[k].body, custom: false } }))}>Reset to standard wording</button></div>
             <Textarea rows={7} className="font-mono text-xs" value={tpl[k].body} onChange={e => setTpl(t => ({ ...t, [k]: { ...t[k], body: e.target.value } }))} /></div>))}
       </CardContent></Card>
     </div>

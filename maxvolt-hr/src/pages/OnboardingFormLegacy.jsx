@@ -569,7 +569,7 @@ export default function OnboardingForm() {
           {STEPS.map((s, i) => (
             <div key={s.n} className="flex items-center gap-2">
               <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold
-                ${step > s.n ? 'bg-green-500 text-white' : step === s.n ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-600'}`}>
+                ${step > s.n ? 'bg-green-500 text-white' : step === s.n ? 'bg-primary text-primary-foreground' : 'bg-gray-200 text-gray-600'}`}>
                 {step > s.n ? '✓' : s.n}
               </div>
               <span className={`text-sm hidden md:block ${step === s.n ? 'font-semibold' : 'text-gray-500'}`}>{s.label}</span>
@@ -586,7 +586,7 @@ export default function OnboardingForm() {
             <CardContent className="space-y-4">
               <div className="flex flex-col items-center gap-2 pb-2">
                 <Label>Profile Photo *</Label>
-                <label className="relative w-24 h-24 rounded-full border-2 border-dashed border-gray-300 hover:border-blue-400 flex items-center justify-center cursor-pointer overflow-hidden bg-gray-50 group">
+                <label className="relative w-24 h-24 rounded-full border-2 border-dashed border-gray-300 hover:border-primary flex items-center justify-center cursor-pointer overflow-hidden bg-gray-50 group">
                   {profilePhotoPreview ? (
                     <img src={profilePhotoPreview} alt="Profile preview" className="w-full h-full object-cover" />
                   ) : (
@@ -935,7 +935,7 @@ export default function OnboardingForm() {
                         {mandatoryFiles[doc.key] ? (
                           <p className="text-xs text-green-600 mt-1">✓ {mandatoryFiles[doc.key].name}</p>
                         ) : carriedOverDocs[doc.key] ? (
-                          <p className="text-xs text-blue-700 mt-1">✓ Already Submitted — Verified at Offer Stage</p>
+                          <p className="text-xs text-primary mt-1">✓ Already Submitted — Verified at Offer Stage</p>
                         ) : null}
                       </div>
                       <label className="cursor-pointer">
@@ -1008,7 +1008,7 @@ export default function OnboardingForm() {
                         {optionalFiles[doc.key] ? (
                           <p className="text-xs text-green-600 mt-1">✓ {optionalFiles[doc.key].name}</p>
                         ) : carriedOverDocs[doc.key] ? (
-                          <p className="text-xs text-blue-700 mt-1">✓ Already Submitted — Verified at Offer Stage</p>
+                          <p className="text-xs text-primary mt-1">✓ Already Submitted — Verified at Offer Stage</p>
                         ) : null}
                       </div>
                       <label className="cursor-pointer">
@@ -1038,7 +1038,7 @@ export default function OnboardingForm() {
                 <Button
                   onClick={handleSubmit}
                   disabled={submitting || !allMandatoryFilled()}
-                  className="bg-green-600 hover:bg-green-700"
+                  className="bg-green-600 hover:bg-green-600 hover:brightness-95"
                 >
                   {submitting ? 'Submitting...' : '✓ Submit for HR Review'}
                 </Button>

@@ -105,7 +105,7 @@ export default function AttendanceDetailsDialog({ record, employee, open, onClos
           {/* Employee info */}
           <div className="flex items-center gap-4">
             <div className="w-16 h-16 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-              <span className="text-blue-600 font-bold text-xl">
+              <span className="text-primary font-bold text-xl">
                 {(employee?.user?.full_name || employee?.display_name || '?').charAt(0).toUpperCase()}
               </span>
             </div>
@@ -197,7 +197,7 @@ export default function AttendanceDetailsDialog({ record, employee, open, onClos
             </div>
             <div className="bg-blue-50 p-3 rounded-lg text-center">
               <p className="text-xs text-gray-500 mb-1">Total Work</p>
-              <p className="font-semibold text-sm text-blue-700">
+              <p className="font-semibold text-sm text-primary">
                 {totalWorkMins > 0
                   ? formatMins(totalWorkMins)
                   : (isWorking ? <span className="text-green-600 text-xs">In Progress</span> : '-')}
@@ -227,7 +227,7 @@ export default function AttendanceDetailsDialog({ record, employee, open, onClos
           {hasSessions && (
             <div className="border rounded-lg p-4">
               <div className="flex items-center gap-2 mb-4">
-                <Timer className="w-5 h-5 text-blue-600" />
+                <Timer className="w-5 h-5 text-primary" />
                 <h3 className="font-semibold text-base">Work Sessions</h3>
                 <Badge variant="outline" className="ml-auto text-xs">
                   {displaySessions.length} session{displaySessions.length !== 1 ? 's' : ''}
@@ -244,7 +244,7 @@ export default function AttendanceDetailsDialog({ record, employee, open, onClos
                       </div>
                     )}
                     <div className="flex items-start gap-3 bg-gray-50 rounded-lg p-3">
-                      <div className="flex-shrink-0 w-6 h-6 bg-blue-600 text-white rounded-full flex items-center justify-center text-xs font-bold mt-0.5">
+                      <div className="flex-shrink-0 w-6 h-6 bg-primary text-primary-foreground rounded-full flex items-center justify-center text-xs font-bold mt-0.5">
                         {session.session_number}
                       </div>
                       <div className="flex-1">
@@ -298,7 +298,7 @@ export default function AttendanceDetailsDialog({ record, employee, open, onClos
           {(record.check_in_selfie_url || record.check_out_selfie_url || record.check_in_location?.latitude || record.check_out_location?.latitude) && (
             <div className="border rounded-lg p-4">
               <div className="flex items-center gap-2 mb-4">
-                <Camera className="w-5 h-5 text-blue-600" />
+                <Camera className="w-5 h-5 text-primary" />
                 <h3 className="font-semibold text-base">Selfie & Location</h3>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -311,7 +311,7 @@ export default function AttendanceDetailsDialog({ record, employee, open, onClos
                       <a
                         href={`https://www.google.com/maps?q=${record.check_in_location.latitude},${record.check_in_location.longitude}`}
                         target="_blank" rel="noopener noreferrer"
-                        className="text-blue-600 hover:underline text-xs mb-2 flex items-center gap-1"
+                        className="text-primary hover:underline text-xs mb-2 flex items-center gap-1"
                       >
                         <MapPin className="w-3 h-3 flex-shrink-0" />
                         <span>
@@ -337,7 +337,7 @@ export default function AttendanceDetailsDialog({ record, employee, open, onClos
                       <a
                         href={`https://www.google.com/maps?q=${record.check_out_location.latitude},${record.check_out_location.longitude}`}
                         target="_blank" rel="noopener noreferrer"
-                        className="text-blue-600 hover:underline text-xs mb-2 flex items-center gap-1"
+                        className="text-primary hover:underline text-xs mb-2 flex items-center gap-1"
                       >
                         <MapPin className="w-3 h-3 flex-shrink-0" />
                         <span>
@@ -362,7 +362,7 @@ export default function AttendanceDetailsDialog({ record, employee, open, onClos
           {!hasSessions && (record.check_in_time || record.check_out_time) && (
             <div className="border rounded-lg p-4">
               <div className="flex items-center gap-2 mb-4">
-                <Camera className="w-5 h-5 text-blue-600" />
+                <Camera className="w-5 h-5 text-primary" />
                 <h3 className="font-semibold text-base">Attendance Session</h3>
                 <Badge variant="outline" className="ml-auto text-xs">1 session</Badge>
               </div>
@@ -406,7 +406,7 @@ export default function AttendanceDetailsDialog({ record, employee, open, onClos
                       <a
                         href={`https://www.google.com/maps?q=${record.check_in_location.latitude},${record.check_in_location.longitude}`}
                         target="_blank" rel="noopener noreferrer"
-                        className="text-blue-600 hover:underline text-xs mb-2 flex items-center gap-1"
+                        className="text-primary hover:underline text-xs mb-2 flex items-center gap-1"
                       >
                         <MapPin className="w-3 h-3 flex-shrink-0" />
                         <span>
@@ -432,7 +432,7 @@ export default function AttendanceDetailsDialog({ record, employee, open, onClos
                       <a
                         href={`https://www.google.com/maps?q=${record.check_out_location.latitude},${record.check_out_location.longitude}`}
                         target="_blank" rel="noopener noreferrer"
-                        className="text-blue-600 hover:underline text-xs mb-2 flex items-center gap-1"
+                        className="text-primary hover:underline text-xs mb-2 flex items-center gap-1"
                       >
                         <MapPin className="w-3 h-3 flex-shrink-0" />
                         <span>

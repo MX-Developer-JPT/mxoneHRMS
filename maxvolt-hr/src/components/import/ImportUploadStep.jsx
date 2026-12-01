@@ -38,7 +38,7 @@ export default function ImportUploadStep({ onFileSelect, loading }) {
   return (
     <div className="flex flex-col items-center justify-center gap-6 py-12">
       <div className="bg-blue-50 rounded-full p-6">
-        <FileSpreadsheet className="w-12 h-12 text-blue-600" />
+        <FileSpreadsheet className="w-12 h-12 text-primary" />
       </div>
       <div className="text-center">
         <h2 className="text-xl font-semibold text-gray-800">Bulk Import Employees</h2>

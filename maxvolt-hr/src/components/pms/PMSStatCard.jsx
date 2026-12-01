@@ -1,12 +1,12 @@
 import React from 'react';
 
 const COLOR_MAP = {
-  blue: { bg: 'bg-blue-50', border: 'border-blue-200', text: 'text-blue-700', icon: 'bg-blue-100' },
+  blue: { bg: 'bg-blue-50', border: 'border-blue-200', text: 'text-primary', icon: 'bg-blue-100' },
   green: { bg: 'bg-green-50', border: 'border-green-200', text: 'text-green-700', icon: 'bg-green-100' },
   orange: { bg: 'bg-orange-50', border: 'border-orange-200', text: 'text-orange-700', icon: 'bg-orange-100' },
   red: { bg: 'bg-red-50', border: 'border-red-200', text: 'text-red-700', icon: 'bg-red-100' },
   purple: { bg: 'bg-purple-50', border: 'border-purple-200', text: 'text-purple-700', icon: 'bg-purple-100' },
-  indigo: { bg: 'bg-indigo-50', border: 'border-indigo-200', text: 'text-indigo-700', icon: 'bg-indigo-100' },
+  indigo: { bg: 'bg-indigo-50', border: 'border-indigo-200', text: 'text-primary', icon: 'bg-indigo-100' },
 };
 
 export default function PMSStatCard({ title, value, sub, icon: Icon, color = 'blue' }) {

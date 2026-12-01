@@ -4,7 +4,7 @@ import { Mail, MapPin, CalendarDays, Users, ArrowUp } from 'lucide-react';
 // Department org chart for the induction. Top level = Management leaders, middle level = the department's leaders who report to
 // them, team = everyone else. Top and middle are drawn larger and in colour because those are the people to know first.
 const LEVEL = {
-  top: { label: 'Top level · Management', ring: 'border-blue-700 bg-blue-50', chip: 'bg-blue-700 text-white', avatar: 'bg-blue-700 text-white' },
+  top: { label: 'Top level · Management', ring: 'border-blue-700 bg-blue-50', chip: 'bg-primary text-primary-foreground', avatar: 'bg-primary text-primary-foreground' },
   middle: { label: 'Middle level · Department leaders', ring: 'border-teal-600 bg-teal-50', chip: 'bg-teal-600 text-white', avatar: 'bg-teal-600 text-white' },
   team: { label: 'Team', ring: 'border-gray-200 bg-white', chip: 'bg-gray-200 text-gray-700', avatar: 'bg-gray-200 text-gray-700' },
 };
@@ -117,7 +117,7 @@ export default function OrgChartView({ org }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         {['top', 'middle', 'team'].map(k => <span key={k} className={`text-xs px-2.5 py-1 rounded-full font-medium ${LEVEL[k].chip}`}>{LEVEL[k].label}: {c[k]}</span>)}
-        <div className="ml-auto flex rounded-lg border overflow-hidden text-sm">{[['chart', 'Chart'], ['table', 'Table']].map(([id, l]) => <button key={id} onClick={() => setView(id)} className={`px-3 py-1.5 ${view === id ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>{l}</button>)}</div>
+        <div className="ml-auto flex rounded-lg border overflow-hidden text-sm">{[['chart', 'Chart'], ['table', 'Table']].map(([id, l]) => <button key={id} onClick={() => setView(id)} className={`px-3 py-1.5 ${view === id ? 'bg-primary text-primary-foreground' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>{l}</button>)}</div>
       </div>
       {view === 'chart' ? <ChartView org={org} /> : <TableView org={org} />}
       {org.leadership?.length > 0 && org.scope === 'department' && (

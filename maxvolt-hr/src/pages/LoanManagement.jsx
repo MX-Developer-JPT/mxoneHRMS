@@ -174,7 +174,7 @@ export default function LoanManagement() {
           {!isHR && (
             <Dialog open={showDialog} onOpenChange={setShowDialog}>
               <DialogTrigger asChild>
-                <Button className="bg-blue-600 hover:bg-blue-700">
+                <Button className="bg-primary hover:bg-primary/90">
                   <DollarSign className="w-4 h-4 mr-2" />
                   Apply for Loan
                 </Button>
@@ -273,11 +273,11 @@ export default function LoanManagement() {
             <CardContent className="p-6">
               <div className="flex items-center gap-4">
                 <div className="p-4 bg-blue-100 rounded-full">
-                  <Calendar className="w-8 h-8 text-blue-600" />
+                  <Calendar className="w-8 h-8 text-primary" />
                 </div>
                 <div>
                   <p className="text-sm text-gray-600">Monthly Deduction</p>
-                  <p className="text-2xl font-bold text-blue-600">₹{monthlyDeduction.toLocaleString()}</p>
+                  <p className="text-2xl font-bold text-primary">₹{monthlyDeduction.toLocaleString()}</p>
                 </div>
               </div>
             </CardContent>
@@ -308,7 +308,7 @@ export default function LoanManagement() {
                         )}
                       </div>
                       <div className="text-right">
-                        <p className="text-xl font-bold text-blue-600">₹{loan.loan_amount?.toLocaleString()}</p>
+                        <p className="text-xl font-bold text-primary">₹{loan.loan_amount?.toLocaleString()}</p>
                         <p className="text-sm text-gray-600">Outstanding: ₹{loan.outstanding_amount?.toLocaleString()}</p>
                         <p className="text-xs text-gray-500">EMI: ₹{loan.monthly_deduction?.toLocaleString()}/month</p>
                         <div className="mt-2 flex flex-wrap gap-2 justify-end">
@@ -317,7 +317,7 @@ export default function LoanManagement() {
                           </Badge>
                           {isHR && loan.status === 'pending' && (
                             <>
-                              <Button size="sm" onClick={() => handleApprove(loan.id)} className="bg-green-600 hover:bg-green-700">
+                              <Button size="sm" onClick={() => handleApprove(loan.id)} className="bg-green-600 hover:bg-green-600 hover:brightness-95">
                                 <Check className="w-3 h-3" />
                               </Button>
                               <Button size="sm" variant="destructive" onClick={() => handleReject(loan.id)}>
@@ -326,7 +326,7 @@ export default function LoanManagement() {
                             </>
                           )}
                           {isHR && loan.status === 'approved' && (
-                            <Button size="sm" onClick={() => handleActivate(loan.id)} className="bg-blue-600 hover:bg-blue-700">
+                            <Button size="sm" onClick={() => handleActivate(loan.id)} className="bg-primary hover:bg-primary/90">
                               Activate
                             </Button>
                           )}

@@ -40,7 +40,7 @@ export default function LdCatalogueTab() {
     setBusy(false);
   };
 
-  if (!courses) return <div className="flex justify-center p-10"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>;
+  if (!courses) return <div className="flex justify-center p-10"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
   const shown = courses.filter(c => !q || `${c.title} ${c.category} ${c.code}`.toLowerCase().includes(q.toLowerCase()));
 
   return (

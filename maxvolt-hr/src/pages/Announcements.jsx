@@ -80,7 +80,7 @@ export default function Announcements() {
     setLoading(false);
   };
 
-  if (loading) return <div className="flex items-center justify-center h-screen"><div className="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin" /></div>;
+  if (loading) return <div className="flex items-center justify-center h-screen"><div className="w-8 h-8 border-4 border-blue-200 border-t-primary rounded-full animate-spin" /></div>;
 
   const urgentAnnouncements = announcements.filter(a => a.category === 'urgent');
 
@@ -111,7 +111,7 @@ export default function Announcements() {
               <button
                 key={a.id}
                 onClick={() => handleOpenAnnouncement(a)}
-                className="w-full text-left bg-red-600 text-white rounded-xl p-4 flex items-start gap-3 shadow-lg hover:bg-red-700 transition-colors"
+                className="w-full text-left bg-red-600 text-white rounded-xl p-4 flex items-start gap-3 shadow-lg hover:bg-red-600 hover:brightness-95 transition-colors"
               >
                 <AlertCircle className="w-6 h-6 mt-0.5 flex-shrink-0 animate-pulse" />
                 <div className="flex-1 min-w-0">
@@ -139,7 +139,7 @@ export default function Announcements() {
             <button
               key={tab.key}
               onClick={() => setActiveCategory(tab.key)}
-              className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${activeCategory === tab.key ? 'bg-blue-600 text-white shadow' : 'bg-white text-gray-600 hover:bg-gray-100 border'}`}
+              className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${activeCategory === tab.key ? 'bg-primary text-primary-foreground shadow' : 'bg-white text-gray-600 hover:bg-gray-100 border'}`}
             >
               {tab.label} {tab.count > 0 && <span className="ml-1 opacity-70">({tab.count})</span>}
             </button>
@@ -165,7 +165,7 @@ export default function Announcements() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-3 flex-wrap">
-                          <p className="text-base font-semibold leading-tight text-blue-700 hover:underline">{announcement.title}</p>
+                          <p className="text-base font-semibold leading-tight text-primary hover:underline">{announcement.title}</p>
                           <Badge className={`${cfg.color} text-xs flex-shrink-0`}>{cfg.label.toUpperCase()}</Badge>
                         </div>
                         <p className="text-sm text-gray-500 mt-1 line-clamp-1">{announcement.content}</p>
@@ -254,7 +254,7 @@ export default function Announcements() {
                   {openAnnouncement.attachment_url && (
                     <button
                       onClick={() => setViewerDoc({ url: openAnnouncement.attachment_url, title: openAnnouncement.title })}
-                      className="inline-flex items-center gap-1.5 text-blue-600 hover:text-blue-800 text-sm font-medium hover:underline"
+                      className="inline-flex items-center gap-1.5 text-primary hover:text-primary text-sm font-medium hover:underline"
                     >
                       <Paperclip className="w-4 h-4" /> View Attachment
                     </button>

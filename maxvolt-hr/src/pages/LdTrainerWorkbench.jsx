@@ -21,12 +21,12 @@ export default function LdTrainerWorkbench() {
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><ClipboardCheck className="w-6 h-6 text-blue-600" />Trainer Workbench</h1>
+          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><ClipboardCheck className="w-6 h-6 text-primary" />Trainer Workbench</h1>
           <p className="text-sm text-gray-500">Everything waiting on you, in one place. Lists show the 25 most urgent items.</p>
         </div>
         <div className="flex items-center gap-2">
           <div className="flex rounded-lg border overflow-hidden text-sm">
-            {[['mine', 'My learners'], ['all', 'Everyone']].map(([k, l]) => <button key={k} onClick={() => setScope(k)} className={`px-3 py-1.5 ${scope === k ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>{l}</button>)}
+            {[['mine', 'My learners'], ['all', 'Everyone']].map(([k, l]) => <button key={k} onClick={() => setScope(k)} className={`px-3 py-1.5 ${scope === k ? 'bg-primary text-primary-foreground' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>{l}</button>)}
           </div>
           <Button variant="outline" size="icon" onClick={load} aria-label="Refresh"><RefreshCw className="w-4 h-4" /></Button>
         </div>

@@ -269,11 +269,11 @@ export default function Employees() {
             <CardContent className="p-6">
               <div className="flex items-center gap-4">
                 <div className="p-4 bg-blue-100 rounded-full">
-                  <Users className="w-8 h-8 text-blue-600" />
+                  <Users className="w-8 h-8 text-primary" />
                 </div>
                 <div>
                   <p className="text-sm text-gray-600">Trainees</p>
-                  <p className="text-3xl font-bold text-blue-600">{stats.trainee}</p>
+                  <p className="text-3xl font-bold text-primary">{stats.trainee}</p>
                 </div>
               </div>
             </CardContent>
@@ -317,7 +317,7 @@ export default function Employees() {
                     onClick={() => toggleDept(dept)}
                   >
                     <div className="flex items-center gap-3">
-                      <Building2 className="w-5 h-5 text-blue-600" />
+                      <Building2 className="w-5 h-5 text-primary" />
                       <span className="font-semibold capitalize">{dept.replace(/_/g, ' ')}</span>
                       <Badge variant="outline">{emps.length} employee{emps.length !== 1 ? 's' : ''}</Badge>
                     </div>
@@ -337,7 +337,7 @@ export default function Employees() {
                           <CardContent className="p-4">
                             <div className="flex items-start gap-3">
                               <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                                <span className="text-blue-600 font-semibold text-lg">
+                                <span className="text-primary font-semibold text-lg">
                                   {(emp.user?.display_name || emp.user?.full_name)?.charAt(0).toUpperCase()}
                                 </span>
                               </div>
@@ -442,7 +442,7 @@ export default function Employees() {
                   <CardContent className="p-4">
                     <div className="flex items-start gap-3">
                       <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                        <span className="text-blue-600 font-semibold text-lg">
+                        <span className="text-primary font-semibold text-lg">
                           {(emp.user?.display_name || emp.user?.full_name)?.charAt(0).toUpperCase()}
                         </span>
                       </div>

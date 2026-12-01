@@ -16,7 +16,7 @@ const TARGETS = [
   { key: 'dormant_pct',      label: 'Dormant user rate',              target: 10, unit: '%', note: '<10% of activated employees', lowerIsBetter: true },
 ];
 
-function StatCard({ icon: Icon, label, value, sub, color = 'text-blue-600' }) {
+function StatCard({ icon: Icon, label, value, sub, color = 'text-primary' }) {
   return (
     <div className="bg-card border rounded-xl p-4 flex items-center gap-3">
       <Icon className={`w-8 h-8 ${color} shrink-0`} />
@@ -133,10 +133,10 @@ export default function AdoptionDashboardTab() {
 
       {/* Executive Summary */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        <StatCard icon={Users} label="Total Employees" value={s.total_employees} color="text-blue-600" />
+        <StatCard icon={Users} label="Total Employees" value={s.total_employees} color="text-primary" />
         <StatCard icon={UserCheck} label="Activated" value={`${s.activated} (${s.activation_pct}%)`} color="text-emerald-600" />
         <StatCard icon={Activity} label="Active Today" value={s.active_today} color="text-violet-600" />
-        <StatCard icon={TrendingUp} label="7-Day Active" value={`${s.active_7d} (${s.active_7d_pct}%)`} color="text-indigo-600" />
+        <StatCard icon={TrendingUp} label="7-Day Active" value={`${s.active_7d} (${s.active_7d_pct}%)`} color="text-primary" />
         <StatCard icon={Clock} label="Avg. Time / User" value={`${s.avg_minutes_per_active_user}m`} sub="estimated, last 30 days" color="text-amber-600" />
         <StatCard icon={AlertTriangle} label="Dormant Users" value={s.dormant_count} sub="14+ days inactive" color="text-red-600" />
       </div>

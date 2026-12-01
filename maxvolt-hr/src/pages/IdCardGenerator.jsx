@@ -128,7 +128,7 @@ export default function IdCardGenerator() {
   return (
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><IdCard className="w-6 h-6 text-blue-600" />ID Cards</h1>
+        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><IdCard className="w-6 h-6 text-primary" />ID Cards</h1>
         <p className="text-sm text-gray-500">Create an employee ID card on the company template — Maxvolt Energy (55 x 88 mm) or Maxvolt ReEarth (54 x 85 mm) — as a print-ready PDF.</p>
       </div>
 
@@ -168,7 +168,7 @@ export default function IdCardGenerator() {
 
           <div className="flex flex-wrap items-center gap-2">
             <Label className="text-xs">Company</Label>
-            <div className="flex rounded-lg border overflow-hidden text-sm">{Object.entries(COMPANIES).map(([k, l]) => <button key={k} type="button" onClick={() => set('company', k)} className={`px-3 py-1.5 ${form.company === k ? (k === 'reearth' ? 'bg-green-700 text-white' : 'bg-blue-600 text-white') : 'bg-white text-gray-700 hover:bg-gray-50'}`}>{l}</button>)}</div>
+            <div className="flex rounded-lg border overflow-hidden text-sm">{Object.entries(COMPANIES).map(([k, l]) => <button key={k} type="button" onClick={() => set('company', k)} className={`px-3 py-1.5 ${form.company === k ? (k === 'reearth' ? 'bg-green-600 text-white' : 'bg-primary text-primary-foreground') : 'bg-white text-gray-700 hover:bg-gray-50'}`}>{l}</button>)}</div>
             {form.company === 'reearth' && <span className="text-[11px] text-gray-500">ReEarth card: photo in the rounded frame, name centred, no cut-out needed. The back side is a standard layout (no approved artwork yet).</span>}
           </div>
 

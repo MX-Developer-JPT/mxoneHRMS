@@ -30,8 +30,8 @@ const REASON_OPTIONS = [
 
 const statusConfig = {
   pending: { color: 'bg-yellow-100 text-yellow-800', dot: 'bg-yellow-500', icon: Clock, label: 'Pending' },
-  manager_approved: { color: 'bg-blue-100 text-blue-800', dot: 'bg-blue-500', icon: CheckCircle2, label: 'Manager Approved' },
-  hr_approved: { color: 'bg-indigo-100 text-indigo-800', dot: 'bg-indigo-500', icon: CheckCircle2, label: 'HR Approved' },
+  manager_approved: { color: 'bg-blue-100 text-blue-800', dot: 'bg-primary', icon: CheckCircle2, label: 'Manager Approved' },
+  hr_approved: { color: 'bg-indigo-100 text-indigo-800', dot: 'bg-primary', icon: CheckCircle2, label: 'HR Approved' },
   completed: { color: 'bg-green-100 text-green-800', dot: 'bg-green-500', icon: CheckCircle2, label: 'Completed' },
   rejected: { color: 'bg-red-100 text-red-800', dot: 'bg-red-500', icon: XCircle, label: 'Rejected' },
   sent_back: { color: 'bg-orange-100 text-orange-800', dot: 'bg-orange-500', icon: RotateCcw, label: 'Sent Back' },
@@ -280,7 +280,7 @@ export default function AttendanceRegularisation() {
     setExistingAttendance(null);
   };
 
-  if (loading) return <div className="flex items-center justify-center h-screen"><div className="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin" /></div>;
+  if (loading) return <div className="flex items-center justify-center h-screen"><div className="w-8 h-8 border-4 border-blue-200 border-t-primary rounded-full animate-spin" /></div>;
 
   const stats = {
     pending: requests.filter(r => r.status === 'pending' || r.status === 'sent_back').length,
@@ -328,7 +328,7 @@ export default function AttendanceRegularisation() {
             </p>
           </div>
           <Button
-            className="bg-blue-600 hover:bg-blue-700"
+            className="bg-primary hover:bg-primary/90"
             onClick={() => setShowForm(true)}
             title={limitReached ? `This month's ${MONTHLY_LIMIT} requests are used — you can still correct a date in an earlier month that has requests left` : undefined}
           >
@@ -340,7 +340,7 @@ export default function AttendanceRegularisation() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
             { label: 'Pending', count: stats.pending, color: 'text-yellow-600', bg: 'bg-yellow-50' },
-            { label: 'In Progress', count: stats.inProgress, color: 'text-blue-600', bg: 'bg-blue-50' },
+            { label: 'In Progress', count: stats.inProgress, color: 'text-primary', bg: 'bg-blue-50' },
             { label: 'Completed', count: stats.approved, color: 'text-green-600', bg: 'bg-green-50' },
             { label: 'Rejected', count: stats.rejected, color: 'text-red-600', bg: 'bg-red-50' }
           ].map(s => (
@@ -387,7 +387,7 @@ export default function AttendanceRegularisation() {
                     <div className="flex flex-col sm:flex-row justify-between items-start gap-3">
                       <div className="flex items-start gap-3">
                         <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                          <Calendar className="w-5 h-5 text-blue-600" />
+                          <Calendar className="w-5 h-5 text-primary" />
                         </div>
                         <div>
                           <p className="font-semibold">{safeDate(req.attendance_date, 'EEE, MMM d, yyyy')}</p>
@@ -470,11 +470,11 @@ export default function AttendanceRegularisation() {
               {!editingRequest && (
                 <div className="flex items-center gap-2 p-2 bg-gray-50 rounded-lg">
                   <button type="button" onClick={() => setBulkMode(false)}
-                    className={`px-3 py-1.5 text-sm rounded-md transition-colors ${!bulkMode ? 'bg-blue-600 text-white' : 'text-gray-600'}`}>
+                    className={`px-3 py-1.5 text-sm rounded-md transition-colors ${!bulkMode ? 'bg-primary text-primary-foreground' : 'text-gray-600'}`}>
                     Single Day
                   </button>
                   <button type="button" onClick={() => setBulkMode(true)}
-                    className={`px-3 py-1.5 text-sm rounded-md transition-colors ${bulkMode ? 'bg-blue-600 text-white' : 'text-gray-600'}`}>
+                    className={`px-3 py-1.5 text-sm rounded-md transition-colors ${bulkMode ? 'bg-primary text-primary-foreground' : 'text-gray-600'}`}>
                     Multiple Days
                   </button>
                 </div>
@@ -566,12 +566,12 @@ export default function AttendanceRegularisation() {
                 <Label>Supporting Document <span className="text-gray-400 font-normal">(optional)</span></Label>
                 {formData.document_url ? (
                   <div className="flex items-center gap-2 mt-1">
-                    <a href={formData.document_url} target="_blank" rel="noopener noreferrer" className="text-blue-600 text-sm hover:underline">View uploaded document</a>
+                    <a href={formData.document_url} target="_blank" rel="noopener noreferrer" className="text-primary text-sm hover:underline">View uploaded document</a>
                     <Button type="button" variant="ghost" size="sm" className="text-xs text-red-500" onClick={() => setFormData(p => ({ ...p, document_url: '' }))}>Remove</Button>
                   </div>
                 ) : (
                   <div className="mt-1">
-                    <label className="flex items-center gap-2 cursor-pointer border-2 border-dashed border-gray-300 rounded-lg p-3 hover:border-blue-400 hover:bg-blue-50 transition-colors">
+                    <label className="flex items-center gap-2 cursor-pointer border-2 border-dashed border-gray-300 rounded-lg p-3 hover:border-primary hover:bg-blue-50 transition-colors">
                       <Upload className="w-4 h-4 text-gray-400" />
                       <span className="text-sm text-gray-500">{uploading ? 'Uploading...' : 'Click to upload'}</span>
                       <input type="file" className="hidden" onChange={handleFileUpload} disabled={uploading} accept="image/*,.pdf,.doc,.docx" />
@@ -582,7 +582,7 @@ export default function AttendanceRegularisation() {
 
               <div className="flex gap-3 justify-end pt-2">
                 <Button type="button" variant="outline" onClick={closeForm}>Cancel</Button>
-                <Button type="submit" className="bg-blue-600 hover:bg-blue-700" disabled={saving}>
+                <Button type="submit" className="bg-primary hover:bg-primary/90" disabled={saving}>
                   {saving ? 'Submitting...' : editingRequest ? 'Update Request' : 'Submit Request'}
                 </Button>
               </div>

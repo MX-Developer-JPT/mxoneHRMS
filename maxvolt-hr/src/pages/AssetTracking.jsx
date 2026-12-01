@@ -949,9 +949,9 @@ export default function AssetTracking() {
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           {[
-            { label: 'Total Assets', value: stats.total, icon: Boxes, color: 'text-blue-600', bg: 'bg-blue-50 dark:bg-blue-900/20', go: () => { setSelectedTypeId(null); setFilterStatus('all'); goTab('all'); } },
+            { label: 'Total Assets', value: stats.total, icon: Boxes, color: 'text-primary', bg: 'bg-blue-50 dark:bg-blue-900/20', go: () => { setSelectedTypeId(null); setFilterStatus('all'); goTab('all'); } },
             { label: 'Available', value: stats.available, icon: CheckCircle2, color: 'text-green-600', bg: 'bg-green-50 dark:bg-green-900/20', go: () => { setSelectedTypeId(null); setFilterStatus('available'); goTab('all'); } },
-            { label: 'Assigned', value: stats.assigned, icon: UserCheck, color: 'text-blue-600', bg: 'bg-blue-50 dark:bg-blue-900/20', go: () => goTab('assignments') },
+            { label: 'Assigned', value: stats.assigned, icon: UserCheck, color: 'text-primary', bg: 'bg-blue-50 dark:bg-blue-900/20', go: () => goTab('assignments') },
             { label: 'Under Repair', value: stats.underRepair, icon: AlertTriangle, color: 'text-yellow-600', bg: 'bg-yellow-50 dark:bg-yellow-900/20', go: () => { setSelectedTypeId(null); setFilterStatus('under_repair'); goTab('all'); } },
             { label: 'Overdue Returns', value: stats.overdueReturns, icon: AlertTriangle, color: 'text-red-600', bg: 'bg-red-50 dark:bg-red-900/20' },
           ].map(s => (
@@ -1046,8 +1046,8 @@ export default function AssetTracking() {
                           <p className="text-green-600 dark:text-green-400">Available</p>
                         </div>
                         <div className="bg-blue-50 dark:bg-blue-900/20 rounded p-2 text-center">
-                          <p className="text-lg font-bold text-blue-700 dark:text-blue-400">{group.assigned}</p>
-                          <p className="text-blue-600 dark:text-blue-400">Assigned</p>
+                          <p className="text-lg font-bold text-primary">{group.assigned}</p>
+                          <p className="text-primary">Assigned</p>
                         </div>
                         <div className="bg-yellow-50 dark:bg-yellow-900/20 rounded p-2 text-center">
                           <p className="text-lg font-bold text-yellow-700 dark:text-yellow-400">{group.underRepair}</p>

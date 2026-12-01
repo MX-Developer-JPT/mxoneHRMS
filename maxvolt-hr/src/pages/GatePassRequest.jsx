@@ -142,7 +142,7 @@ export default function GatePassRequest() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-            <LogOut className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600 flex-shrink-0" /> My Gate Passes
+            <LogOut className="w-5 h-5 sm:w-6 sm:h-6 text-primary flex-shrink-0" /> My Gate Passes
           </h1>
           <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">Request permission to leave the office or travel to another office</p>
         </div>
@@ -173,16 +173,16 @@ export default function GatePassRequest() {
               {/* The departure office decides which gate admin handles the pass */}
               <div className={`grid grid-cols-1 gap-3 ${isTravelForm ? 'sm:grid-cols-[1fr_auto_1fr] sm:items-end' : ''}`}>
                 <div>
-                  <Label htmlFor="gp-from" className="flex items-center gap-1.5"><MapPin className="w-4 h-4 text-blue-600" /> {isTravelForm ? 'Departing from *' : 'Office you are leaving *'}</Label>
+                  <Label htmlFor="gp-from" className="flex items-center gap-1.5"><MapPin className="w-4 h-4 text-primary" /> {isTravelForm ? 'Departing from *' : 'Office you are leaving *'}</Label>
                   <select id="gp-from" className={selectCls} value={form.current_location} onChange={e => setForm(f => ({ ...f, current_location: e.target.value, destination_location: f.destination_location === e.target.value ? '' : f.destination_location }))}>
                     <option value="">Select office…</option>
                     {locations.map(l => <option key={l.id} value={l.name}>{l.name}</option>)}
                   </select>
                 </div>
                 {isTravelForm && <>
-                  <ArrowRight className="hidden sm:block w-5 h-5 mb-2.5 text-indigo-500" />
+                  <ArrowRight className="hidden sm:block w-5 h-5 mb-2.5 text-primary" />
                   <div>
-                    <Label htmlFor="gp-to" className="flex items-center gap-1.5"><MapPin className="w-4 h-4 text-indigo-600" /> Destination office *</Label>
+                    <Label htmlFor="gp-to" className="flex items-center gap-1.5"><MapPin className="w-4 h-4 text-primary" /> Destination office *</Label>
                     <select id="gp-to" className={selectCls} value={form.destination_location} onChange={e => setForm(f => ({ ...f, destination_location: e.target.value }))}>
                       <option value="">Select office…</option>
                       {locations.filter(l => l.name !== form.current_location).map(l => <option key={l.id} value={l.name}>{l.name}</option>)}

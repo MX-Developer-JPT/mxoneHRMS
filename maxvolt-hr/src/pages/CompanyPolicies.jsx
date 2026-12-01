@@ -166,7 +166,7 @@ export default function CompanyPolicies() {
     loadPolicies();
   };
 
-  if (loading) return <div className="flex items-center justify-center h-screen"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>;
+  if (loading) return <div className="flex items-center justify-center h-screen"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
 
   const active = policies.filter(p => p.is_active !== false);
   const inactive = policies.filter(p => p.is_active === false);
@@ -178,7 +178,7 @@ export default function CompanyPolicies() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-              <BookOpen className="w-6 h-6 text-blue-600" /> Company Policies
+              <BookOpen className="w-6 h-6 text-primary" /> Company Policies
             </h1>
             <p className="text-sm text-gray-500 mt-1">Policy documents used by the AskMax AI assistant and read &amp; signed by every new joiner in the induction (PDF files only)</p>
           </div>
@@ -187,7 +187,7 @@ export default function CompanyPolicies() {
               {bulk ? <><Loader2 className="w-4 h-4 animate-spin" />Uploading {bulk.done}/{bulk.total}…</> : <><Upload className="w-4 h-4" />Upload several PDFs</>}
               <input type="file" multiple accept=".pdf" className="hidden" onChange={handleBulkUpload} />
             </label>
-            <Button onClick={openCreate} className="bg-blue-600 hover:bg-blue-700">
+            <Button onClick={openCreate} className="bg-primary hover:bg-primary/90">
               <Plus className="w-4 h-4 mr-2" /> Add Policy
             </Button>
           </div>
@@ -238,7 +238,7 @@ export default function CompanyPolicies() {
                       </div>
                       {policy.description && <p className="text-sm text-gray-500 truncate">{policy.description}</p>}
                       {policy.file_url && (
-                        <p className="text-xs text-blue-500 mt-1 flex items-center gap-1">
+                        <p className="text-xs text-primary mt-1 flex items-center gap-1">
                           <FileText className="w-3 h-3" /> Document attached
                         </p>
                       )}
@@ -323,7 +323,7 @@ export default function CompanyPolicies() {
             </div>
             <div className="flex gap-3 justify-end pt-2">
               <Button type="button" variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
-              <Button type="submit" disabled={saving || uploading} className="bg-blue-600 hover:bg-blue-700">
+              <Button type="submit" disabled={saving || uploading} className="bg-primary hover:bg-primary/90">
                 {saving ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Saving...</> : 'Save Policy'}
               </Button>
             </div>

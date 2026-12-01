@@ -26,10 +26,10 @@ export default function HiringAttention() {
               <li key={i} className="flex items-start gap-3 bg-white rounded-lg border p-3">
                 <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full border shrink-0 ${SEV[a.severity] || SEV.Low}`}>{a.severity}</span>
                 <div className="min-w-0 flex-1"><p className="text-sm font-medium text-gray-900">{a.title}</p>{a.detail && <p className="text-xs text-gray-500 mt-0.5 break-words">{a.detail}</p>}</div>
-                {a.link && <Link to={a.link} className="text-xs text-blue-700 hover:underline whitespace-nowrap mt-0.5">Fix it →</Link>}
+                {a.link && <Link to={a.link} className="text-xs text-primary hover:underline whitespace-nowrap mt-0.5">Fix it →</Link>}
               </li>))}
           </ul>
-          {items.length > 4 && <button className="mt-2 text-xs text-blue-700 flex items-center gap-1" onClick={() => setAll((v) => !v)}>{all ? <>Show fewer <ChevronUp className="w-3 h-3" /></> : <>Show all {items.length} <ChevronDown className="w-3 h-3" /></>}</button>}
+          {items.length > 4 && <button className="mt-2 text-xs text-primary flex items-center gap-1" onClick={() => setAll((v) => !v)}>{all ? <>Show fewer <ChevronUp className="w-3 h-3" /></> : <>Show all {items.length} <ChevronDown className="w-3 h-3" /></>}</button>}
         </>
       )}
     </div>

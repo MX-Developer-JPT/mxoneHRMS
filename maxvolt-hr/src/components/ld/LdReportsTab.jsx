@@ -52,7 +52,7 @@ export default function LdReportsTab() {
         <Button size="sm" variant="outline" disabled={!data} onClick={() => printHtmlTable(data.title, data.columns, data.rows)}><Printer className="w-4 h-4 mr-1" />PDF / Print</Button>
       </div>
       <Card><CardContent className="p-0 overflow-x-auto">
-        {loading && <div className="flex justify-center p-8"><Loader2 className="w-5 h-5 animate-spin text-blue-600" /></div>}
+        {loading && <div className="flex justify-center p-8"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div>}
         {!loading && data && (
           <table className="w-full text-sm">
             <thead><tr className="text-left text-xs text-gray-500 border-b bg-gray-50">{data.columns.map(c => <th key={c.key} className="p-2 whitespace-nowrap">{c.label}</th>)}</tr></thead>

@@ -299,7 +299,7 @@ export default function Leave() {
             <h1 className="text-2xl font-bold text-gray-900">My Leaves</h1>
             <p className="text-gray-500 text-sm mt-1">Apply and track your leave requests</p>
           </div>
-          <Button onClick={() => { resetForm(); setShowForm(true); }} className="bg-blue-600 hover:bg-blue-700">
+          <Button onClick={() => { resetForm(); setShowForm(true); }} className="bg-primary hover:bg-primary/90">
             <Plus className="w-4 h-4 mr-2" /> Apply Leave
           </Button>
         </div>
@@ -352,12 +352,12 @@ export default function Leave() {
                       {(balance?.carried_forward > 0) && (
                         <div className="flex justify-between">
                           <span>Carried Forward</span>
-                          <span className="font-medium text-blue-600">{balance.carried_forward?.toFixed(1)}</span>
+                          <span className="font-medium text-primary">{balance.carried_forward?.toFixed(1)}</span>
                         </div>
                       )}
                     </div>
                     {policy.total_leave_per_month && (
-                      <p className="text-xs text-blue-500 mt-1">Monthly limit: {policy.total_leave_per_month} days</p>
+                      <p className="text-xs text-primary mt-1">Monthly limit: {policy.total_leave_per_month} days</p>
                     )}
                     {policy.renews_in_days && (
                       <p className="text-xs text-green-600 mt-0.5">Renews every {policy.renews_in_days} days {policy.renewed_leave_balance ? `(+${policy.renewed_leave_balance} days)` : ''}</p>
@@ -497,7 +497,7 @@ export default function Leave() {
                 ]}
               />
               {isWFH && (
-                <p className="text-xs text-blue-600 mt-1">WFH request — no leave balance deducted. Subject to manager approval.</p>
+                <p className="text-xs text-primary mt-1">WFH request — no leave balance deducted. Subject to manager approval.</p>
               )}
               {!isWFH && selectedPolicy && (
                 <div className="mt-1 space-y-0.5">

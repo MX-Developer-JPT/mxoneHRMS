@@ -19,7 +19,7 @@ const Field = ({ label, value, colSpan }) => (
 const Section = ({ title, icon: Icon, children }) => (
   <div className="border rounded-lg p-4 space-y-3">
     <h3 className="font-semibold text-gray-700 flex items-center gap-2 text-sm">
-      <Icon className="w-4 h-4 text-blue-600" />
+      <Icon className="w-4 h-4 text-primary" />
       {title}
     </h3>
     <div className="grid grid-cols-2 gap-3">
@@ -42,7 +42,7 @@ const ATT_COLORS = {
   work_from_home:   { bg: 'bg-cyan-400',   text: 'text-white',      label: 'WFH' },
   half_day:         { bg: 'bg-amber-300',  text: 'text-gray-800',   label: 'HD' },
   absent:           { bg: 'bg-red-500',    text: 'text-white',      label: 'A' },
-  lop:              { bg: 'bg-red-700',    text: 'text-white',      label: 'LOP' },
+  lop:              { bg: 'bg-red-600',    text: 'text-white',      label: 'LOP' },
   week_off:         { bg: 'bg-gray-200',   text: 'text-gray-500',   label: 'WO' },
   holiday:          { bg: 'bg-purple-200', text: 'text-purple-800', label: 'H' },
   leave:            { bg: 'bg-indigo-300', text: 'text-white',      label: 'LV' },
@@ -188,7 +188,7 @@ function AttendanceCalendar({ userId, dateOfJoining }) {
               <div
                 key={ds}
                 title={rec ? (effectiveStatus(rec) || '').replace(/_/g,' ') : (isSun ? 'Sunday' : 'No record')}
-                className={`rounded-lg aspect-square flex flex-col items-center justify-center text-center cursor-default ${style.bg} ${style.text} ${isToday ? 'ring-2 ring-blue-500 ring-offset-1' : ''}`}
+                className={`rounded-lg aspect-square flex flex-col items-center justify-center text-center cursor-default ${style.bg} ${style.text} ${isToday ? 'ring-2 ring-ring ring-offset-1' : ''}`}
               >
                 <span className="text-xs font-bold leading-none">{day}</span>
                 {style.label && <span className="text-[9px] leading-tight mt-0.5 opacity-90">{style.label}</span>}
@@ -243,7 +243,7 @@ export default function EmployeeDetailDialog({ employee, onClose }) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-              <span className="text-blue-600 font-bold text-xl">{displayName?.charAt(0).toUpperCase()}</span>
+              <span className="text-primary font-bold text-xl">{displayName?.charAt(0).toUpperCase()}</span>
             </div>
             <div className="min-w-0">
               <p className="text-lg font-bold truncate">{displayName} {emp.employee_code && <span className="text-xs font-normal text-gray-400">({emp.employee_code})</span>}</p>
@@ -339,7 +339,7 @@ export default function EmployeeDetailDialog({ employee, onClose }) {
                 {emp.health_report_url && (
                   <div className="col-span-2">
                     <p className="text-xs text-gray-500 uppercase tracking-wide font-medium">Health Report</p>
-                    <a href={emp.health_report_url} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 underline">View Document</a>
+                    <a href={emp.health_report_url} target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">View Document</a>
                   </div>
                 )}
               </Section>
@@ -350,7 +350,7 @@ export default function EmployeeDetailDialog({ employee, onClose }) {
                 {emp.insurance_policies.map((pol, i) => (
                   <div key={i} className="border rounded-lg p-4 space-y-3">
                     <h3 className="font-semibold text-gray-700 flex items-center gap-2 text-sm">
-                      <Shield className="w-4 h-4 text-blue-600" />
+                      <Shield className="w-4 h-4 text-primary" />
                       Insurance Policy {i + 1}
                     </h3>
                     <div className="grid grid-cols-2 gap-3">
@@ -363,7 +363,7 @@ export default function EmployeeDetailDialog({ employee, onClose }) {
                       {pol.card_url && (
                         <div className="col-span-2">
                           <p className="text-xs text-gray-500 uppercase tracking-wide font-medium">Policy Document</p>
-                          <a href={pol.card_url} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 underline">View Document</a>
+                          <a href={pol.card_url} target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">View Document</a>
                         </div>
                       )}
                     </div>

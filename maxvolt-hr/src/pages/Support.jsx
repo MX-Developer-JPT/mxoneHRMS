@@ -54,7 +54,7 @@ export default function Support() {
     >
       <div className="max-w-lg mx-auto bg-white rounded-2xl shadow-sm border p-6 md:p-10">
         <div className="flex items-center gap-3 mb-1">
-          <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center flex-shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center flex-shrink-0">
             <LifeBuoy className="w-5 h-5 text-white" />
           </div>
           <div>
@@ -138,7 +138,7 @@ export default function Support() {
             </form>
 
             <p className="text-xs text-gray-400 mt-6 text-center">
-              You can also email <a href="mailto:hr@maxvoltenergy.com" className="text-indigo-600 hover:underline">hr@maxvoltenergy.com</a> directly.
+              You can also email <a href="mailto:hr@maxvoltenergy.com" className="text-primary hover:underline">hr@maxvoltenergy.com</a> directly.
             </p>
           </>
         )}

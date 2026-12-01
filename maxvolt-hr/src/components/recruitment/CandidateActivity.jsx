@@ -49,7 +49,7 @@ export default function CandidateActivity({ candidateId, canAct = false, onChang
                       <div key={r.user_id} className="flex justify-between items-center gap-2 flex-wrap text-xs">
                         <span>{r.name} <span className="text-gray-400">({r.role === 'hod' ? 'HOD' : r.role === 'hiring_manager' ? 'Hiring Manager' : 'Reviewer'}, {r.email})</span></span>
                         {dec ? <span className={`px-2 py-0.5 rounded ${DECISION[dec.decision][1]}`}>{DECISION[dec.decision][0]} · {fmtDT(dec.at)}{dec.source === 'manual' ? ' · recorded by HR' : ' · by email'}{dec.comment ? ` — “${dec.comment}”` : ''}</span>
-                          : <span className="flex items-center gap-2"><span className="text-gray-400">Awaiting response</span>{canAct && <button className="text-blue-600 underline" onClick={() => setRec({ batch_id: b.id, candidate_id: candidateId, recipient_role: r.role, decision: 'shortlist', comment: '' })}>Record emailed reply</button>}</span>}
+                          : <span className="flex items-center gap-2"><span className="text-gray-400">Awaiting response</span>{canAct && <button className="text-primary underline" onClick={() => setRec({ batch_id: b.id, candidate_id: candidateId, recipient_role: r.role, decision: 'shortlist', comment: '' })}>Record emailed reply</button>}</span>}
                       </div>
                     );
                   })}
@@ -94,7 +94,7 @@ export default function CandidateActivity({ candidateId, canAct = false, onChang
           {d.timeline.length === 0 && <li className="ml-4 text-xs text-gray-400">No activity recorded yet (older candidates only gain history from now on).</li>}
           {d.timeline.map((e, i) => { const Icon = ICON[e.type] || Clock; return (
             <li key={i} className="ml-4">
-              <span className="absolute -left-[9px] bg-white"><Icon className="w-4 h-4 text-blue-500" /></span>
+              <span className="absolute -left-[9px] bg-white"><Icon className="w-4 h-4 text-primary" /></span>
               <p className="text-sm text-gray-800">{e.text || `${statusLabel(e.from)} → ${statusLabel(e.to)}`}{e.override && <span className="ml-1 text-xs text-red-600">(authorised override: {e.reason})</span>}</p>
               <p className="text-xs text-gray-400">{fmtDT(e.at)}{e.by_name ? ` · ${e.by_name}` : ''}</p>
             </li>); })}

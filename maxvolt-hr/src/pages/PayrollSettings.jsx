@@ -87,7 +87,7 @@ export default function PayrollSettings() {
             <h1 className="text-3xl font-bold">Payroll Settings</h1>
             <p className="text-gray-600 mt-1">Configure payroll parameters and policies</p>
           </div>
-          <Button onClick={handleSave} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
+          <Button onClick={handleSave} disabled={saving} className="bg-primary hover:bg-primary/90">
             <Save className="w-4 h-4 mr-2" />
             {saving ? 'Saving...' : 'Save Settings'}
           </Button>

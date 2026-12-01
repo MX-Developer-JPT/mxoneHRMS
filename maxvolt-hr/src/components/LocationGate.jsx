@@ -116,7 +116,7 @@ export default function LocationGate() {
           })}
         </ul>
         <div className="space-y-2">
-          <Button className="w-full bg-orange-600 hover:bg-orange-700 text-white" disabled={busy} onClick={fix}>{busy ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : null}Enable location access</Button>
+          <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" disabled={busy} onClick={fix}>{busy ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : null}Enable location access</Button>
           <Button variant="outline" className="w-full" onClick={() => openLocationSettings()}><Settings className="w-4 h-4 mr-2" />Open phone settings</Button>
           <Button variant="outline" className="w-full" disabled={busy} onClick={() => { setBusy(true); check().finally(() => setBusy(false)); }}>I have done this - check again</Button>
           {blocking

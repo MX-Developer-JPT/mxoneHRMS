@@ -36,7 +36,7 @@ export default function GateAdminDashboard() {
   return (
     <div className="min-h-screen p-4 md:p-6 max-w-6xl mx-auto space-y-5">
       <div className="flex items-center gap-3">
-        <div className="p-3 bg-blue-600 rounded-xl"><ShieldCheck className="w-6 h-6 text-white" /></div>
+        <div className="p-3 bg-primary rounded-xl"><ShieldCheck className="w-6 h-6 text-white" /></div>
         <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">Gate Admin Dashboard</h1>
           <p className="text-gray-500 text-sm">{format(new Date(), 'EEEE, dd MMMM yyyy')}{board && ` · ${mine === null ? 'All offices' : mine.join(', ') || 'No office assigned'}`}</p>
@@ -50,9 +50,9 @@ export default function GateAdminDashboard() {
         <div className="flex gap-2 overflow-x-auto">
           {TABS.map((t) => (
             <button key={t.key} type="button" onClick={() => setTab(t.key)}
-              className={`shrink-0 flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium ${view === t.key ? 'bg-blue-600 text-white' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'}`}>
+              className={`shrink-0 flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium ${view === t.key ? 'bg-primary text-primary-foreground' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'}`}>
               <t.icon className="w-4 h-4" />{t.label}
-              {t.count > 0 && <span className={`px-1.5 rounded-full text-xs ${view === t.key ? 'bg-white text-blue-700' : 'bg-blue-100 text-blue-700'}`}>{t.count}</span>}
+              {t.count > 0 && <span className={`px-1.5 rounded-full text-xs ${view === t.key ? 'bg-white text-primary' : 'bg-blue-100 text-blue-700'}`}>{t.count}</span>}
             </button>
           ))}
         </div>
@@ -65,7 +65,7 @@ export default function GateAdminDashboard() {
                   <button type="button" className="w-full text-left" onClick={() => setOpenId(p.id)}>
                     <p className="font-semibold text-gray-900 dark:text-gray-100">{p.employee.name} <span className="text-xs font-normal text-gray-500">{p.employee.code}</span></p>
                     <p className="text-xs text-gray-500">{[p.employee.designation, p.employee.department].filter(Boolean).join(' · ')}</p>
-                    <p className="flex items-center gap-1.5 text-sm font-medium text-indigo-700 dark:text-indigo-300 mt-2">{p.current_location}<ArrowRight className="w-4 h-4" />{p.destination_location}</p>
+                    <p className="flex items-center gap-1.5 text-sm font-medium text-primary mt-2">{p.current_location}<ArrowRight className="w-4 h-4" />{p.destination_location}</p>
                     <dl className="grid grid-cols-3 gap-2 mt-2 text-xs">
                       <div><dt className="text-gray-500">Departed</dt><dd className="font-medium">{safeTime(p.departure_time)}<span className="block font-normal text-gray-400">{safeDate(p.departure_time, 'dd MMM')}</span></dd></div>
                       <div><dt className="text-gray-500">Expected</dt><dd className="font-medium">{p.expected_arrival_time ? safeDate(p.expected_arrival_time, 'hh:mm a') : '—'}</dd></div>

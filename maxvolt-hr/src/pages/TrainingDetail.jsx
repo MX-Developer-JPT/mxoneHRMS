@@ -163,8 +163,8 @@ export default function TrainingDetail() {
     loadData();
   };
 
-  if (!programId) return <div className="p-8 text-center text-gray-400">No program selected. <a href="/TrainingManagement" className="text-blue-600 underline">Go back</a></div>;
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin" /></div>;
+  if (!programId) return <div className="p-8 text-center text-gray-400">No program selected. <a href="/TrainingManagement" className="text-primary underline">Go back</a></div>;
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-4 border-blue-200 border-t-primary rounded-full animate-spin" /></div>;
   if (!program) return <div className="p-8 text-center text-gray-400">Program not found.</div>;
 
   const statusColor = { scheduled: 'bg-blue-100 text-blue-700', ongoing: 'bg-green-100 text-green-700', completed: 'bg-gray-100 text-gray-600', cancelled: 'bg-red-100 text-red-600' };
@@ -213,7 +213,7 @@ export default function TrainingDetail() {
             <Card>
               <CardHeader><CardTitle className="text-sm text-gray-600">Stats</CardTitle></CardHeader>
               <CardContent className="grid grid-cols-2 gap-3 text-sm">
-                <div className="text-center p-2 bg-blue-50 rounded-lg"><p className="text-2xl font-bold text-blue-600">{sessions.length}</p><p className="text-gray-500">Sessions</p></div>
+                <div className="text-center p-2 bg-blue-50 rounded-lg"><p className="text-2xl font-bold text-primary">{sessions.length}</p><p className="text-gray-500">Sessions</p></div>
                 <div className="text-center p-2 bg-purple-50 rounded-lg"><p className="text-2xl font-bold text-purple-600">{enrollments.length}</p><p className="text-gray-500">Enrolled</p></div>
                 <div className="text-center p-2 bg-green-50 rounded-lg"><p className="text-2xl font-bold text-green-600">{enrollments.filter(e => e.status === 'completed').length}</p><p className="text-gray-500">Completed</p></div>
                 <div className="text-center p-2 bg-orange-50 rounded-lg"><p className="text-2xl font-bold text-orange-600">{materials.length}</p><p className="text-gray-500">Materials</p></div>
@@ -225,7 +225,7 @@ export default function TrainingDetail() {
         {/* Sessions */}
         <TabsContent value="sessions">
           <div className="flex justify-end mb-4">
-            <Button onClick={() => openSessionForm()} className="bg-blue-600 hover:bg-blue-700"><Plus className="w-4 h-4 mr-2" />Add Session / Batch</Button>
+            <Button onClick={() => openSessionForm()} className="bg-primary hover:bg-primary/90"><Plus className="w-4 h-4 mr-2" />Add Session / Batch</Button>
           </div>
           <div className="space-y-3">
             {sessions.map(sess => (
@@ -246,7 +246,7 @@ export default function TrainingDetail() {
                     </div>
                     <div className="flex flex-wrap gap-2 shrink-0">
                       <Button size="sm" variant="outline" className="text-xs" onClick={() => openSessionForm(sess)}>Edit</Button>
-                      <Button size="sm" className="text-xs bg-purple-600 hover:bg-purple-700" onClick={() => { setEnrollSessionId(sess.id); setShowEnrollForm(true); }}>
+                      <Button size="sm" className="text-xs bg-primary hover:bg-primary/90" onClick={() => { setEnrollSessionId(sess.id); setShowEnrollForm(true); }}>
                         <UserPlus className="w-3 h-3 mr-1" />Enroll
                       </Button>
                       <Button size="sm" variant="outline" className="text-xs" onClick={() => setAttendanceSession(sess)}>
@@ -284,12 +284,12 @@ export default function TrainingDetail() {
                       <div className="flex gap-1">
                         {enr.status === 'approved' && (
                           <>
-                            <Button size="sm" className="text-xs h-7 bg-green-600 hover:bg-green-700" onClick={() => markAttendance(enr.id, true)}>Present</Button>
+                            <Button size="sm" className="text-xs h-7 bg-green-600 hover:bg-green-600 hover:brightness-95" onClick={() => markAttendance(enr.id, true)}>Present</Button>
                             <Button size="sm" variant="outline" className="text-xs h-7 text-red-500" onClick={() => markAttendance(enr.id, false)}>Absent</Button>
                           </>
                         )}
                         {enr.status === 'attended' && (
-                          <Button size="sm" className="text-xs h-7 bg-purple-600 hover:bg-purple-700" onClick={() => completeTraining(enr.id)}>Complete</Button>
+                          <Button size="sm" className="text-xs h-7 bg-primary hover:bg-primary/90" onClick={() => completeTraining(enr.id)}>Complete</Button>
                         )}
                         {enr.status === 'completed' && <span className="text-green-600 text-xs">✓ Done</span>}
                       </div>
@@ -313,14 +313,14 @@ export default function TrainingDetail() {
         {/* Materials */}
         <TabsContent value="materials">
           <div className="flex justify-end mb-4">
-            <Button onClick={() => setShowMaterialForm(true)} className="bg-blue-600 hover:bg-blue-700"><Plus className="w-4 h-4 mr-2" />Add Material</Button>
+            <Button onClick={() => setShowMaterialForm(true)} className="bg-primary hover:bg-primary/90"><Plus className="w-4 h-4 mr-2" />Add Material</Button>
           </div>
           <div className="grid md:grid-cols-2 gap-3">
             {materials.map(mat => (
               <Card key={mat.id}>
                 <CardContent className="p-4 flex items-start gap-3">
                   <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center shrink-0">
-                    {mat.type === 'link' ? <Link2 className="w-5 h-5 text-blue-600" /> : <FileText className="w-5 h-5 text-blue-600" />}
+                    {mat.type === 'link' ? <Link2 className="w-5 h-5 text-primary" /> : <FileText className="w-5 h-5 text-primary" />}
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-sm">{mat.title}</p>
@@ -328,8 +328,8 @@ export default function TrainingDetail() {
                     <Badge variant="outline" className="text-xs mt-1">{mat.type}</Badge>
                     {(mat.file_url || mat.link_url) && (
                       mat.type === 'link'
-                        ? <a href={mat.link_url} target="_blank" rel="noopener noreferrer" className="block text-xs text-blue-600 hover:underline mt-1">Open →</a>
-                        : <button onClick={() => setViewerDoc({ url: mat.file_url, title: mat.title })} className="block text-xs text-blue-600 hover:underline mt-1 text-left">Open →</button>
+                        ? <a href={mat.link_url} target="_blank" rel="noopener noreferrer" className="block text-xs text-primary hover:underline mt-1">Open →</a>
+                        : <button onClick={() => setViewerDoc({ url: mat.file_url, title: mat.title })} className="block text-xs text-primary hover:underline mt-1 text-left">Open →</button>
                     )}
                   </div>
                 </CardContent>
@@ -407,7 +407,7 @@ export default function TrainingDetail() {
             </div>
             <div className="flex justify-end gap-3">
               <Button variant="outline" onClick={() => setShowSessionForm(false)}>Cancel</Button>
-              <Button onClick={saveSession} disabled={savingSession} className="bg-blue-600 hover:bg-blue-700">{savingSession ? 'Saving...' : 'Save'}</Button>
+              <Button onClick={saveSession} disabled={savingSession} className="bg-primary hover:bg-primary/90">{savingSession ? 'Saving...' : 'Save'}</Button>
             </div>
           </div>
         </DialogContent>
@@ -451,7 +451,7 @@ export default function TrainingDetail() {
             </div>
             <div className="flex justify-end gap-3">
               <Button variant="outline" onClick={() => setShowMaterialForm(false)}>Cancel</Button>
-              <Button onClick={saveMaterial} disabled={savingMaterial} className="bg-blue-600 hover:bg-blue-700">{savingMaterial ? 'Uploading...' : 'Save'}</Button>
+              <Button onClick={saveMaterial} disabled={savingMaterial} className="bg-primary hover:bg-primary/90">{savingMaterial ? 'Uploading...' : 'Save'}</Button>
             </div>
           </div>
         </DialogContent>
@@ -500,7 +500,7 @@ export default function TrainingDetail() {
             </div>
             <div className="flex justify-end gap-3">
               <Button variant="outline" onClick={() => setShowEnrollForm(false)}>Cancel</Button>
-              <Button onClick={saveEnrollment} disabled={savingEnroll || !enrollSessionId || !enrollUserId} className="bg-purple-600 hover:bg-purple-700">{savingEnroll ? 'Enrolling...' : 'Enroll'}</Button>
+              <Button onClick={saveEnrollment} disabled={savingEnroll || !enrollSessionId || !enrollUserId} className="bg-primary hover:bg-primary/90">{savingEnroll ? 'Enrolling...' : 'Enroll'}</Button>
             </div>
           </div>
         </DialogContent>

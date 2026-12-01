@@ -30,7 +30,7 @@ export default function CompOffHistory({ applications, utilisation }) {
                   <span className="flex-1 min-w-[180px]">
                     <span className="block font-medium">{dateText(i.work_date)} <span className="text-xs font-normal text-muted-foreground">{i.holiday_name}</span></span>
                     {i.attendance && <span className="block text-xs text-muted-foreground">In {timeText(i.attendance.check_in)} · Out {timeText(i.attendance.check_out)} · {hoursText(i.attendance.minutes)}</span>}
-                    {i.correction_reason && <span className="block text-xs text-blue-700 dark:text-blue-400">Corrected by HR: {i.correction_reason}</span>}
+                    {i.correction_reason && <span className="block text-xs text-primary">Corrected by HR: {i.correction_reason}</span>}
                     {i.cancel_reason && <span className="block text-xs text-muted-foreground">Cancelled: {i.cancel_reason}</span>}
                   </span>
                   <span className="font-semibold">{dayText(i.days || 1)}</span>

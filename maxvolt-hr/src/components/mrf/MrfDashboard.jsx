@@ -35,7 +35,7 @@ function Funnel({ stages, onStage, compact = false }) {
         <tbody>{stages.map((s) => (
           <tr key={s.key} className="border-b last:border-0 hover:bg-muted/40 cursor-pointer" tabIndex={0} onClick={() => onStage(s)} onKeyDown={(e) => e.key === 'Enter' && onStage(s)} title={`Open the ${s.count} candidate(s) who reached “${s.label}”`}>
             <td className={compact ? 'py-1' : 'py-1.5'}>{s.label}</td>
-            <td><div className="flex items-center gap-2"><div className="flex-1 h-3"><div className="h-3 rounded-r bg-blue-600" style={{ width: `${(s.count / max) * 100}%`, minWidth: s.count ? 3 : 0 }} /></div><b className="w-8 text-right tabular-nums">{s.count}</b></div></td>
+            <td><div className="flex items-center gap-2"><div className="flex-1 h-3"><div className="h-3 rounded-r bg-primary" style={{ width: `${(s.count / max) * 100}%`, minWidth: s.count ? 3 : 0 }} /></div><b className="w-8 text-right tabular-nums">{s.count}</b></div></td>
             <td className="pl-4 tabular-nums">{s.conversion_pct === null ? '—' : `${s.conversion_pct}%`}</td><td className="tabular-nums">{s.dropoff_pct === null ? '—' : `${s.dropoff_pct}%`}</td><td className="tabular-nums">{dash(s.avg_days)}</td><td className="tabular-nums">{s.waiting || '—'}</td>
           </tr>
         ))}</tbody>
@@ -52,7 +52,7 @@ function Bars({ title, rows, onPick, empty = 'No data yet' }) {
         {!rows?.some((r) => r.value) ? <p className="text-xs text-muted-foreground">{empty}</p> : rows.slice(0, 12).map((r) => (
           <button key={r.name} type="button" className="block w-full text-left text-xs rounded hover:bg-muted/50" onClick={() => onPick(`${title}: ${r.name}`, r.mrf_ids)}>
             <div className="flex justify-between"><span className="truncate pr-2">{r.name}</span><span className="font-medium">{r.value}</span></div>
-            <div className="h-1.5 rounded bg-muted"><div className="h-1.5 rounded bg-blue-600" style={{ width: `${(r.value / max) * 100}%` }} /></div>
+            <div className="h-1.5 rounded bg-muted"><div className="h-1.5 rounded bg-primary" style={{ width: `${(r.value / max) * 100}%` }} /></div>
           </button>
         ))}
       </CardContent></Card>
@@ -229,12 +229,12 @@ export default function MrfDashboard({ onOpen, refreshKey = 0 }) {
                           <td key={key} className="px-2 py-1 min-w-[72px]">
                             <button type="button" className="w-full text-left rounded hover:bg-muted" disabled={!m[key]} onClick={() => pickStage({ index, label: data.stage_labels[index].label }, m.id)} title={m.total_cvs ? `${label}: ${m[key]} of ${m.total_cvs}` : label}>
                               <span className={`tabular-nums ${m[key] ? 'font-medium' : 'text-muted-foreground'}`}>{m[key]}</span>
-                              <span className="block h-1 rounded bg-muted mt-0.5"><span className="block h-1 rounded bg-blue-600" style={{ width: `${m.total_cvs ? (m[key] / m.total_cvs) * 100 : 0}%` }} /></span>
+                              <span className="block h-1 rounded bg-muted mt-0.5"><span className="block h-1 rounded bg-primary" style={{ width: `${m.total_cvs ? (m[key] / m.total_cvs) * 100 : 0}%` }} /></span>
                             </button>
                           </td>
                         ))}
                         <td className="px-2 py-2 tabular-nums">{m.remaining} <span className="text-muted-foreground">of {m.positions}</span></td>
-                        <td className="px-2 py-2 min-w-[110px]"><div className="flex items-center gap-1.5"><div className="flex-1 h-1.5 rounded bg-muted"><div className="h-1.5 rounded bg-blue-600" style={{ width: `${m.progress_pct}%` }} /></div><span className="tabular-nums">{m.progress_pct}%</span></div></td>
+                        <td className="px-2 py-2 min-w-[110px]"><div className="flex items-center gap-1.5"><div className="flex-1 h-1.5 rounded bg-muted"><div className="h-1.5 rounded bg-primary" style={{ width: `${m.progress_pct}%` }} /></div><span className="tabular-nums">{m.progress_pct}%</span></div></td>
                         <td className="px-2 py-2 tabular-nums">{dash(m.days_elapsed)}</td><td className={`px-2 py-2 tabular-nums ${m.days_remaining < 0 ? 'text-red-600 font-medium' : ''}`}>{dash(m.days_remaining)}</td>
                         <td className="px-2 py-2"><Sla row={m} /></td>
                       </tr>

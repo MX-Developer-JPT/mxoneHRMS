@@ -268,7 +268,7 @@ export default function InsuranceManagement() {
               <Label className="font-medium">Insurance Card / Policy Document</Label>
               <div className="flex items-center gap-3 mt-2">
                 {form.card_url && !cardFile && (
-                  <a href={form.card_url} target="_blank" rel="noopener noreferrer" className="text-blue-600 text-sm flex items-center gap-1 hover:underline">
+                  <a href={form.card_url} target="_blank" rel="noopener noreferrer" className="text-primary text-sm flex items-center gap-1 hover:underline">
                     <ExternalLink className="w-3 h-3" /> View current
                   </a>
                 )}

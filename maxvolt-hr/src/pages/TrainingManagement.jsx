@@ -112,7 +112,7 @@ export default function TrainingManagement() {
     totalEnrollments: enrollments.length,
   };
 
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin" /></div>;
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-4 border-blue-200 border-t-primary rounded-full animate-spin" /></div>;
 
   return (
     <div className="p-4 md:p-6 max-w-7xl mx-auto">
@@ -121,7 +121,7 @@ export default function TrainingManagement() {
           <h1 className="text-2xl font-bold text-gray-900">Training Management</h1>
           <p className="text-gray-500 text-sm mt-1">Create and manage employee training programs</p>
         </div>
-        <Button onClick={openCreate} className="bg-blue-600 hover:bg-blue-700">
+        <Button onClick={openCreate} className="bg-primary hover:bg-primary/90">
           <Plus className="w-4 h-4 mr-2" /> New Program
         </Button>
       </div>
@@ -129,7 +129,7 @@ export default function TrainingManagement() {
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         {[
-          { label: 'Total Programs', value: stats.total, color: 'text-blue-600' },
+          { label: 'Total Programs', value: stats.total, color: 'text-primary' },
           { label: 'Published', value: stats.published, color: 'text-green-600' },
           { label: 'Total Sessions', value: stats.totalSessions, color: 'text-purple-600' },
           { label: 'Enrollments', value: stats.totalEnrollments, color: 'text-orange-600' },
@@ -193,7 +193,7 @@ export default function TrainingManagement() {
                 </Link>
                 <Button size="sm" variant="outline" className="text-xs" onClick={() => openEdit(prog)}><Edit className="w-3 h-3 mr-1" />Edit</Button>
                 {prog.status === 'draft' && (
-                  <Button size="sm" className="text-xs bg-green-600 hover:bg-green-700" onClick={() => publishProgram(prog)}>Publish</Button>
+                  <Button size="sm" className="text-xs bg-green-600 hover:bg-green-600 hover:brightness-95" onClick={() => publishProgram(prog)}>Publish</Button>
                 )}
                 {prog.status !== 'archived' && (
                   <Button size="sm" variant="ghost" className="text-xs text-red-500 hover:text-red-700" onClick={() => archiveProgram(prog)}><Archive className="w-3 h-3 mr-1" />Archive</Button>
@@ -220,11 +220,11 @@ export default function TrainingManagement() {
             </div>
             <div>
               <label className="text-sm font-medium text-gray-700">Objective *</label>
-              <textarea value={form.objective} onChange={e => setForm({ ...form, objective: e.target.value })} placeholder="What will participants learn?" rows={2} className="mt-1 w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <textarea value={form.objective} onChange={e => setForm({ ...form, objective: e.target.value })} placeholder="What will participants learn?" rows={2} className="mt-1 w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring" />
             </div>
             <div>
               <label className="text-sm font-medium text-gray-700">Description</label>
-              <textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Detailed description" rows={2} className="mt-1 w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Detailed description" rows={2} className="mt-1 w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -286,7 +286,7 @@ export default function TrainingManagement() {
             </div>
             <div className="flex justify-end gap-3 pt-2">
               <Button variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
-              <Button onClick={saveProgram} disabled={saving || !form.title || !form.objective} className="bg-blue-600 hover:bg-blue-700">
+              <Button onClick={saveProgram} disabled={saving || !form.title || !form.objective} className="bg-primary hover:bg-primary/90">
                 {saving ? 'Saving...' : editProgram ? 'Update' : 'Create'}
               </Button>
             </div>

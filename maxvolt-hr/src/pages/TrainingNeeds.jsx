@@ -98,7 +98,7 @@ export default function TrainingNeeds() {
     high_priority: needs.filter(n => n.priority === 'high').length,
   };
 
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin" /></div>;
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-4 border-blue-200 border-t-primary rounded-full animate-spin" /></div>;
 
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto">
@@ -110,13 +110,13 @@ export default function TrainingNeeds() {
           <h1 className="text-xl font-bold text-gray-900">Training Needs</h1>
           <p className="text-sm text-gray-500">Identify and track skill gaps and training requirements</p>
         </div>
-        <Button onClick={openCreate} className="bg-blue-600 hover:bg-blue-700"><Plus className="w-4 h-4 mr-2" />Add Need</Button>
+        <Button onClick={openCreate} className="bg-primary hover:bg-primary/90"><Plus className="w-4 h-4 mr-2" />Add Need</Button>
       </div>
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         {[
-          { label: 'Open', value: stats.open, color: 'text-blue-600' },
+          { label: 'Open', value: stats.open, color: 'text-primary' },
           { label: 'In Review', value: stats.in_review, color: 'text-yellow-600' },
           { label: 'Addressed', value: stats.addressed, color: 'text-green-600' },
           { label: 'High Priority', value: stats.high_priority, color: 'text-red-600' },
@@ -176,7 +176,7 @@ export default function TrainingNeeds() {
                     <Button size="sm" variant="outline" className="text-xs text-yellow-600 border-yellow-300" onClick={() => updateStatus(need, 'in_review')}>Review</Button>
                   )}
                   {(isHR || isManagement) && need.status === 'in_review' && (
-                    <Button size="sm" className="text-xs bg-green-600 hover:bg-green-700" onClick={() => updateStatus(need, 'addressed')}>Address</Button>
+                    <Button size="sm" className="text-xs bg-green-600 hover:bg-green-600 hover:brightness-95" onClick={() => updateStatus(need, 'addressed')}>Address</Button>
                   )}
                   {need.status !== 'closed' && (
                     <Button size="sm" variant="ghost" className="text-xs text-gray-400" onClick={() => updateStatus(need, 'closed')}>Close</Button>
@@ -198,7 +198,7 @@ export default function TrainingNeeds() {
           <div className="space-y-3 mt-2">
             <div>
               <label className="text-sm font-medium">Description *</label>
-              <textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Describe the training need..." rows={3} className="mt-1 w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Describe the training need..." rows={3} className="mt-1 w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -293,7 +293,7 @@ export default function TrainingNeeds() {
             </div>
             <div className="flex justify-end gap-3 pt-1">
               <Button variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
-              <Button onClick={saveNeed} disabled={saving || !form.description} className="bg-blue-600 hover:bg-blue-700">{saving ? 'Saving...' : editNeed ? 'Update' : 'Create'}</Button>
+              <Button onClick={saveNeed} disabled={saving || !form.description} className="bg-primary hover:bg-primary/90">{saving ? 'Saving...' : editNeed ? 'Update' : 'Create'}</Button>
             </div>
           </div>
         </DialogContent>

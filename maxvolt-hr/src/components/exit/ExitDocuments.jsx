@@ -48,7 +48,7 @@ export default function ExitDocuments({ exit, name, canEmail = false }) {
       <div className="border rounded-lg divide-y">
         {docs.documents.map(d => (
           <div key={d.type} className="flex items-center justify-between gap-3 p-3">
-            <div className="min-w-0"><div className="flex items-center gap-2 text-sm"><FileText className="w-4 h-4 text-blue-500" />{d.title}{d.generated > 0 && <Badge variant="outline" className="text-[10px]">issued {d.generated}×</Badge>}</div>
+            <div className="min-w-0"><div className="flex items-center gap-2 text-sm"><FileText className="w-4 h-4 text-primary" />{d.title}{d.generated > 0 && <Badge variant="outline" className="text-[10px]">issued {d.generated}×</Badge>}</div>
               {!d.available && <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1"><Lock className="w-3 h-3" />{d.reason}</p>}</div>
             <div className="flex gap-2 shrink-0">
               {canEmail && <Button size="sm" variant="outline" disabled={!d.available} onClick={() => setSending(d)}><Mail className="w-3 h-3 mr-1" />Email</Button>}

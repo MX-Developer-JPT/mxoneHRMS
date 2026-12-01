@@ -78,7 +78,7 @@ export default function NightShiftManagement() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-              <Moon className="w-6 h-6 text-indigo-600" /> Night Shift Management
+              <Moon className="w-6 h-6 text-primary" /> Night Shift Management
             </h1>
             <p className="text-gray-500 text-sm mt-1">
               Live status for every employee on an overnight shift{asOf ? ` — updated ${safeTime(asOf)}` : ''}
@@ -106,7 +106,7 @@ export default function NightShiftManagement() {
             .map(s => (
               <Card
                 key={s.key}
-                className={`cursor-pointer hover:shadow-md transition-shadow ${statusFilter === s.key ? 'ring-2 ring-indigo-400' : ''}`}
+                className={`cursor-pointer hover:shadow-md transition-shadow ${statusFilter === s.key ? 'ring-2 ring-ring' : ''}`}
                 onClick={() => setStatusFilter(prev => prev === s.key ? 'all' : s.key)}
               >
                 <CardContent className="p-3 text-center">

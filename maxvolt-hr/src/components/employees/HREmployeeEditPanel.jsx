@@ -73,9 +73,9 @@ export default function HREmployeeEditPanel({ employee, onClose, onSave }) {
             <button
               type="button"
               onClick={() => setData(p => ({ ...p, wfh_eligible: !p.wfh_eligible }))}
-              className={`flex items-center gap-3 px-4 py-3 rounded-lg border-2 w-full transition-all ${data.wfh_eligible ? 'border-blue-500 bg-blue-50 text-blue-800' : 'border-gray-200 bg-gray-50 text-gray-500'}`}
+              className={`flex items-center gap-3 px-4 py-3 rounded-lg border-2 w-full transition-all ${data.wfh_eligible ? 'border-primary bg-blue-50 text-blue-800' : 'border-gray-200 bg-gray-50 text-gray-500'}`}
             >
-              <div className={`relative w-10 h-5 rounded-full transition-colors ${data.wfh_eligible ? 'bg-blue-500' : 'bg-gray-300'}`}>
+              <div className={`relative w-10 h-5 rounded-full transition-colors ${data.wfh_eligible ? 'bg-primary' : 'bg-gray-300'}`}>
                 <div className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${data.wfh_eligible ? 'translate-x-5' : ''}`} />
               </div>
               <Home className="w-4 h-4" />

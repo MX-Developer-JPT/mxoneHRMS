@@ -338,7 +338,7 @@ export default function ShiftManagement() {
               <DialogContent className="max-w-xl">
                 <DialogHeader>
                   <DialogTitle className="flex items-center gap-2">
-                    <Building2 className="w-5 h-5 text-blue-600" />
+                    <Building2 className="w-5 h-5 text-primary" />
                     Assign Shift by Department
                   </DialogTitle>
                 </DialogHeader>
@@ -381,7 +381,7 @@ export default function ShiftManagement() {
                   <div className="flex justify-end gap-2 pt-2 border-t">
                     <Button variant="outline" onClick={() => setShowDeptDialog(false)}>Cancel</Button>
                     <Button
-                      className="bg-blue-600 hover:bg-blue-700"
+                      className="bg-primary hover:bg-primary/90"
                       onClick={handleAssignByDepartment}
                       disabled={deptAssigning || Object.values(deptAssignments).every(v => !v)}
                     >
@@ -444,7 +444,7 @@ export default function ShiftManagement() {
                         </table>
                       </div>
                       <div className="text-xs text-gray-500">Available shifts: {shifts.map(s => s.name).join(', ')}</div>
-                      <Button className="w-full bg-green-600 hover:bg-green-700" onClick={handleImportShifts} disabled={importing}>
+                      <Button className="w-full bg-green-600 hover:bg-green-600 hover:brightness-95" onClick={handleImportShifts} disabled={importing}>
                         {importing ? 'Importing…' : `Assign Shifts for ${importRows.length} Employees`}
                       </Button>
                     </div>
@@ -522,7 +522,7 @@ export default function ShiftManagement() {
                         supported: attendance/late/overtime/gate-pass calculations all
                         correctly anchor the shift's end to the day AFTER it started. */}
                     {formData.start_time && formData.end_time && formData.end_time <= formData.start_time && (
-                      <p className="text-xs text-indigo-600 mt-1">Overnight shift — ends at {formData.end_time} the following day.</p>
+                      <p className="text-xs text-primary mt-1">Overnight shift — ends at {formData.end_time} the following day.</p>
                     )}
                   </div>
                   <div>
@@ -581,7 +581,7 @@ export default function ShiftManagement() {
                   <p className="text-sm text-gray-600">Grace Period: <strong>{shift.grace_period_minutes} mins</strong></p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Users className="w-4 h-4 text-blue-600" />
+                  <Users className="w-4 h-4 text-primary" />
                   <span className="text-sm">{getEmployeeCountForShift(shift.id)} employees</span>
                 </div>
               </CardContent>
@@ -605,7 +605,7 @@ export default function ShiftManagement() {
                   <div className="flex-1">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                        <span className="text-blue-600 font-semibold">
+                        <span className="text-primary font-semibold">
                           {(emp.display_name || emp.user?.full_name)?.charAt(0).toUpperCase()}
                         </span>
                       </div>
@@ -643,7 +643,7 @@ export default function ShiftManagement() {
                       <Button
                         size="sm"
                         variant={emp.is_shift_manager ? 'default' : 'outline'}
-                        className={emp.is_shift_manager ? 'bg-indigo-600 hover:bg-indigo-700' : ''}
+                        className={emp.is_shift_manager ? 'bg-primary hover:bg-primary/90' : ''}
                         onClick={() => toggleShiftManager(emp)}
                         title={`${emp.is_shift_manager ? 'Revoke' : 'Grant'} shift-management rights for ${emp.department || 'their department'}`}
                       >

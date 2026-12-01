@@ -42,7 +42,7 @@ function OfferLetterPanel() {
           <Users className="w-4 h-4 text-orange-500" />
           <div><p className="font-semibold text-gray-800">Candidate offer letters</p><p className="text-xs text-gray-500">Salary break-up, preview, dispatch and history are on the Offer Letters page.</p></div>
         </div>
-        <Button asChild className="bg-orange-500 hover:bg-orange-600 text-white"><Link to="/OfferLetters">Create offer letter</Link></Button>
+        <Button asChild className="bg-primary hover:bg-primary/90 text-primary-foreground"><Link to="/OfferLetters">Create offer letter</Link></Button>
       </CardContent>
     </Card>
   );
@@ -76,7 +76,7 @@ function LetterHistoryPanel() {
       <CardContent className="p-5 space-y-4">
         <div className="flex items-center gap-2 flex-wrap justify-between">
           <div className="flex items-center gap-2">
-            <History className="w-4 h-4 text-indigo-600" />
+            <History className="w-4 h-4 text-primary" />
             <span className="font-semibold text-gray-800">Generated Letters Record</span>
             <span className="text-xs text-gray-400">({letters.length})</span>
           </div>
@@ -128,12 +128,12 @@ function LetterHistoryPanel() {
                     </td>
                     <td className="px-3 py-2">
                       {l.performance_review_id
-                        ? <span className="inline-flex items-center gap-1 text-indigo-600"><Link2 className="w-3 h-3" /> Linked</span>
+                        ? <span className="inline-flex items-center gap-1 text-primary"><Link2 className="w-3 h-3" /> Linked</span>
                         : <span className="text-gray-300">—</span>}
                     </td>
                     <td className="px-3 py-2 text-right">
                       {l.document_url
-                        ? <a href={l.document_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline"><ExternalLink className="w-3 h-3" /> View</a>
+                        ? <a href={l.document_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><ExternalLink className="w-3 h-3" /> View</a>
                         : <span className="text-gray-300">—</span>}
                     </td>
                   </tr>
@@ -502,7 +502,7 @@ export default function LetterGenerator() {
     <div className="p-6 space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-          <FileSignature className="w-6 h-6 text-indigo-600" /> AI Letter Generator
+          <FileSignature className="w-6 h-6 text-primary" /> AI Letter Generator
         </h1>
         <p className="text-gray-500 text-sm mt-1">Draft HR letters in seconds — pre-filled from employee data, editable, and print-ready on company letterhead.</p>
       </div>
@@ -533,7 +533,7 @@ export default function LetterGenerator() {
                 <Label>Employee</Label>
                 {selectedEmp ? (
                   <div className="mt-1 flex items-center gap-3 border rounded-lg p-2.5 bg-gray-50">
-                    <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-xs font-bold">
+                    <div className="w-9 h-9 rounded-full gold-fill flex items-center justify-center  text-xs font-bold">
                       {initials(selectedEmp.display_name)}
                     </div>
                     <div className="flex-1 min-w-0">
@@ -554,7 +554,7 @@ export default function LetterGenerator() {
                         : filtered.map(e => (
                           <button key={e.user_id} onClick={() => setSelectedEmp(e)}
                             className="w-full flex items-center gap-3 p-2.5 hover:bg-indigo-50 text-left transition-colors">
-                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+                            <div className="w-8 h-8 rounded-full gold-fill flex items-center justify-center  text-xs font-bold flex-shrink-0">
                               {initials(e.display_name)}
                             </div>
                             <div className="min-w-0">
@@ -574,7 +574,7 @@ export default function LetterGenerator() {
                 <div className="mt-1.5 grid grid-cols-2 gap-2">
                   {LETTER_TYPES.map(t => (
                     <button key={t.key} onClick={() => { setLetterType(t.key); setExtra({}); setCtcOverride({}); }}
-                      className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs text-left transition-all ${letterType === t.key ? 'bg-indigo-600 text-white border-transparent shadow' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>
+                      className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs text-left transition-all ${letterType === t.key ? 'bg-primary text-primary-foreground border-transparent shadow' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>
                       <FileText className="w-3.5 h-3.5 flex-shrink-0" /> {t.label}
                     </button>
                   ))}
@@ -601,7 +601,7 @@ export default function LetterGenerator() {
               <div>
                 <div className="flex items-center justify-between">
                   <Label className="text-xs">Authorised Signatory</Label>
-                  {canEditSignatories && <button type="button" className="text-xs text-indigo-600" onClick={() => setManageSignatories(true)}>Signatories…</button>}
+                  {canEditSignatories && <button type="button" className="text-xs text-primary" onClick={() => setManageSignatories(true)}>Signatories…</button>}
                 </div>
                 <div className="mt-1">
                   <MobileSelect
@@ -651,7 +651,7 @@ export default function LetterGenerator() {
               </div>
 
               <Button onClick={generate} disabled={generating || !selectedEmp || !letterType}
-                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white">
+                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground">
                 {generating ? <><RefreshCw className="w-4 h-4 mr-2 animate-spin" /> Generating…</> : <><Sparkles className="w-4 h-4 mr-2" /> Generate Letter</>}
               </Button>
             </CardContent>
@@ -677,21 +677,21 @@ export default function LetterGenerator() {
                       </Button>
                       <Button size="sm" variant="outline" onClick={copyLetter}><Copy className="w-3.5 h-3.5 mr-1" /> Copy</Button>
                       <Button size="sm" onClick={saveToDocuments} disabled={saving || saved}
-                        className={saved ? 'bg-green-600 hover:bg-green-600 text-white' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}>
+                        className={saved ? 'bg-green-600 hover:bg-green-600 text-white' : 'bg-emerald-600 hover:bg-emerald-600 hover:brightness-95 text-white'}>
                         {saving ? <RefreshCw className="w-3.5 h-3.5 mr-1 animate-spin" /> : saved ? <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> : <Save className="w-3.5 h-3.5 mr-1" />}
                         {saved ? 'Saved' : 'Save to Docs'}
                       </Button>
                       <Button size="sm" onClick={() => setSendOpen(true)} disabled={approveSending || approveSent}
-                        className={approveSent ? 'bg-green-700 hover:bg-green-700 text-white' : 'bg-blue-600 hover:bg-blue-700 text-white'}>
+                        className={approveSent ? 'bg-green-600 hover:bg-green-600 hover:brightness-95 text-white' : 'bg-primary hover:bg-primary/90 text-primary-foreground'}>
                         {approveSending ? <RefreshCw className="w-3.5 h-3.5 mr-1 animate-spin" /> : approveSent ? <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> : <Send className="w-3.5 h-3.5 mr-1" />}
                         {approveSent ? 'Sent' : 'Approve & Send'}
                       </Button>
-                      <Button size="sm" onClick={printLetter} className="bg-indigo-600 hover:bg-indigo-700 text-white">
+                      <Button size="sm" onClick={printLetter} className="bg-primary hover:bg-primary/90 text-primary-foreground">
                         <Printer className="w-3.5 h-3.5 mr-1" /> Print / PDF
                       </Button>
                       {SALARY_UPDATING_TYPES.includes(letterType) && (
                         <Button size="sm" onClick={updateSalaryStructure} disabled={updatingStructure || structureUpdated}
-                          className={structureUpdated ? 'bg-green-700 hover:bg-green-700 text-white' : 'bg-amber-600 hover:bg-amber-700 text-white'}
+                          className={structureUpdated ? 'bg-green-600 hover:bg-green-600 hover:brightness-95 text-white' : 'bg-amber-600 hover:bg-amber-600 hover:brightness-95 text-white'}
                           title="Creates a new active Salary Structure version for this employee using the revised CTC — review the numbers before confirming.">
                           {updatingStructure ? <RefreshCw className="w-3.5 h-3.5 mr-1 animate-spin" /> : structureUpdated ? <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> : <TrendingUp className="w-3.5 h-3.5 mr-1" />}
                           {structureUpdated ? 'Salary Structure Updated' : 'Update Salary Structure'}
@@ -707,7 +707,7 @@ export default function LetterGenerator() {
                         contentEditable
                         suppressContentEditableWarning
                         dangerouslySetInnerHTML={{ __html: letter }}
-                        className="border rounded-lg p-6 bg-white h-[55vh] overflow-y-auto focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                        className="border rounded-lg p-6 bg-white h-[55vh] overflow-y-auto focus:outline-none focus:ring-2 focus:ring-ring"
                       />
                     ) : (
                       <Textarea value={editText} onChange={e => setEditText(e.target.value)} className="font-mono text-xs h-[55vh]" placeholder="Edit letter content as plain text..." />
@@ -744,7 +744,7 @@ export default function LetterGenerator() {
                           </div>
                         ))}
                       </div>
-                      <Button size="sm" onClick={applyPlaceholders} className="bg-amber-600 hover:bg-amber-700 text-white">
+                      <Button size="sm" onClick={applyPlaceholders} className="bg-amber-600 hover:bg-amber-600 hover:brightness-95 text-white">
                         Apply
                       </Button>
                     </div>

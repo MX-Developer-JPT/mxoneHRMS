@@ -576,7 +576,7 @@ export default function SalaryStructureManagement() {
             <Button variant="outline" onClick={() => { setShowImportDialog(true); setImportRows([]); setImportResult(null); }}>
               <Upload className="w-4 h-4 mr-2" /> Import from Excel
             </Button>
-            <Button className="bg-blue-600 hover:bg-blue-700" onClick={handleOpenCreate}>
+            <Button className="bg-primary hover:bg-primary/90" onClick={handleOpenCreate}>
               <Plus className="w-4 h-4 mr-2" /> Create Salary Structure
             </Button>
           </div>
@@ -585,8 +585,8 @@ export default function SalaryStructureManagement() {
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <Card><CardContent className="p-4 flex items-center gap-3">
-            <div className="p-3 bg-blue-100 rounded-full"><DollarSign className="w-5 h-5 text-blue-600" /></div>
-            <div><p className="text-xs text-gray-500">Total Annual CTC</p><p className="text-lg font-bold text-blue-600">₹{(totalCTC / 100000).toFixed(1)}L</p></div>
+            <div className="p-3 bg-blue-100 rounded-full"><DollarSign className="w-5 h-5 text-primary" /></div>
+            <div><p className="text-xs text-gray-500">Total Annual CTC</p><p className="text-lg font-bold text-primary">₹{(totalCTC / 100000).toFixed(1)}L</p></div>
           </CardContent></Card>
           <Card><CardContent className="p-4 flex items-center gap-3">
             <div className="p-3 bg-green-100 rounded-full"><Users className="w-5 h-5 text-green-600" /></div>
@@ -641,7 +641,7 @@ export default function SalaryStructureManagement() {
                     <div className="flex flex-wrap justify-between items-start gap-4 p-4 bg-white hover:bg-gray-50 transition-colors">
                       <div className="flex items-center gap-3">
                         <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center">
-                          <span className="text-blue-700 font-bold text-lg">{(emp?.display_name || emp?.user?.full_name)?.charAt(0).toUpperCase()}</span>
+                          <span className="text-primary font-bold text-lg">{(emp?.display_name || emp?.user?.full_name)?.charAt(0).toUpperCase()}</span>
                         </div>
                         <div>
                           <p className="font-semibold text-lg">{emp?.display_name || emp?.user?.full_name}</p>
@@ -651,7 +651,7 @@ export default function SalaryStructureManagement() {
                       </div>
                       <div className="flex items-center gap-3 flex-wrap">
                         <div className="text-right">
-                          <p className="text-2xl font-bold text-blue-600">₹{(structure.ctc || 0).toLocaleString('en-IN')}</p>
+                          <p className="text-2xl font-bold text-primary">₹{(structure.ctc || 0).toLocaleString('en-IN')}</p>
                           <p className="text-xs text-gray-500">Annual CTC</p>
                           <p className="text-sm font-semibold text-green-600">Net: ₹{netM.toLocaleString('en-IN')}/mo</p>
                         </div>
@@ -679,7 +679,7 @@ export default function SalaryStructureManagement() {
                         ].map(({ label, val, highlight }) => (
                         <div key={label} className={`p-2 text-center text-sm ${highlight ? 'bg-blue-50' : 'bg-white'}`}>
                           <p className="text-xs text-gray-500">{label}</p>
-                          <p className={`font-semibold ${highlight ? 'text-blue-700' : ''}`}>₹{Math.round(val).toLocaleString('en-IN')}</p>
+                          <p className={`font-semibold ${highlight ? 'text-primary' : ''}`}>₹{Math.round(val).toLocaleString('en-IN')}</p>
                         </div>
                       ))}
                     </div>
@@ -829,7 +829,7 @@ export default function SalaryStructureManagement() {
                         </div>
                       ))}
                       <div className="md:col-span-3 p-3 bg-gray-50 rounded-lg border border-gray-200">
-                        <p className="text-sm font-semibold text-gray-700 mb-1">Gross Monthly: <span className="text-blue-700">₹{fmt(computed.grossMonthly)}</span></p>
+                        <p className="text-sm font-semibold text-gray-700 mb-1">Gross Monthly: <span className="text-primary">₹{fmt(computed.grossMonthly)}</span></p>
                         <p className="text-xs text-gray-500">
                           ✓ PF Applicable (All employees){computed.isESIApplicable ? ' · ✓ ESI Applicable (Basic ≤ ₹21,000)' : ''}
                         </p>
@@ -965,7 +965,7 @@ export default function SalaryStructureManagement() {
 
             <div className="flex gap-3 justify-end">
               <Button variant="outline" onClick={() => setShowDialog(false)}>Cancel</Button>
-              <Button className="bg-green-600 hover:bg-green-700 px-8" onClick={handleSave}>
+              <Button className="bg-green-600 hover:bg-green-600 hover:brightness-95 px-8" onClick={handleSave}>
                 {editingStructure ? 'Save Revision' : 'Create Structure'}
               </Button>
             </div>
@@ -1023,7 +1023,7 @@ export default function SalaryStructureManagement() {
                           <td className="px-3 py-1.5 text-right">₹{Number(r.provident_fund||0).toLocaleString('en-IN')}</td>
                           <td className="px-3 py-1.5 text-right">₹{Number((r.ctc_bonus||0) || (r.vpp_deduction||0)).toLocaleString('en-IN')}</td>
                           <td className="px-3 py-1.5 text-right">₹{Number(r.esi_employer||0).toLocaleString('en-IN')}</td>
-                          <td className="px-3 py-1.5 text-right font-semibold text-blue-700">₹{Number(r.total_ctc||0).toLocaleString('en-IN')}</td>
+                          <td className="px-3 py-1.5 text-right font-semibold text-primary">₹{Number(r.total_ctc||0).toLocaleString('en-IN')}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1060,7 +1060,7 @@ export default function SalaryStructureManagement() {
               <Button variant="outline" onClick={() => setShowImportDialog(false)}>Close</Button>
               {importRows.length > 0 && !importResult && (
                 <Button
-                  className="bg-green-600 hover:bg-green-700"
+                  className="bg-green-600 hover:bg-green-600 hover:brightness-95"
                   onClick={handleImport}
                   disabled={importing}
                 >

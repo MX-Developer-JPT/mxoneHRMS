@@ -150,7 +150,7 @@ export default function ResignationForm({ user, employee, onClose, onSubmitted }
 
             {/* Notice period info */}
             <div className={`rounded-lg p-3 text-sm flex items-start gap-2 ${noticeDaysShort > 0 ? 'bg-orange-50 border border-orange-200' : 'bg-blue-50 border border-blue-200'}`}>
-              <Info className={`w-4 h-4 mt-0.5 flex-shrink-0 ${noticeDaysShort > 0 ? 'text-orange-500' : 'text-blue-500'}`} />
+              <Info className={`w-4 h-4 mt-0.5 flex-shrink-0 ${noticeDaysShort > 0 ? 'text-orange-500' : 'text-primary'}`} />
               <div>
                 <p className="font-medium">Notice Period: {noticeDays} days{policy?.notice_source ? ` (${policy.notice_source})` : ''}</p>
                 {policy && <p className="text-gray-600">Standard last working day: {policy.standard_last_day}</p>}
@@ -236,7 +236,7 @@ export default function ResignationForm({ user, employee, onClose, onSubmitted }
             <div className="flex gap-3 pt-2">
               <Button variant="outline" onClick={onClose} className="flex-1">Cancel</Button>
               <Button variant="outline" onClick={saveDraft} className="flex-1">Save draft</Button>
-              <Button onClick={() => setStep(2)} className="flex-1 bg-red-600 hover:bg-red-700">
+              <Button onClick={() => setStep(2)} className="flex-1 bg-red-600 hover:bg-red-600 hover:brightness-95">
                 Review & Submit →
               </Button>
             </div>
@@ -277,7 +277,7 @@ export default function ResignationForm({ user, employee, onClose, onSubmitted }
 
             <div className="flex gap-3">
               <Button variant="outline" onClick={() => setStep(1)} className="flex-1">← Edit</Button>
-              <Button onClick={handleSubmit} disabled={saving} className="flex-1 bg-red-600 hover:bg-red-700">
+              <Button onClick={handleSubmit} disabled={saving} className="flex-1 bg-red-600 hover:bg-red-600 hover:brightness-95">
                 {saving ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Submitting...</> : 'Confirm & Submit Resignation'}
               </Button>
             </div>

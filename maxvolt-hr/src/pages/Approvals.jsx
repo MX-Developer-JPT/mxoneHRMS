@@ -399,7 +399,7 @@ export default function Approvals() {
             </TabsTrigger>
             <TabsTrigger value="regularisations" className="flex items-center gap-1.5">
               <RotateCcw className="w-4 h-4" />
-              Regularisation {regularisations.length > 0 && <Badge className="bg-blue-500 text-white h-4 min-w-4 px-1 text-xs">{regularisations.length}</Badge>}
+              Regularisation {regularisations.length > 0 && <Badge className="bg-primary text-white h-4 min-w-4 px-1 text-xs">{regularisations.length}</Badge>}
             </TabsTrigger>
             <TabsTrigger value="reimbursements" className="flex items-center gap-1.5">
               <DollarSign className="w-4 h-4" />
@@ -432,7 +432,7 @@ export default function Approvals() {
                             <p className="text-xs text-muted-foreground mt-1">{gp.created_date ? safeDate(gp.created_date, 'dd MMM yyyy h:mm a') : ''}</p>
                           </div>
                           <div className="flex gap-2">
-                            <Button onClick={() => handleGatePassAction(gp.id, 'approve')} size="sm" className="bg-green-600 hover:bg-green-700" disabled={processing[gp.id]}>
+                            <Button onClick={() => handleGatePassAction(gp.id, 'approve')} size="sm" className="bg-green-600 hover:bg-green-600 hover:brightness-95" disabled={processing[gp.id]}>
                               <Check className="w-4 h-4 mr-1" /> Approve
                             </Button>
                             <Button onClick={() => handleGatePassAction(gp.id, 'reject')} size="sm" variant="destructive" disabled={processing[gp.id]}>
@@ -492,7 +492,7 @@ export default function Approvals() {
                             <Badge className="bg-gray-100 text-gray-600">Awaiting Manager Approval</Badge>
                           ) : (
                             <div className="flex gap-2">
-                              <Button onClick={() => handleRegAction(reg.id, 'approve')} size="sm" className="bg-green-600 hover:bg-green-700" disabled={processing[reg.id]}>
+                              <Button onClick={() => handleRegAction(reg.id, 'approve')} size="sm" className="bg-green-600 hover:bg-green-600 hover:brightness-95" disabled={processing[reg.id]}>
                                 <Check className="w-4 h-4 mr-1" /> {(isHR || isManagementScoped) ? 'HR Approve' : 'Approve'}
                               </Button>
                               <Button onClick={() => handleRegAction(reg.id, 'reject')} size="sm" variant="destructive" disabled={processing[reg.id]}>
@@ -536,7 +536,7 @@ export default function Approvals() {
                             </div>
                             {step.can ? (
                               <div className="flex gap-2">
-                                <Button onClick={() => handleLeaveApproval(leave.id, 'approved')} disabled={processing[leave.id]} size="sm" className="bg-green-600 hover:bg-green-700">
+                                <Button onClick={() => handleLeaveApproval(leave.id, 'approved')} disabled={processing[leave.id]} size="sm" className="bg-green-600 hover:bg-green-600 hover:brightness-95">
                                   <Check className="w-4 h-4 mr-1" /> Approve
                                 </Button>
                                 <Button onClick={() => handleLeaveApproval(leave.id, 'rejected')} disabled={processing[leave.id]} size="sm" variant="destructive">
@@ -595,7 +595,7 @@ export default function Approvals() {
                                   <p className="font-semibold">{emp?.display_name || '—'}</p>
                                   <p className="text-sm text-muted-foreground">{emp?.designation} · {emp?.department} · {emp?.employee_code}</p>
                                 </div>
-                                <p className="text-2xl font-bold text-blue-600 shrink-0">₹{reimb.amount?.toLocaleString()}</p>
+                                <p className="text-2xl font-bold text-primary shrink-0">₹{reimb.amount?.toLocaleString()}</p>
                               </div>
                               <p className="text-sm capitalize font-medium">{reimb.expense_type?.replace(/_/g, ' ')}</p>
                               <p className="text-sm text-muted-foreground">{reimb.expense_date ? safeDate(reimb.expense_date, 'MMM d, yyyy') : ''}</p>
@@ -618,7 +618,7 @@ export default function Approvals() {
                               <Badge className="bg-gray-100 text-gray-600 shrink-0">Awaiting Manager Approval</Badge>
                             ) : (
                               <div className="flex gap-2">
-                                <Button onClick={() => handleReimbursementApproval(reimb.id, 'approve')} disabled={processing[reimb.id]} size="sm" className="bg-green-600 hover:bg-green-700">
+                                <Button onClick={() => handleReimbursementApproval(reimb.id, 'approve')} disabled={processing[reimb.id]} size="sm" className="bg-green-600 hover:bg-green-600 hover:brightness-95">
                                   <Check className="w-4 h-4 mr-1" /> {isHR ? 'Final Approve' : 'Approve'}
                                 </Button>
                                 <Button onClick={() => handleReimbursementApproval(reimb.id, 'reject')} disabled={processing[reimb.id]} size="sm" variant="destructive">
@@ -670,7 +670,7 @@ export default function Approvals() {
                                       <p className="font-medium">{emp?.full_name || 'Unknown'}</p>
                                       <p className="text-sm text-muted-foreground">{emp?.designation} · {emp?.department} · {emp?.employee_code}</p>
                                     </div>
-                                    <p className="text-2xl font-bold text-blue-600">₹{reimb.amount?.toLocaleString()}</p>
+                                    <p className="text-2xl font-bold text-primary">₹{reimb.amount?.toLocaleString()}</p>
                                   </div>
                                   <p className="text-sm capitalize font-medium mt-1">{reimb.expense_type?.replace(/_/g, ' ')}</p>
                                   <p className="text-sm text-muted-foreground">{reimb.expense_date ? safeDate(reimb.expense_date, 'MMM d, yyyy') : ''}</p>

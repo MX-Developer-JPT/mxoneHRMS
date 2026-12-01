@@ -128,7 +128,7 @@ export default function GoalAssignForm({ employees, users, reviewCycles, onSave,
           )}
 
           <div className="flex gap-3 pt-2">
-            <Button type="submit" disabled={saving || !form.employee_user_id || !form.title} className="bg-blue-600 hover:bg-blue-700 text-white">
+            <Button type="submit" disabled={saving || !form.employee_user_id || !form.title} className="bg-primary hover:bg-primary/90 text-primary-foreground">
               {saving ? 'Assigning...' : 'Assign Goal'}
             </Button>
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>

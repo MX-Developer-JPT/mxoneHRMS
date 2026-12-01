@@ -32,7 +32,7 @@ export function EmployeeMultiSelect({ emps, value = [], onChange }) {
     <div className="rounded-md border bg-white">
       <div className="flex items-center gap-2 p-2 border-b">
         <input className="h-8 flex-1 rounded border px-2 text-sm" placeholder="Search name, code, department…" value={q} onChange={e => setQ(e.target.value)} />
-        <button type="button" className="text-xs text-blue-700 hover:underline whitespace-nowrap" onClick={() => onChange(allShown ? value.filter(x => !shown.some(e => e.user_id === x)) : [...new Set([...value, ...shown.map(e => e.user_id)])])}>{allShown ? 'Clear shown' : 'Select all shown'}</button>
+        <button type="button" className="text-xs text-primary hover:underline whitespace-nowrap" onClick={() => onChange(allShown ? value.filter(x => !shown.some(e => e.user_id === x)) : [...new Set([...value, ...shown.map(e => e.user_id)])])}>{allShown ? 'Clear shown' : 'Select all shown'}</button>
       </div>
       <div className="max-h-52 overflow-y-auto">
         {shown.length === 0 && <div className="p-3 text-xs text-gray-500">No employees match.</div>}

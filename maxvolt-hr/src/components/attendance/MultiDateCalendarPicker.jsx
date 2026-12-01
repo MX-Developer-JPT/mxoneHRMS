@@ -102,7 +102,7 @@ export default function MultiDateCalendarPicker({
                 onClick={() => toggleDate(day)}
                 title={statusCfg ? `${format(day, 'MMM d')} — ${statusCfg.label}${att?.working_hours > 0 ? ` · ${att.working_hours.toFixed(1)}h` : ''}${att?.regularised ? ' · Regularised' : ''}` : undefined}
                 className={`relative flex flex-col items-center justify-center gap-0.5 text-xs py-1.5 rounded border transition-colors min-h-[38px]
-                  ${isSelected ? 'bg-blue-600 text-white font-semibold border-blue-600 ring-2 ring-blue-300' : ''}
+                  ${isSelected ? 'bg-primary text-primary-foreground font-semibold border-primary ring-2 ring-ring' : ''}
                   ${!isSelected && statusCfg ? statusCfg.color : ''}
                   ${!isSelected && !statusCfg ? 'border-transparent' : ''}
                   ${!isSelected && !isDisabled && !statusCfg ? 'hover:bg-blue-50' : ''}

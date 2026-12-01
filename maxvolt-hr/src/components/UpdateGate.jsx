@@ -42,7 +42,7 @@ export default function UpdateGate() {
         </div>
         <div className="space-y-2">
           {/* an address outside the app: Android hands it to the Play Store */}
-          <Button className="w-full bg-orange-600 hover:bg-orange-700 text-white" onClick={() => { window.location.href = needed.store_url; }}>Update from Play Store</Button>
+          <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => { window.location.href = needed.store_url; }}>Update from Play Store</Button>
           <Button variant="outline" className="w-full" disabled={busy} onClick={() => { setBusy(true); check().finally(() => setBusy(false)); }}>{busy ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : null}I have updated - check again</Button>
         </div>
         <p className="text-xs text-gray-500">If the Play Store shows no update yet, wait a little and try again, or contact HR.</p>

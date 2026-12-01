@@ -301,7 +301,7 @@ export default function AppSettings() {
           shared spacer under-measures on a given device. */}
       <div className="max-w-2xl mx-auto space-y-6 pb-8">
         <div className="flex items-center gap-3">
-          <Settings className="w-7 h-7 text-blue-600" />
+          <Settings className="w-7 h-7 text-primary" />
           <div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">App Settings</h1>
             <p className="text-gray-500 text-sm">Preferences and account management</p>
@@ -325,16 +325,16 @@ export default function AppSettings() {
                     onClick={() => setTheme(t.id)}
                     className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${
                       isActive
-                        ? 'border-blue-600 bg-blue-50 dark:bg-blue-900/30'
+                        ? 'border-primary bg-blue-50 dark:bg-blue-900/30'
                         : 'border-gray-200 dark:border-gray-700 hover:border-gray-300'
                     }`}
                   >
-                    <Icon className={`w-6 h-6 ${isActive ? 'text-blue-600' : 'text-gray-500'}`} />
-                    <span className={`text-sm font-medium ${isActive ? 'text-blue-600' : 'text-gray-600 dark:text-gray-400'}`}>
+                    <Icon className={`w-6 h-6 ${isActive ? 'text-primary' : 'text-gray-500'}`} />
+                    <span className={`text-sm font-medium ${isActive ? 'text-primary' : 'text-gray-600 dark:text-gray-400'}`}>
                       {t.label}
                     </span>
                     {isActive && (
-                      <span className="text-xs text-blue-500 font-medium">Active</span>
+                      <span className="text-xs text-primary font-medium">Active</span>
                     )}
                   </button>
                 );
@@ -347,7 +347,7 @@ export default function AppSettings() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
-              <Bell className="w-4 h-4 text-blue-600" /> Notifications & App
+              <Bell className="w-4 h-4 text-primary" /> Notifications & App
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -370,7 +370,7 @@ export default function AppSettings() {
               <Button size="sm" variant={pushState === 'subscribed' ? 'outline' : 'default'}
                 disabled={pushBusy || pushState === 'unsupported' || pushState === 'denied'}
                 onClick={togglePush}
-                className={pushState === 'subscribed' ? '' : 'bg-blue-600 hover:bg-blue-700'}>
+                className={pushState === 'subscribed' ? '' : 'bg-primary hover:bg-primary/90'}>
                 {pushBusy ? '…' : pushState === 'subscribed' ? 'Turn off' : 'Enable'}
               </Button>
             </div>
@@ -413,7 +413,7 @@ export default function AppSettings() {
             {/* Install */}
             <div className="flex items-center justify-between p-3 border rounded-lg">
               <div className="flex items-center gap-3">
-                <Smartphone className="w-5 h-5 text-indigo-500" />
+                <Smartphone className="w-5 h-5 text-primary" />
                 <div>
                   <p className="text-sm font-medium text-gray-800 dark:text-gray-200">Install app</p>
                   <p className="text-xs text-gray-500">
@@ -434,13 +434,13 @@ export default function AppSettings() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-blue-600" /> Security
+              <KeyRound className="w-4 h-4 text-primary" /> Security
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex items-center justify-between p-3 border rounded-lg">
               <div className="flex items-center gap-3">
-                <KeyRound className="w-5 h-5 text-blue-500" />
+                <KeyRound className="w-5 h-5 text-primary" />
                 <div>
                   <p className="text-sm font-medium text-gray-800 dark:text-gray-200">Change password</p>
                   <p className="text-xs text-gray-500">Use your current password, or verify with an email code if you don't remember it</p>
@@ -491,7 +491,7 @@ export default function AppSettings() {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-blue-600" /> Location Management
+                  <MapPin className="w-4 h-4 text-primary" /> Location Management
                 </CardTitle>
                 <Button size="sm" onClick={() => { setEditingLoc(null); setLocForm({ name: '', address: '', city: '', state: '' }); setShowLocForm(true); }}>
                   <Plus className="w-4 h-4 mr-1" /> Add Location
@@ -543,7 +543,7 @@ export default function AppSettings() {
               rel="noreferrer"
               className="w-full flex items-center gap-3 h-12 px-3 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
             >
-              <ShieldCheck className="w-5 h-5 text-blue-500" />
+              <ShieldCheck className="w-5 h-5 text-primary" />
               <span className="flex-1 text-sm font-medium">Privacy Policy</span>
               <ChevronRight className="w-4 h-4 text-gray-400" />
             </a>
@@ -553,7 +553,7 @@ export default function AppSettings() {
               rel="noreferrer"
               className="w-full flex items-center gap-3 h-12 px-3 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
             >
-              <FileText className="w-5 h-5 text-blue-500" />
+              <FileText className="w-5 h-5 text-primary" />
               <span className="flex-1 text-sm font-medium">Terms of Service</span>
               <ChevronRight className="w-4 h-4 text-gray-400" />
             </a>
@@ -571,7 +571,7 @@ export default function AppSettings() {
               rel="noreferrer"
               className="w-full flex items-center gap-3 h-12 px-3 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
             >
-              <LifeBuoy className="w-5 h-5 text-indigo-500" />
+              <LifeBuoy className="w-5 h-5 text-primary" />
               <span className="flex-1 text-sm font-medium">Contact Support</span>
               <ChevronRight className="w-4 h-4 text-gray-400" />
             </a>
@@ -628,7 +628,7 @@ export default function AppSettings() {
             </div>
             <div className="flex gap-3 justify-end pt-2">
               <Button variant="outline" onClick={() => setShowLocForm(false)}>Cancel</Button>
-              <Button onClick={handleSaveLocation} className="bg-blue-600 hover:bg-blue-700">Save Location</Button>
+              <Button onClick={handleSaveLocation} className="bg-primary hover:bg-primary/90">Save Location</Button>
             </div>
           </div>
         </DialogContent>
@@ -645,7 +645,7 @@ export default function AppSettings() {
             <button
               onClick={() => setPwMethod('current')}
               className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                pwMethod === 'current' ? 'bg-blue-600 text-white' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+                pwMethod === 'current' ? 'bg-primary text-primary-foreground' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
               }`}
             >
               <KeyRound className="w-3.5 h-3.5" /> Current Password
@@ -653,7 +653,7 @@ export default function AppSettings() {
             <button
               onClick={() => setPwMethod('otp')}
               className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                pwMethod === 'otp' ? 'bg-blue-600 text-white' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+                pwMethod === 'otp' ? 'bg-primary text-primary-foreground' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
               }`}
             >
               <Mail className="w-3.5 h-3.5" /> Email Code
@@ -692,7 +692,7 @@ export default function AppSettings() {
               </div>
               <div className="flex gap-3 justify-end pt-2">
                 <Button variant="outline" onClick={() => setShowPwDialog(false)}>Cancel</Button>
-                <Button onClick={handleChangePasswordWithCurrent} disabled={pwSaving} className="bg-blue-600 hover:bg-blue-700">
+                <Button onClick={handleChangePasswordWithCurrent} disabled={pwSaving} className="bg-primary hover:bg-primary/90">
                   {pwSaving ? <><Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> Saving...</> : 'Change Password'}
                 </Button>
               </div>
@@ -706,7 +706,7 @@ export default function AppSettings() {
               </p>
               <div className="flex gap-3 justify-end pt-2">
                 <Button variant="outline" onClick={() => setShowPwDialog(false)}>Cancel</Button>
-                <Button onClick={handleRequestOtp} disabled={otpSending} className="bg-blue-600 hover:bg-blue-700">
+                <Button onClick={handleRequestOtp} disabled={otpSending} className="bg-primary hover:bg-primary/90">
                   {otpSending ? <><Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> Sending...</> : 'Send Code'}
                 </Button>
               </div>
@@ -751,14 +751,14 @@ export default function AppSettings() {
                   type="button"
                   onClick={handleRequestOtp}
                   disabled={otpSending}
-                  className="text-xs text-blue-600 hover:underline disabled:opacity-50"
+                  className="text-xs text-primary hover:underline disabled:opacity-50"
                 >
                   {otpSending ? 'Resending...' : 'Resend code'}
                 </button>
               </div>
               <div className="flex gap-3 justify-end pt-2">
                 <Button variant="outline" onClick={() => setShowPwDialog(false)}>Cancel</Button>
-                <Button onClick={handleVerifyOtpAndChangePassword} disabled={otpVerifying} className="bg-blue-600 hover:bg-blue-700">
+                <Button onClick={handleVerifyOtpAndChangePassword} disabled={otpVerifying} className="bg-primary hover:bg-primary/90">
                   {otpVerifying ? <><Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> Verifying...</> : 'Verify & Change Password'}
                 </Button>
               </div>

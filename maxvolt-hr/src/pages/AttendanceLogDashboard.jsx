@@ -532,7 +532,7 @@ export default function AttendanceLogDashboard() {
             onClick={() => setActiveTab(tab.key)}
             className={`px-5 py-2 text-sm font-medium border-b-2 transition-colors ${
               activeTab === tab.key
-                ? 'border-blue-600 text-blue-600'
+                ? 'border-primary text-primary'
                 : 'border-transparent text-gray-500 hover:text-gray-700'
             }`}
           >
@@ -548,7 +548,7 @@ export default function AttendanceLogDashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card>
           <CardContent className="pt-5 flex items-center gap-4">
-            <div className="bg-blue-100 p-3 rounded-full"><Users className="w-6 h-6 text-blue-600" /></div>
+            <div className="bg-blue-100 p-3 rounded-full"><Users className="w-6 h-6 text-primary" /></div>
             <div>
               <p className="text-sm text-gray-500">Today's Total Punches</p>
               <p className="text-2xl font-bold text-gray-800">{todayPunches.toLocaleString()}</p>
@@ -584,7 +584,7 @@ export default function AttendanceLogDashboard() {
             <Zap className="w-5 h-5" />
             Process Biometric Logs → Attendance Records
           </CardTitle>
-          <p className="text-sm text-blue-600">
+          <p className="text-sm text-primary">
             Alternating punch model · 1st=In, 2nd=Out, 3rd=In… · Multiple sessions per day · Break time calculated · Dedup within 60s · No check-out by 5:30AM next day → <strong>Absent</strong>
           </p>
         </CardHeader>
@@ -598,10 +598,10 @@ export default function AttendanceLogDashboard() {
               <label className="text-xs font-medium text-gray-600 block mb-1">To Date</label>
               <Input type="date" value={processTo} onChange={e => setProcessTo(e.target.value)} className="w-40 bg-white" />
             </div>
-            <Button onClick={() => handleProcessToAttendance()} disabled={processing} className="bg-blue-600 hover:bg-blue-700 text-white">
+            <Button onClick={() => handleProcessToAttendance()} disabled={processing} className="bg-primary hover:bg-primary/90 text-primary-foreground">
               {processing ? <><RefreshCw className="w-4 h-4 mr-2 animate-spin" />Processing...</> : <><Zap className="w-4 h-4 mr-2" />Process to Attendance</>}
             </Button>
-            <Button onClick={handleReprocessLogs} disabled={processing} variant="outline" className="border-blue-400 text-blue-700 hover:bg-blue-100">
+            <Button onClick={handleReprocessLogs} disabled={processing} variant="outline" className="border-primary text-blue-700 hover:bg-blue-100">
               {processing ? <><RefreshCw className="w-4 h-4 mr-2 animate-spin" />Reprocessing...</> : <><CheckCircle className="w-4 h-4 mr-2" />Re-sync from Stored Logs</>}
             </Button>
             <Button onClick={handleRestoreSelfieStatus} disabled={processing} variant="outline" className="border-teal-400 text-teal-700 hover:bg-teal-50" title="Set selfie-method days in the selected range to Work From Home / On Duty per the employee's declared reason">
@@ -657,7 +657,7 @@ export default function AttendanceLogDashboard() {
           )}
 
           <div className="border-t border-blue-200 pt-3">
-            <p className="text-sm font-medium text-blue-700 mb-2">Inspect one employee's raw Attendance record</p>
+            <p className="text-sm font-medium text-primary mb-2">Inspect one employee's raw Attendance record</p>
             <div className="flex flex-wrap items-end gap-3">
               <div>
                 <label className="text-xs font-medium text-gray-600 block mb-1">Employee Code</label>
@@ -750,7 +750,7 @@ export default function AttendanceLogDashboard() {
           {/* Manual Import from eBioServer */}
           <div className="border-t border-blue-200 pt-3">
             <button
-              className="flex items-center gap-2 text-sm font-medium text-blue-700 hover:text-blue-900"
+              className="flex items-center gap-2 text-sm font-medium text-primary hover:text-blue-900"
               onClick={() => setShowImport(v => !v)}
             >
               <Upload className="w-4 h-4" />
@@ -769,7 +769,7 @@ export default function AttendanceLogDashboard() {
                   className="font-mono text-xs h-36 bg-white"
                 />
                 <div className="flex gap-2">
-                  <Button onClick={handleManualImport} disabled={importing || !importJson.trim()} className="bg-green-600 hover:bg-green-700 text-white">
+                  <Button onClick={handleManualImport} disabled={importing || !importJson.trim()} className="bg-green-600 hover:bg-green-600 hover:brightness-95 text-white">
                     {importing ? <><RefreshCw className="w-4 h-4 mr-2 animate-spin" />Importing...</> : <><Upload className="w-4 h-4 mr-2" />Import & Process</>}
                   </Button>
                   <Button variant="ghost" onClick={() => { setImportJson(''); setShowImport(false); }}>Cancel</Button>
@@ -785,7 +785,7 @@ export default function AttendanceLogDashboard() {
               : 'bg-red-50 border border-red-200'
             }`}>
               {processResult.in_progress
-                ? <RefreshCw className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5 animate-spin" />
+                ? <RefreshCw className="w-5 h-5 text-primary flex-shrink-0 mt-0.5 animate-spin" />
                 : processResult.success
                   ? <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
                   : <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />

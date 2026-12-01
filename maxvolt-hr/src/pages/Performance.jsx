@@ -45,7 +45,7 @@ export default function Performance() {
 
   const getRatingColor = (rating) => {
     if (rating >= 4.5) return 'text-green-600';
-    if (rating >= 3.5) return 'text-blue-600';
+    if (rating >= 3.5) return 'text-primary';
     if (rating >= 2.5) return 'text-yellow-600';
     return 'text-red-600';
   };
@@ -75,7 +75,7 @@ export default function Performance() {
               <div className="flex items-center gap-6">
                 <div className="p-6 bg-white rounded-xl shadow-sm border-2 border-blue-200">
                   <div className="flex items-center gap-3">
-                    <Award className="w-8 h-8 text-blue-600" />
+                    <Award className="w-8 h-8 text-primary" />
                     <div>
                       <p className="text-sm text-gray-600">Overall Rating</p>
                       <p className={`text-4xl font-bold ${getRatingColor(latestReview.overall_rating)}`}>

@@ -330,7 +330,7 @@ export default function Helpdesk() {
           </div>
           <Dialog open={showForm} onOpenChange={setShowForm}>
             <DialogTrigger asChild>
-              <Button className="bg-blue-600 hover:bg-blue-700">
+              <Button className="bg-primary hover:bg-primary/90">
                 <Plus className="w-5 h-5 mr-2" />Raise Ticket
               </Button>
             </DialogTrigger>
@@ -389,7 +389,7 @@ export default function Helpdesk() {
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
-            { label: 'Open', count: stats.open, color: 'text-blue-600', bg: 'bg-blue-100', icon: AlertCircle, filterVal: 'open' },
+            { label: 'Open', count: stats.open, color: 'text-primary', bg: 'bg-blue-100', icon: AlertCircle, filterVal: 'open' },
             { label: 'In Progress', count: stats.in_progress, color: 'text-yellow-600', bg: 'bg-yellow-100', icon: HelpCircle, filterVal: 'in_progress' },
             { label: 'Resolved', count: stats.resolved, color: 'text-green-600', bg: 'bg-green-100', icon: UserCheck, filterVal: 'resolved' },
             { label: 'Total', count: stats.total, color: 'text-purple-600', bg: 'bg-purple-100', icon: MessageSquare, filterVal: 'all' },

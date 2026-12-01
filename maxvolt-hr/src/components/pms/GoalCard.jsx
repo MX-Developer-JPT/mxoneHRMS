@@ -58,7 +58,7 @@ export default function GoalCard({ goal, onAccept, onReject, onUpdate, isManager
           <div className="mt-3 flex items-center gap-3">
             <div className="flex-1 bg-gray-100 rounded-full h-2">
               <div
-                className={`h-2 rounded-full transition-all ${goal.progress_percentage >= 100 ? 'bg-green-500' : goal.progress_percentage >= 60 ? 'bg-blue-500' : 'bg-orange-400'}`}
+                className={`h-2 rounded-full transition-all ${goal.progress_percentage >= 100 ? 'bg-green-500' : goal.progress_percentage >= 60 ? 'bg-primary' : 'bg-orange-400'}`}
                 style={{ width: `${Math.min(goal.progress_percentage || 0, 100)}%` }}
               />
             </div>
@@ -82,7 +82,7 @@ export default function GoalCard({ goal, onAccept, onReject, onUpdate, isManager
           {goal.description && <p className="text-sm text-gray-600">{goal.description}</p>}
           {goal.measurable_target && (
             <div className="flex items-start gap-2">
-              <Target className="w-4 h-4 text-blue-500 mt-0.5 flex-shrink-0" />
+              <Target className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
               <p className="text-sm"><span className="font-medium">Target:</span> {goal.measurable_target}</p>
             </div>
           )}
@@ -90,7 +90,7 @@ export default function GoalCard({ goal, onAccept, onReject, onUpdate, isManager
           {/* Employee actions */}
           {!isManager && goal.status === 'pending_acceptance' && (
             <div className="flex gap-2">
-              <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => onAccept(goal.id)}>Accept Goal</Button>
+              <Button size="sm" className="bg-green-600 hover:bg-green-600 hover:brightness-95 text-white" onClick={() => onAccept(goal.id)}>Accept Goal</Button>
               <Button size="sm" variant="outline" className="text-red-600 border-red-200" onClick={() => onReject(goal.id)}>Reject</Button>
             </div>
           )}
@@ -121,9 +121,9 @@ export default function GoalCard({ goal, onAccept, onReject, onUpdate, isManager
             <div className="space-y-3">
               {goal.actual_achievement && (
                 <div className="bg-blue-50 rounded-lg p-3">
-                  <p className="text-xs font-medium text-blue-700">Employee Achievement</p>
+                  <p className="text-xs font-medium text-primary">Employee Achievement</p>
                   <p className="text-sm text-blue-900 mt-1">{goal.actual_achievement}</p>
-                  {goal.employee_comment && <p className="text-xs text-blue-600 mt-1 italic">"{goal.employee_comment}"</p>}
+                  {goal.employee_comment && <p className="text-xs text-primary mt-1 italic">"{goal.employee_comment}"</p>}
                 </div>
               )}
               <div>

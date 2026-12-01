@@ -336,7 +336,7 @@ Return ONLY the job description content as plain text with clear section headers
     openLetterheadPrintWindow(`Job Description - ${req.position_title}`, contentHtml, '', false);
   };
 
-  if (loading) return <div className="flex items-center justify-center h-screen"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>;
+  if (loading) return <div className="flex items-center justify-center h-screen"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
 
   const userRole = user?.custom_role || user?.role;
   const isHR = userRole === 'hr' || userRole === 'admin';
@@ -496,7 +496,7 @@ Return ONLY the job description content as plain text with clear section headers
               </>
             )}
             {canCreate && (
-              <Button asChild className="bg-blue-600 hover:bg-blue-700">
+              <Button asChild className="bg-primary hover:bg-primary/90">
                 <Link to="/ManpowerRequisitions"><Plus className="w-4 h-4 mr-2" /> New Requisition (MRF)</Link>
               </Button>
             )}
@@ -510,7 +510,7 @@ Return ONLY the job description content as plain text with clear section headers
           {[
             { label: 'Total', value: stats.total, color: 'text-gray-700', bg: 'bg-gray-100', filter: 'all' },
             { label: 'Pending Manager', value: stats.pendingManager, color: 'text-yellow-700', bg: 'bg-yellow-100', filter: 'pending_manager_approval' },
-            { label: 'Pending HR', value: stats.pendingHR, color: 'text-blue-700', bg: 'bg-blue-100', filter: 'pending_hr_approval' },
+            { label: 'Pending HR', value: stats.pendingHR, color: 'text-primary', bg: 'bg-blue-100', filter: 'pending_hr_approval' },
             { label: 'Published', value: stats.published, color: 'text-green-700', bg: 'bg-green-100', filter: 'published' },
           ].map(s => (
             <Card key={s.label} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setFilterStatus(s.filter)}>
@@ -544,7 +544,7 @@ Return ONLY the job description content as plain text with clear section headers
           {['all', 'pending_manager_approval', 'pending_hr_approval', 'approved', 'published', 'manager_rejected', 'hr_rejected', 'closed'].map(s => (
             <Button key={s} size="sm" variant={filterStatus === s ? 'default' : 'outline'}
               onClick={() => setFilterStatus(s)}
-              className={filterStatus === s ? 'bg-blue-600' : ''}>
+              className={filterStatus === s ? 'bg-primary' : ''}>
               {s === 'all' ? 'All' : STATUS_CONFIG[s]?.label || s}
             </Button>
           ))}
@@ -678,7 +678,7 @@ Return ONLY the job description content as plain text with clear section headers
                           </Button>
                           {canManagerAct && (
                             <>
-                              <Button size="sm" className="bg-green-600 hover:bg-green-700" onClick={() => handleManagerApprove(req)}>
+                              <Button size="sm" className="bg-green-600 hover:bg-green-600 hover:brightness-95" onClick={() => handleManagerApprove(req)}>
                                 <Check className="w-3 h-3 mr-1" /> Approve
                               </Button>
                               <Button size="sm" variant="destructive" onClick={() => openRejectDialog(req, 'manager')}>
@@ -688,7 +688,7 @@ Return ONLY the job description content as plain text with clear section headers
                           )}
                           {canHRAct && (
                             <>
-                              <Button size="sm" className="bg-green-600 hover:bg-green-700" onClick={() => handleHrApprove(req)}>
+                              <Button size="sm" className="bg-green-600 hover:bg-green-600 hover:brightness-95" onClick={() => handleHrApprove(req)}>
                                 <Check className="w-3 h-3 mr-1" /> Approve
                               </Button>
                               <Button size="sm" variant="destructive" onClick={() => openRejectDialog(req, 'hr')}>
@@ -707,12 +707,12 @@ Return ONLY the job description content as plain text with clear section headers
                             </Button>
                           </Link>
                           {canManageJD && (
-                            <Button size="sm" variant="outline" className="border-indigo-300 text-indigo-700" onClick={() => openJdDialog(req)}>
+                            <Button size="sm" variant="outline" className="border-indigo-300 text-primary" onClick={() => openJdDialog(req)}>
                               <FileCheck className="w-3 h-3 mr-1" /> JD
                             </Button>
                           )}
                           {canPublish && (
-                            <Button size="sm" className="bg-blue-600 hover:bg-blue-700"
+                            <Button size="sm" className="bg-primary hover:bg-primary/90"
                               onClick={() => { setPublishDialog(req); setApplicationDeadline(''); }}>
                               <Globe className="w-3 h-3 mr-1" /> Publish
                             </Button>
@@ -857,7 +857,7 @@ Return ONLY the job description content as plain text with clear section headers
             )}
             <div className="flex gap-3 justify-end pt-2">
               <Button type="button" variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
-              <Button type="submit" className="bg-blue-600 hover:bg-blue-700">Submit for Approval</Button>
+              <Button type="submit" className="bg-primary hover:bg-primary/90">Submit for Approval</Button>
             </div>
           </form>
         </DialogContent>
@@ -883,9 +883,9 @@ Return ONLY the job description content as plain text with clear section headers
 
               {/* Workflow Steps */}
               <div className="flex items-center gap-2 text-xs text-gray-500 bg-gray-50 p-3 rounded-lg">
-                <span className={`font-medium ${!jdDialog.jd_status || jdDialog.jd_status === 'not_generated' ? 'text-blue-600' : 'text-gray-400'}`}>1. Generate</span>
+                <span className={`font-medium ${!jdDialog.jd_status || jdDialog.jd_status === 'not_generated' ? 'text-primary' : 'text-gray-400'}`}>1. Generate</span>
                 <ChevronRight className="w-3 h-3" />
-                <span className={`font-medium ${jdDialog.jd_status === 'draft' ? 'text-blue-600' : 'text-gray-400'}`}>2. Verify & Edit</span>
+                <span className={`font-medium ${jdDialog.jd_status === 'draft' ? 'text-primary' : 'text-gray-400'}`}>2. Verify & Edit</span>
                 <ChevronRight className="w-3 h-3" />
                 <span className={`font-medium ${jdDialog.jd_status === 'approved' ? 'text-green-600' : 'text-gray-400'}`}>3. Approve</span>
                 <ChevronRight className="w-3 h-3" />
@@ -926,7 +926,7 @@ Return ONLY the job description content as plain text with clear section headers
                   <div className="flex gap-3 pt-2 border-t">
                     <Button
                       onClick={handleApproveJD}
-                      className="bg-green-600 hover:bg-green-700"
+                      className="bg-green-600 hover:bg-green-600 hover:brightness-95"
                       disabled={jdDialog.jd_status === 'approved' && editedJD === jdDialog.ai_job_description}
                     >
                       <FileCheck className="w-4 h-4 mr-2" />
@@ -992,7 +992,7 @@ Return ONLY the job description content as plain text with clear section headers
             <div className="flex gap-3 justify-end">
               <Button variant="outline" onClick={() => setPublishDialog(null)}>Cancel</Button>
               <Button
-                className="bg-blue-600 hover:bg-blue-700"
+                className="bg-primary hover:bg-primary/90"
                 disabled={!publishDialog?.ai_job_description || publishDialog?.jd_status !== 'approved'}
                 onClick={handlePublish}
               >
@@ -1034,7 +1034,7 @@ Return ONLY the job description content as plain text with clear section headers
                 <h4 className="text-sm font-semibold text-gray-700 mb-3">Approval Trail</h4>
                 <div className="space-y-2 text-sm">
                   <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-blue-500" />
+                    <CheckCircle2 className="w-4 h-4 text-primary" />
                     <span className="text-gray-500">Created by:</span>
                     <span className="font-medium">{getUserName(viewRequisition.requested_by)}</span>
                     {viewRequisition.requested_by_role && <Badge variant="outline" className="text-xs">{viewRequisition.requested_by_role}</Badge>}
@@ -1080,7 +1080,7 @@ Return ONLY the job description content as plain text with clear section headers
               )}
               <div className="flex gap-3 pt-2 border-t flex-wrap">
                 {viewRequisition.ai_job_description && (
-                  <Button onClick={() => handlePrintJD(viewRequisition)} className="bg-indigo-600 hover:bg-indigo-700">
+                  <Button onClick={() => handlePrintJD(viewRequisition)} className="bg-primary hover:bg-primary/90">
                     <Printer className="w-4 h-4 mr-2" /> Print JD
                   </Button>
                 )}
@@ -1108,7 +1108,7 @@ Return ONLY the job description content as plain text with clear section headers
             </div>
             <div className="flex gap-3 justify-end">
               <Button variant="outline" onClick={() => { setExtendDialog(null); setExtendDate(''); }}>Cancel</Button>
-              <Button onClick={handleExtendDate} disabled={!extendDate} className="bg-amber-600 hover:bg-amber-700">
+              <Button onClick={handleExtendDate} disabled={!extendDate} className="bg-amber-600 hover:bg-amber-600 hover:brightness-95">
                 <CalendarClock className="w-4 h-4 mr-2" /> Extend Date
               </Button>
             </div>

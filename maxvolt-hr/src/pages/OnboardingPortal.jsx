@@ -66,7 +66,7 @@ function FileBox({ label, hint, required, accept = 'image/*,application/pdf', ur
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0"><div className="font-medium text-gray-900">{label}{required && <span className="text-red-500"> *</span>}</div>{hint && <div className="text-[11px] text-gray-500">{hint}</div>}</div>
         <div className="flex items-center gap-2 shrink-0">
-          {url && <a href={url} target="_blank" rel="noreferrer" className="text-blue-600" title="Open"><ExternalLink className="w-4 h-4" /></a>}
+          {url && <a href={url} target="_blank" rel="noreferrer" className="text-primary" title="Open"><ExternalLink className="w-4 h-4" /></a>}
           <Button type="button" size="sm" variant={url ? 'outline' : 'default'} disabled={busy} onClick={() => ref.current?.click()}>{busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4 mr-1" />}{url ? 'Replace' : 'Upload'}</Button>
         </div>
       </div>

@@ -27,7 +27,7 @@ export default function LdTrainersTab() {
     setBusy(false);
   };
 
-  if (!rows) return <div className="flex justify-center p-10"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>;
+  if (!rows) return <div className="flex justify-center p-10"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
   return (
     <div className="space-y-3">
       <div className="flex justify-between items-center">

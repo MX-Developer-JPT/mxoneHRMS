@@ -51,7 +51,7 @@ export default function PayslipView() {
         <div className="text-sm text-gray-600">Choose <span className="font-semibold">Save as PDF</span> in the print dialog to download.</div>
         <button
           onClick={handleDownload}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90"
         >
           <Download className="w-4 h-4" /> Download PDF
         </button>

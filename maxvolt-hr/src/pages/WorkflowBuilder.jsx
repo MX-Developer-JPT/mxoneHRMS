@@ -156,7 +156,7 @@ export default function WorkflowBuilder() {
                         </div>
                         <div className="flex gap-2">
                           <Button size="sm" variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
-                          <Button size="sm" className="bg-violet-600 hover:bg-violet-700 text-white" onClick={save} disabled={saving}>
+                          <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={save} disabled={saving}>
                             {saving ? <RefreshCw className="w-4 h-4 mr-1 animate-spin" /> : <Save className="w-4 h-4 mr-1" />} Save Workflow
                           </Button>
                         </div>

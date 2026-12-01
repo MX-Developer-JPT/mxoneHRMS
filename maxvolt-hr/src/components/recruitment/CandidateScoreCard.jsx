@@ -50,8 +50,8 @@ export default function CandidateScoreCard({ scoreData, jobTitle }) {
         onClick={() => setExpanded(!expanded)}
       >
         <div className="flex items-center gap-2 flex-wrap">
-          <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-          <span className="text-xs font-semibold text-indigo-700">JD Match Score</span>
+          <Sparkles className="w-3.5 h-3.5 text-primary" />
+          <span className="text-xs font-semibold text-primary">JD Match Score</span>
           {jobTitle && <span className="text-xs text-gray-500">— {jobTitle}</span>}
           <span className={`text-sm font-bold ${SCORE_COLOR(scoreData.overall_score)}`}>
             {scoreData.overall_score}/100
@@ -144,7 +144,7 @@ export default function CandidateScoreCard({ scoreData, jobTitle }) {
             )}
             {scoreData.bonus_skills?.length > 0 && (
               <div>
-                <div className="flex items-center gap-1 text-xs font-semibold text-blue-600 mb-1">
+                <div className="flex items-center gap-1 text-xs font-semibold text-primary mb-1">
                   <PlusCircle className="w-3 h-3" /> Bonus Skills
                 </div>
                 <div className="flex flex-wrap gap-1">
@@ -181,7 +181,7 @@ export default function CandidateScoreCard({ scoreData, jobTitle }) {
           </div>
           {scoreData.interview_questions?.length > 0 && (
             <div>
-              <p className="text-xs font-semibold text-indigo-700 mb-1">Suggested interview questions</p>
+              <p className="text-xs font-semibold text-primary mb-1">Suggested interview questions</p>
               <ol className="list-decimal pl-4 space-y-0.5">{scoreData.interview_questions.map((q, i) => <li key={i} className="text-xs text-gray-700">{q}</li>)}</ol>
             </div>
           )}

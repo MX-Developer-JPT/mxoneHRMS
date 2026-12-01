@@ -22,7 +22,7 @@ export function LopAlert({ totals, month, compact = false }) {
         </p>
       </div>
       <div className="flex flex-wrap gap-2 shrink-0">
-        <Button asChild size={compact ? 'sm' : 'default'} className="bg-red-600 hover:bg-red-700 text-white"><Link to="/Leave?apply=1"><FileText className="w-4 h-4 mr-1.5" />Apply Leave</Link></Button>
+        <Button asChild size={compact ? 'sm' : 'default'} className="bg-red-600 hover:bg-red-600 hover:brightness-95 text-white"><Link to="/Leave?apply=1"><FileText className="w-4 h-4 mr-1.5" />Apply Leave</Link></Button>
         <Button asChild size={compact ? 'sm' : 'default'} variant="outline" className="border-red-400 bg-white dark:bg-transparent"><Link to="/AttendanceRegularisation?new=1"><Clock className="w-4 h-4 mr-1.5" />Apply Regularisation</Link></Button>
       </div>
     </div>
@@ -41,7 +41,7 @@ export function CompOffAlert({ dates = [], days = 0, compact = false }) {
           {dates.length} day(s), {dayText(days)}: {shown.slice(0, 3).map(dateText).join(' · ')}{shown.length > 3 ? ` and ${shown.length - 3} more` : ''}
         </p>
       </div>
-      <Button asChild size={compact ? 'sm' : 'default'} className="bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"><Link to={`/CompOff?tab=calendar&date=${shown[0]}`}>Apply for Comp Off</Link></Button>
+      <Button asChild size={compact ? 'sm' : 'default'} className="bg-emerald-600 hover:bg-emerald-600 hover:brightness-95 text-white shrink-0"><Link to={`/CompOff?tab=calendar&date=${shown[0]}`}>Apply for Comp Off</Link></Button>
     </div>
   );
 }

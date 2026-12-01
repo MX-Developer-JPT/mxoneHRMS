@@ -96,7 +96,7 @@ export default function LeaveImportUndo({ onChanged }) {
             <div className="space-y-3">
               <p className="text-sm text-gray-600">{preview.snapshot.kind === 'backup_restore' ? `Source: ${preview.snapshot.created_by_name}.` : `Import made ${when(preview.snapshot.created_at)} by ${preview.snapshot.created_by_name || 'unknown'}.`} <b>This is a preview — nothing has been changed yet.</b></p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
-                <div className="bg-blue-50 border border-blue-100 rounded-lg p-2"><p className="text-lg font-bold text-blue-700">{s.balances_restored}</p>balances restored</div>
+                <div className="bg-blue-50 border border-blue-100 rounded-lg p-2"><p className="text-lg font-bold text-primary">{s.balances_restored}</p>balances restored</div>
                 <div className="bg-red-50 border border-red-100 rounded-lg p-2"><p className="text-lg font-bold text-red-700">{s.balances_removed}</p>created by the import, removed</div>
                 <div className="bg-gray-50 border border-gray-100 rounded-lg p-2"><p className="text-lg font-bold text-gray-700">{s.balances_unchanged + s.balances_kept}</p>left as they are</div>
                 <div className="bg-amber-50 border border-amber-100 rounded-lg p-2"><p className="text-lg font-bold text-amber-700">{s.changed_since_import}</p>have leave activity since</div>
@@ -115,7 +115,7 @@ export default function LeaveImportUndo({ onChanged }) {
                         <td className="p-2">{r.policy}</td>
                         {FIELDS.map(([k]) => {
                           const a = r.current?.[k], b = r.restored?.[k];
-                          return <td key={k} className={`p-2 text-center ${r.restored && a !== b ? 'font-semibold text-blue-700' : 'text-gray-500'}`}>{a ?? '—'} → {r.restored ? b : 'removed'}</td>;
+                          return <td key={k} className={`p-2 text-center ${r.restored && a !== b ? 'font-semibold text-primary' : 'text-gray-500'}`}>{a ?? '—'} → {r.restored ? b : 'removed'}</td>;
                         })}
                         <td className="p-2">{r.action === 'remove' ? 'Removed (created by the import)' : r.action === 'recreate' ? 'Re-created' : r.action === 'keep' ? 'Kept' : 'Restored'}{r.note ? <div className="text-gray-400">{r.note}</div> : null}</td>
                       </tr>
@@ -127,7 +127,7 @@ export default function LeaveImportUndo({ onChanged }) {
               {preview.truncated && <p className="text-xs text-gray-500">Showing the first 1,000 rows; the undo applies to all of them.</p>}
               <div className="flex justify-end gap-2 pt-1">
                 <Button variant="outline" onClick={() => setPreview(null)} disabled={busy === 'apply'}>Cancel</Button>
-                <Button className="bg-amber-600 hover:bg-amber-700 text-white" onClick={apply} disabled={busy === 'apply' || (s.balances_restored + s.balances_removed + s.history_restored + s.history_removed === 0)}>
+                <Button className="bg-amber-600 hover:bg-amber-600 hover:brightness-95 text-white" onClick={apply} disabled={busy === 'apply' || (s.balances_restored + s.balances_removed + s.history_restored + s.history_removed === 0)}>
                   {busy === 'apply' ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Undo2 className="w-4 h-4 mr-1" />} {preview?.snapshot.kind === 'backup_restore' ? 'Confirm restore' : 'Confirm undo'}
                 </Button>
               </div>

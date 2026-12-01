@@ -14,14 +14,14 @@ import { Tile } from '@/components/ld/shared';
 export default function LdTeamLearning() {
   const [d, setD] = useState(null);
   useEffect(() => { ld('ld_getTeamLearning').then(setD).catch(e => toast.error(e.message)); }, []);
-  if (!d) return <div className="flex justify-center p-16"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>;
+  if (!d) return <div className="flex justify-center p-16"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
 
   const pending = d.inductions.flatMap(i => i.pending_for_me.map(p => ({ ...p, employee: i.name, induction_id: i.id })));
   const overdue = d.assignments.filter(a => a.overdue);
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><Users className="w-6 h-6 text-blue-600" />Team Learning</h1>
+        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><Users className="w-6 h-6 text-primary" />Team Learning</h1>
         <p className="text-sm text-gray-500">{d.is_hod ? `Department view — ${d.departments.join(', ')}` : 'Your direct reports'}: induction, mandatory training, sign-offs and skill gaps.</p>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">

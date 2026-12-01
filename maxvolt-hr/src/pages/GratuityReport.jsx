@@ -68,7 +68,7 @@ export default function GratuityReport() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-            <Landmark className="w-6 h-6 text-indigo-600" /> Gratuity Liability & Eligibility
+            <Landmark className="w-6 h-6 text-primary" /> Gratuity Liability & Eligibility
           </h1>
           <p className="text-gray-500 text-sm mt-1">
             As per the Payment of Gratuity Act, 1972 — 15/26 × last-drawn (Basic + DA) × years of service, capped at {fmt(summary.cap || 2000000)}.
@@ -152,7 +152,7 @@ export default function GratuityReport() {
                     <Badge variant="outline" className="text-gray-500">Accruing</Badge>
                   )}
                 </td>
-                <td className="px-4 py-3 text-right font-medium text-indigo-700">{fmt(r.accrued_liability)}</td>
+                <td className="px-4 py-3 text-right font-medium text-primary">{fmt(r.accrued_liability)}</td>
                 <td className="px-4 py-3 text-right text-gray-700">{r.payable_if_exit_today ? fmt(r.payable_if_exit_today) : '—'}</td>
               </tr>
             ))}

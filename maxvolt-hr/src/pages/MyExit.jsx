@@ -225,7 +225,7 @@ export default function MyExit() {
             <p className="text-gray-600 mt-1">Manage your exit process and track your resignation</p>
           </div>
           {!exitRecord || ['withdrawn','cancelled'].includes(exitRecord?.status) ? (
-            <Button className="bg-red-600 hover:bg-red-700" onClick={() => setShowResignForm(true)}>
+            <Button className="bg-red-600 hover:bg-red-600 hover:brightness-95" onClick={() => setShowResignForm(true)}>
               <LogOut className="w-4 h-4 mr-2" />Submit Resignation
             </Button>
           ) : (
@@ -240,7 +240,7 @@ export default function MyExit() {
               <LogOut className="w-16 h-16 mx-auto text-red-300 mb-4" />
               <h3 className="text-xl font-semibold text-gray-700">No Active Exit Request</h3>
               <p className="text-gray-500 mt-2 mb-6">If you wish to resign, please submit your resignation below.<br/>Your request will be routed to your manager and HR for approval.</p>
-              <Button className="bg-red-600 hover:bg-red-700" onClick={() => setShowResignForm(true)}>Submit Resignation</Button>
+              <Button className="bg-red-600 hover:bg-red-600 hover:brightness-95" onClick={() => setShowResignForm(true)}>Submit Resignation</Button>
             </CardContent>
           </Card>
         )}
@@ -365,7 +365,7 @@ export default function MyExit() {
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   {[
                     { label: 'Total Notice', value: `${noticeDays} days`, color: 'text-gray-700', bg: 'bg-gray-50' },
-                    { label: 'Days Served',  value: `${daysServed} days`, color: 'text-blue-700',  bg: 'bg-blue-50' },
+                    { label: 'Days Served',  value: `${daysServed} days`, color: 'text-primary',  bg: 'bg-blue-50' },
                     { label: 'Remaining',    value: `${daysRemaining} days`, color: 'text-orange-700', bg: 'bg-orange-50' },
                     { label: 'Progress',     value: `${noticeProgress}%`,  color: 'text-green-700',  bg: 'bg-green-50' },
                   ].map(s => (
@@ -381,7 +381,7 @@ export default function MyExit() {
                 </div>
                 {exitRecord.last_working_date && (
                   <div className={`rounded-lg p-4 text-center ${daysRemaining === 0 ? 'bg-green-50 border border-green-200' : daysRemaining <= 7 ? 'bg-orange-50 border border-orange-200' : 'bg-blue-50 border border-blue-200'}`}>
-                    <CalendarDays className={`w-8 h-8 mx-auto mb-2 ${daysRemaining === 0 ? 'text-green-600' : daysRemaining <= 7 ? 'text-orange-600' : 'text-blue-600'}`} />
+                    <CalendarDays className={`w-8 h-8 mx-auto mb-2 ${daysRemaining === 0 ? 'text-green-600' : daysRemaining <= 7 ? 'text-orange-600' : 'text-primary'}`} />
                     <p className="font-semibold">{daysRemaining === 0 ? 'Last Working Day Today!' : `${daysRemaining} days until Last Working Day`}</p>
                     <p className="text-sm text-gray-600 mt-1">{exitRecord.last_working_date ? safeDate(exitRecord.last_working_date, 'EEEE, dd MMMM yyyy') : ''}</p>
                   </div>
@@ -436,7 +436,7 @@ export default function MyExit() {
                         <p className="font-semibold text-sm text-blue-900">Employee Declaration</p>
                         <p className="text-sm text-blue-800">I hereby confirm that I have cleared all dues, returned all company property, and settled any outstanding obligations with MaxVolt Energy Industries Ltd.</p>
                         <SignaturePad ref={declarationSigRef} />
-                        <Button className="w-full bg-blue-600 hover:bg-blue-700" disabled={submittingDeclaration} onClick={handleSubmitDeclaration}>
+                        <Button className="w-full bg-primary hover:bg-primary/90" disabled={submittingDeclaration} onClick={handleSubmitDeclaration}>
                           {submittingDeclaration ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}Sign & Submit Declaration
                         </Button>
                       </div>
@@ -516,7 +516,7 @@ export default function MyExit() {
                         ))}
                       </div>
 
-                      <Button className="w-full bg-red-600 hover:bg-red-700" disabled={savingInterview} onClick={handleSubmitInterview}>
+                      <Button className="w-full bg-red-600 hover:bg-red-600 hover:brightness-95" disabled={savingInterview} onClick={handleSubmitInterview}>
                         {savingInterview ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}Submit Exit Interview
                       </Button>
                     </div>
@@ -565,13 +565,13 @@ export default function MyExit() {
                     <div className="border rounded-lg overflow-hidden">
                       <div className="flex justify-between px-4 py-2 text-sm bg-gray-50"><span>Total Earnings</span><span className="font-medium">₹{fmt(exitRecord.fnf_data.total_earnings_earned)}</span></div>
                       <div className="flex justify-between px-4 py-2 text-sm border-t"><span>Total Deductions</span><span className="font-medium text-red-600">₹{fmt(exitRecord.fnf_data.total_deductions)}</span></div>
-                      <div className="flex justify-between px-4 py-3 text-base font-bold bg-gray-900 text-white"><span>Net Payable</span><span>₹{fmt(exitRecord.fnf_data.net_payable)}</span></div>
+                      <div className="flex justify-between px-4 py-3 text-base font-bold bg-primary text-primary-foreground"><span>Net Payable</span><span>₹{fmt(exitRecord.fnf_data.net_payable)}</span></div>
                     </div>
                     {exitRecord.status === 'fnf_finance_processed' && !exitRecord.fnf_data.employee_accepted && (
                       <div className="bg-teal-50 border border-teal-200 rounded-lg p-3 space-y-2">
                         <p className="font-medium text-teal-800 text-sm">Please review the settlement above and type your full name to accept.</p>
                         <Input placeholder="Type your full name to accept" value={acceptName} onChange={e => setAcceptName(e.target.value)} />
-                        <Button className="w-full bg-teal-600 hover:bg-teal-700" disabled={!acceptName.trim() || accepting} onClick={handleAcceptFnF}>
+                        <Button className="w-full bg-primary hover:bg-primary/90" disabled={!acceptName.trim() || accepting} onClick={handleAcceptFnF}>
                           {accepting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}I Accept This Settlement
                         </Button>
                       </div>

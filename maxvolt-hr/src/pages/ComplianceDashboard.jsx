@@ -82,7 +82,7 @@ export default function ComplianceDashboard() {
       {/* Header */}
       <div className="bg-white border-b px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center">
             <Shield className="w-5 h-5 text-white" />
           </div>
           <div>
@@ -104,7 +104,7 @@ export default function ComplianceDashboard() {
             </SelectContent>
           </Select>
           {isHR && (
-            <Button onClick={handleCompute} disabled={computing} className="gap-2 bg-blue-600 hover:bg-blue-700">
+            <Button onClick={handleCompute} disabled={computing} className="gap-2 bg-primary hover:bg-primary/90">
               {computing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Calculator className="w-4 h-4" />}
               {computing ? 'Computing...' : 'Compute'}
             </Button>
@@ -232,7 +232,7 @@ export default function ComplianceDashboard() {
                     </thead>
                     <tbody className="divide-y divide-gray-100">
                       <tr className="hover:bg-gray-50">
-                        <td className="px-4 py-3 font-medium text-indigo-700">Provident Fund (PF)</td>
+                        <td className="px-4 py-3 font-medium text-primary">Provident Fund (PF)</td>
                         <td className="px-4 py-3 text-right">{fmt(summary.pf?.total_employee)}</td>
                         <td className="px-4 py-3 text-right">{fmt(summary.pf?.total_employer)}</td>
                         <td className="px-4 py-3 text-right font-semibold">{fmt((summary.pf?.total_employee || 0) + (summary.pf?.total_employer || 0))}</td>
@@ -290,7 +290,7 @@ export default function ComplianceDashboard() {
                         <td className="px-4 py-3 text-right">
                           {fmt((summary.pf?.total_employer || 0) + (summary.esi?.total_employer || 0) + (summary.gratuity?.total_provision || 0) + (summary.bonus?.total || 0) + (summary.lwf?.total_employer || 0))}
                         </td>
-                        <td className="px-4 py-3 text-right text-blue-700">
+                        <td className="px-4 py-3 text-right text-primary">
                           {fmt(
                             (summary.pf?.total_employee || 0) + (summary.pf?.total_employer || 0) +
                             (summary.esi?.total_employee || 0) + (summary.esi?.total_employer || 0) +

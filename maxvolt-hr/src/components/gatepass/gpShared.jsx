@@ -19,9 +19,9 @@ export const isTravel = (p) => p?.outing_type === TRAVEL && !!p?.destination_loc
 
 export const STAGES = {
   pending_approval: { label: 'Pending Approval', cls: 'bg-amber-100 text-amber-800 border-amber-200', bar: 'border-l-amber-400', dot: 'bg-amber-500' },
-  approved: { label: 'Approved', cls: 'bg-blue-100 text-blue-800 border-blue-200', bar: 'border-l-blue-500', dot: 'bg-blue-500' },
+  approved: { label: 'Approved', cls: 'bg-blue-100 text-blue-800 border-blue-200', bar: 'border-l-blue-500', dot: 'bg-primary' },
   outside: { label: 'Outside', cls: 'bg-orange-100 text-orange-800 border-orange-200', bar: 'border-l-orange-500', dot: 'bg-orange-500' },
-  in_transit: { label: 'In Transit', cls: 'bg-indigo-100 text-indigo-800 border-indigo-200', bar: 'border-l-indigo-500', dot: 'bg-indigo-500' },
+  in_transit: { label: 'In Transit', cls: 'bg-indigo-100 text-indigo-800 border-indigo-200', bar: 'border-l-indigo-500', dot: 'bg-primary' },
   completed: { label: 'Completed', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', bar: 'border-l-emerald-500', dot: 'bg-emerald-500' },
   returned: { label: 'Returned', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', bar: 'border-l-emerald-500', dot: 'bg-emerald-500' },
   auto_closed: { label: 'Auto-Closed', cls: 'bg-purple-100 text-purple-800 border-purple-200', bar: 'border-l-purple-400', dot: 'bg-purple-500' },
@@ -84,7 +84,7 @@ export function SummaryCards({ passes, active, onPick }) {
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
       {CARDS.map((c) => (
         <button key={c.key} type="button" onClick={() => onPick(c.key)} aria-pressed={active === c.key}
-          className={`text-left rounded-xl border bg-white dark:bg-gray-900 dark:border-gray-700 p-3 sm:p-4 shadow-sm hover:shadow-md transition ${active === c.key ? 'ring-2 ring-blue-500' : ''}`}>
+          className={`text-left rounded-xl border bg-white dark:bg-gray-900 dark:border-gray-700 p-3 sm:p-4 shadow-sm hover:shadow-md transition ${active === c.key ? 'ring-2 ring-ring' : ''}`}>
           <span className={`inline-flex p-1.5 rounded-lg ${c.tone}`}><c.icon className="w-4 h-4" /></span>
           <p className="mt-2 text-2xl font-bold tabular-nums text-gray-900 dark:text-gray-100">{passes.filter((p) => inGroup(p, c.key)).length}</p>
           <p className="text-xs text-gray-500 dark:text-gray-400 leading-tight">{c.label}</p>
@@ -133,7 +133,7 @@ export function FilterBar({ filters, passes, onRefresh, refreshing, tabs = true 
             const on = f.group === g.key;
             return (
               <button key={g.key} type="button" role="tab" aria-selected={on} onClick={() => set({ group: g.key })}
-                className={`shrink-0 px-3 py-2 text-sm font-medium border-b-2 -mb-px ${on ? 'border-blue-600 text-blue-700 dark:text-blue-400' : 'border-transparent text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'}`}>
+                className={`shrink-0 px-3 py-2 text-sm font-medium border-b-2 -mb-px ${on ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'}`}>
                 {g.label} <span className={`ml-1 rounded-full px-1.5 text-xs ${on ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-500 dark:bg-gray-800'}`}>{count}</span>
               </button>
             );
@@ -174,7 +174,7 @@ export function Loading() {
 export function Route({ pass }) {
   if (!pass.current_location) return null;
   return (
-    <span className={`inline-flex items-center gap-1 text-sm ${isTravel(pass) ? 'text-indigo-700 dark:text-indigo-300 font-medium' : 'text-gray-500'}`}>
+    <span className={`inline-flex items-center gap-1 text-sm ${isTravel(pass) ? 'text-primary font-medium' : 'text-gray-500'}`}>
       {pass.current_location}{isTravel(pass) && <><ArrowRight className="w-3.5 h-3.5" />{pass.destination_location}</>}
     </span>
   );

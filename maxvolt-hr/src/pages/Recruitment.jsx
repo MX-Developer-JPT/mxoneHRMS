@@ -209,7 +209,7 @@ function InterviewScorecardDialog({ candidate, onClose, onRefresh }) {
       </div>
       <div className="bg-blue-50 rounded-lg p-3 text-center">
         <p className="text-xs text-gray-500 mb-1">Overall Average</p>
-        <p className="text-2xl font-bold text-blue-700">{overallAvg}<span className="text-sm font-normal text-gray-500">/5</span></p>
+        <p className="text-2xl font-bold text-primary">{overallAvg}<span className="text-sm font-normal text-gray-500">/5</span></p>
       </div>
       <div>
         <Label className="text-xs">Recommendation *</Label>
@@ -228,7 +228,7 @@ function InterviewScorecardDialog({ candidate, onClose, onRefresh }) {
       </div>
       <div className="flex gap-3">
         <Button variant="outline" onClick={onClose} className="flex-1">Cancel</Button>
-        <Button onClick={handleSave} disabled={saving || !recommendation} className="flex-1 bg-blue-600 hover:bg-blue-700">
+        <Button onClick={handleSave} disabled={saving || !recommendation} className="flex-1 bg-primary hover:bg-primary/90">
           {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ClipboardCheck className="w-4 h-4 mr-2" />}
           Save Scorecard
         </Button>
@@ -294,7 +294,7 @@ function RejectDialog({ candidate, onClose, onRefresh }) {
       )}
       <div className="flex gap-3">
         <Button variant="outline" onClick={onClose} className="flex-1">Cancel</Button>
-        <Button onClick={handleReject} disabled={saving || !reason} className="flex-1 bg-red-600 hover:bg-red-700 text-white">
+        <Button onClick={handleReject} disabled={saving || !reason} className="flex-1 bg-red-600 hover:bg-red-600 hover:brightness-95 text-white">
           {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ThumbsDown className="w-4 h-4 mr-2" />}
           Confirm Reject
         </Button>
@@ -340,7 +340,7 @@ function BulkRejectDialog({ count, onClose, onConfirm }) {
       </label>
       <div className="flex gap-3">
         <Button variant="outline" onClick={onClose} className="flex-1">Cancel</Button>
-        <Button onClick={handleReject} disabled={saving || !reason} className="flex-1 bg-red-600 hover:bg-red-700 text-white">
+        <Button onClick={handleReject} disabled={saving || !reason} className="flex-1 bg-red-600 hover:bg-red-600 hover:brightness-95 text-white">
           {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ThumbsDown className="w-4 h-4 mr-2" />}
           Reject {count}
         </Button>
@@ -752,7 +752,7 @@ export default function Recruitment() {
 
   const selectedJd = jobRequisitions.find(j => j.id === selectedJdId);
 
-  if (loading) return <div className="flex items-center justify-center h-screen"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>;
+  if (loading) return <div className="flex items-center justify-center h-screen"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
 
   const stats = {
     total: candidates.length,
@@ -796,7 +796,7 @@ export default function Recruitment() {
             </Button>
             <Dialog open={showForm} onOpenChange={setShowForm}>
             <DialogTrigger asChild>
-              <Button className="bg-blue-600 hover:bg-blue-700">
+              <Button className="bg-primary hover:bg-primary/90">
                 <Plus className="w-5 h-5 mr-2" /> Add Candidate
               </Button>
             </DialogTrigger>
@@ -855,7 +855,7 @@ export default function Recruitment() {
                   </div>
                   <div>
                     <Label>Resume / CV (optional)</Label>
-                    <label className="flex items-center gap-2 mt-1 cursor-pointer border-2 border-dashed border-gray-300 rounded-lg p-3 hover:border-blue-400 hover:bg-blue-50 transition-colors">
+                    <label className="flex items-center gap-2 mt-1 cursor-pointer border-2 border-dashed border-gray-300 rounded-lg p-3 hover:border-primary hover:bg-blue-50 transition-colors">
                       <Upload className="w-4 h-4 text-gray-400 flex-shrink-0" />
                       <span className="text-sm text-gray-500 truncate">{resumeFile ? resumeFile.name : 'Click to upload a resume — enables AI scoring for this candidate'}</span>
                       <input type="file" className="hidden" accept=".pdf,.doc,.docx" onChange={e => setResumeFile(e.target.files?.[0] || null)} />
@@ -875,7 +875,7 @@ export default function Recruitment() {
 
         <div className="grid md:grid-cols-3 gap-4">
           {[
-            { label: 'Total Candidates', value: stats.total, icon: UserPlus, color: 'text-blue-600', bg: 'bg-blue-100', key: 'total' },
+            { label: 'Total Candidates', value: stats.total, icon: UserPlus, color: 'text-primary', bg: 'bg-blue-100', key: 'total' },
             { label: 'In Pipeline', value: stats.screening, icon: Briefcase, color: 'text-yellow-600', bg: 'bg-yellow-100', key: 'screening' },
             { label: 'Selected/Offered', value: stats.selected, icon: UserPlus, color: 'text-green-600', bg: 'bg-green-100', key: 'selected' },
           ].map(s => (
@@ -933,7 +933,7 @@ export default function Recruitment() {
                 <SlidersHorizontal className="w-4 h-4" />
                 Advanced Filters
                 {activeFilterCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 bg-blue-600 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">{activeFilterCount}</span>
+                  <span className="absolute -top-1.5 -right-1.5 bg-primary text-primary-foreground text-xs rounded-full w-4 h-4 flex items-center justify-center">{activeFilterCount}</span>
                 )}
               </Button>
               {activeFilterCount > 0 && (
@@ -978,8 +978,8 @@ export default function Recruitment() {
         <Card className="border-indigo-200 bg-gradient-to-r from-indigo-50/50 to-purple-50/50">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-3">
-              <BarChart2 className="w-4 h-4 text-indigo-600" />
-              <span className="text-sm font-semibold text-indigo-700">AI Candidate Scoring vs Job Requisition</span>
+              <BarChart2 className="w-4 h-4 text-primary" />
+              <span className="text-sm font-semibold text-primary">AI Candidate Scoring vs Job Requisition</span>
               <Badge className="bg-indigo-100 text-indigo-700 text-xs">Stage 2</Badge>
             </div>
             <div className="flex gap-3 flex-wrap items-end">
@@ -1024,7 +1024,7 @@ export default function Recruitment() {
                   <Button
                     onClick={scoreAllFiltered}
                     disabled={scoringAll}
-                    className="bg-indigo-600 hover:bg-indigo-700"
+                    className="bg-primary hover:bg-primary/90"
                     size="sm"
                   >
                     {scoringAll
@@ -1037,7 +1037,7 @@ export default function Recruitment() {
                       variant="outline"
                       size="sm"
                       onClick={() => setSortByScore(!sortByScore)}
-                      className="border-indigo-200 text-indigo-700 gap-2"
+                      className="border-indigo-200 text-primary gap-2"
                     >
                       <ArrowUpDown className="w-4 h-4" />
                       {sortByScore ? 'Unsort' : 'Sort by Score'}
@@ -1087,11 +1087,11 @@ export default function Recruitment() {
                                   ref={dragProvided.innerRef}
                                   {...dragProvided.draggableProps}
                                   {...dragProvided.dragHandleProps}
-                                  className={`bg-white rounded-lg p-2.5 shadow-sm border cursor-pointer hover:shadow-md transition-shadow ${dragSnapshot.isDragging ? 'shadow-lg ring-2 ring-blue-300' : ''}`}
+                                  className={`bg-white rounded-lg p-2.5 shadow-sm border cursor-pointer hover:shadow-md transition-shadow ${dragSnapshot.isDragging ? 'shadow-lg ring-2 ring-ring' : ''}`}
                                   onClick={() => setSelectedCandidate(c)}
                                 >
                                   <p className="text-xs font-semibold text-gray-800 truncate">{c.full_name}</p>
-                                  <p className="text-xs text-blue-700 font-medium truncate">{c.position_applied || jobRequisitions.find(j => j.id === c.job_id)?.position_title || '—'}</p>
+                                  <p className="text-xs text-primary font-medium truncate">{c.position_applied || jobRequisitions.find(j => j.id === c.job_id)?.position_title || '—'}</p>
                                   {(c.department || jobRequisitions.find(j => j.id === c.job_id)?.department) && (
                                     <p className="text-xs text-gray-500 truncate">{c.department || jobRequisitions.find(j => j.id === c.job_id)?.department}</p>
                                   )}
@@ -1133,12 +1133,12 @@ export default function Recruitment() {
               Candidates
               <span className="ml-2 text-sm font-normal text-gray-500">({filtered.length} of {candidates.length})</span>
               {sortByScore && selectedJd && (
-                <span className="ml-2 text-xs font-normal text-indigo-600">Sorted by match for: {selectedJd.position_title}</span>
+                <span className="ml-2 text-xs font-normal text-primary">Sorted by match for: {selectedJd.position_title}</span>
               )}
             </CardTitle>
             {filtered.length > 0 && (
               <button type="button" onClick={toggleSelectAllVisible} className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-700">
-                {filtered.every(c => selectedIds.has(c.id)) ? <CheckSquare className="w-4 h-4 text-blue-600" /> : <Square className="w-4 h-4" />}
+                {filtered.every(c => selectedIds.has(c.id)) ? <CheckSquare className="w-4 h-4 text-primary" /> : <Square className="w-4 h-4" />}
                 Select all visible
               </button>
             )}
@@ -1146,7 +1146,7 @@ export default function Recruitment() {
           {/* Bulk action bar — appears once at least one candidate is selected */}
           {selectedIds.size > 0 && (
             <div className="px-6 pb-3 flex items-center gap-2 flex-wrap bg-blue-50 border-y border-blue-100 py-2.5">
-              <Users2 className="w-4 h-4 text-blue-600" />
+              <Users2 className="w-4 h-4 text-primary" />
               <span className="text-sm font-medium text-blue-800">{selectedIds.size} selected</span>
               <Select onValueChange={v => handleBulkStageMove(v)} disabled={bulkActing}>
                 <SelectTrigger className="w-44 h-8 bg-white"><SelectValue placeholder="Move to stage..." /></SelectTrigger>
@@ -1156,7 +1156,7 @@ export default function Recruitment() {
                   ))}
                 </SelectContent>
               </Select>
-              <Button size="sm" className="h-8 bg-blue-600 hover:bg-blue-700 text-white" disabled={bulkActing} onClick={openCvReview}>
+              <Button size="sm" className="h-8 bg-primary hover:bg-primary/90 text-primary-foreground" disabled={bulkActing} onClick={openCvReview}>
                 <Mail className="w-3.5 h-3.5 mr-1.5" /> Send CVs for review
               </Button>
               <Button size="sm" variant="outline" className="h-8 border-red-200 text-red-600 hover:bg-red-50" disabled={bulkActing} onClick={() => setBulkRejectOpen(true)}>
@@ -1170,15 +1170,15 @@ export default function Recruitment() {
           <CardContent>
             <div className="space-y-3">
               {filtered.length > 0 ? filtered.map(candidate => (
-                <div key={candidate.id} className={`border rounded-lg p-4 hover:bg-gray-50 transition-colors ${selectedIds.has(candidate.id) ? 'ring-2 ring-blue-300 bg-blue-50/30' : ''}`}>
+                <div key={candidate.id} className={`border rounded-lg p-4 hover:bg-gray-50 transition-colors ${selectedIds.has(candidate.id) ? 'ring-2 ring-ring bg-blue-50/30' : ''}`}>
                   <div className="flex justify-between items-start gap-4 flex-wrap">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-3 mb-2 flex-wrap">
                         <button type="button" onClick={() => toggleSelect(candidate.id)} className="flex-shrink-0" title="Select for bulk action">
-                          {selectedIds.has(candidate.id) ? <CheckSquare className="w-5 h-5 text-blue-600" /> : <Square className="w-5 h-5 text-gray-300" />}
+                          {selectedIds.has(candidate.id) ? <CheckSquare className="w-5 h-5 text-primary" /> : <Square className="w-5 h-5 text-gray-300" />}
                         </button>
                         <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                          <span className="text-blue-600 font-semibold">{candidate.full_name?.charAt(0).toUpperCase()}</span>
+                          <span className="text-primary font-semibold">{candidate.full_name?.charAt(0).toUpperCase()}</span>
                         </div>
                         <div className="min-w-0">
                           <p className="font-semibold truncate">{candidate.full_name}</p>
@@ -1280,7 +1280,7 @@ export default function Recruitment() {
                           size="sm"
                           onClick={() => handleInviteJoiner(candidate)}
                           disabled={invitingId === candidate.id}
-                          className="bg-purple-600 hover:bg-purple-700 text-white h-8"
+                          className="bg-primary hover:bg-primary/90 text-primary-foreground h-8"
                           title="Today is joining date! Invite to app"
                         >
                           {invitingId === candidate.id
@@ -1347,7 +1347,7 @@ export default function Recruitment() {
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <ClipboardCheck className="w-5 h-5 text-blue-600" />
+              <ClipboardCheck className="w-5 h-5 text-primary" />
               Interview Scorecard
             </DialogTitle>
           </DialogHeader>

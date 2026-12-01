@@ -71,7 +71,7 @@ export default function AiConsentModal() {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
       {/* max-h + flex-col with only the middle section scrolling — on a
           short mobile screen (especially landscape, or with the on-screen
           keyboard eating vertical space) the disclosure text + bullet list
@@ -79,7 +79,7 @@ export default function AiConsentModal() {
           Decline buttons at all, since the card had no height cap. Header
           and footer buttons stay pinned; only the body scrolls. */}
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
-        <div className="bg-gradient-to-r from-purple-600 to-indigo-600 px-6 py-5 flex items-start justify-between gap-3 flex-shrink-0">
+        <div className="bg-gradient-to-r from-gold-200 to-blue-100 px-6 py-5 flex items-start justify-between gap-3 flex-shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0">
               <Sparkles className="w-5 h-5 text-white" />
@@ -124,7 +124,7 @@ export default function AiConsentModal() {
           <button
             onClick={handleAccept}
             disabled={saving}
-            className="flex-1 bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white font-semibold py-2.5 rounded-lg text-sm transition-colors"
+            className="flex-1 bg-primary hover:bg-primary/90 disabled:opacity-60 text-primary-foreground font-semibold py-2.5 rounded-lg text-sm transition-colors"
           >
             {saving ? 'Saving...' : 'Enable AI Features'}
           </button>

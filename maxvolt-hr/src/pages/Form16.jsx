@@ -186,7 +186,7 @@ export default function Form16() {
         </div>
         <div className="flex gap-2 items-center flex-wrap">
           <MobileSelect value={fy} onValueChange={setFy} label="Financial Year" className="w-36" options={fyOptions()} />
-          <Button size="sm" className="bg-teal-600 hover:bg-teal-700 text-white" onClick={() => setIntegrateOpen(true)}>
+          <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => setIntegrateOpen(true)}>
             <Zap className="w-4 h-4 mr-2" /> Integrate TDS
           </Button>
           <Button variant="outline" size="sm" onClick={exportCSV} disabled={!filtered.length}><Download className="w-4 h-4 mr-2" /> CSV</Button>
@@ -311,7 +311,7 @@ export default function Form16() {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" size="sm" onClick={() => setIntegrateOpen(false)}>Cancel</Button>
-              <Button size="sm" className="bg-teal-600 hover:bg-teal-700 text-white" onClick={doIntegrate} disabled={integrating}>
+              <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={doIntegrate} disabled={integrating}>
                 {integrating ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Zap className="w-4 h-4 mr-2" />}
                 {integrating ? 'Integrating…' : 'Integrate Now'}
               </Button>
@@ -340,7 +340,7 @@ export default function Form16() {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" size="sm" onClick={() => setOverrideOpen(false)}>Cancel</Button>
-              <Button size="sm" className="bg-amber-600 hover:bg-amber-700 text-white" onClick={doOverride} disabled={overriding || !overridePayrollId || overrideTDSAmt === ''}>
+              <Button size="sm" className="bg-amber-600 hover:bg-amber-600 hover:brightness-95 text-white" onClick={doOverride} disabled={overriding || !overridePayrollId || overrideTDSAmt === ''}>
                 {overriding ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Edit2 className="w-4 h-4 mr-2" />}
                 {overriding ? 'Saving…' : 'Override'}
               </Button>
@@ -395,7 +395,7 @@ export default function Form16() {
                   <Edit2 className="w-4 h-4 mr-2" /> Override TDS
                 </Button>
                 <Button variant="outline" onClick={() => setDetail(null)}>Close</Button>
-                <Button onClick={() => printForm16(detail)} className="bg-teal-600 hover:bg-teal-700 text-white">
+                <Button onClick={() => printForm16(detail)} className="bg-primary hover:bg-primary/90 text-primary-foreground">
                   <Printer className="w-4 h-4 mr-2" /> Print Form 16 Part-B
                 </Button>
               </div>

@@ -102,14 +102,14 @@ export default function DeleteAccountRequest() {
                 <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">{error}</div>
               )}
 
-              <Button type="submit" className="w-full h-11 font-medium bg-red-600 hover:bg-red-700" disabled={submitting}>
+              <Button type="submit" className="w-full h-11 font-medium bg-red-600 hover:bg-red-600 hover:brightness-95" disabled={submitting}>
                 {submitting ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Submitting...</> : 'Request Deletion'}
               </Button>
             </form>
 
             <p className="text-xs text-gray-400 mt-6 text-center">
-              You can also email <a href="mailto:hr@maxvoltenergy.com" className="text-indigo-600 hover:underline">hr@maxvoltenergy.com</a> directly.
-              See our <a href="/PrivacyPolicy" className="text-indigo-600 hover:underline">Privacy Policy</a> for details on data retention.
+              You can also email <a href="mailto:hr@maxvoltenergy.com" className="text-primary hover:underline">hr@maxvoltenergy.com</a> directly.
+              See our <a href="/PrivacyPolicy" className="text-primary hover:underline">Privacy Policy</a> for details on data retention.
             </p>
           </>
         )}

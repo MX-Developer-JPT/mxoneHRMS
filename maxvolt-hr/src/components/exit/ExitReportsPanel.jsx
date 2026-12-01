@@ -76,7 +76,7 @@ export default function ExitReportsPanel({ exits }) {
         {[
           { label: 'Total Exits', value: completed.length, color: 'text-gray-700' },
           { label: 'Completed', value: statusCounts.completed, color: 'text-green-700' },
-          { label: 'Avg Notice Served', value: `${avgNoticePeriod}d`, color: 'text-blue-700' },
+          { label: 'Avg Notice Served', value: `${avgNoticePeriod}d`, color: 'text-primary' },
           { label: 'Interview Completion', value: `${interviewCompletion}%`, color: 'text-purple-700' },
         ].map(k => (
           <Card key={k.label}>

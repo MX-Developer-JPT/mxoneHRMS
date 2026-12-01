@@ -54,7 +54,7 @@ export default function ConfirmationManagement() {
     } catch (e) { toast.error(e.message); }
   };
 
-  if (!data && !error) return <div className="flex items-center justify-center h-64"><Loader2 className="animate-spin w-6 h-6 text-blue-500" /></div>;
+  if (!data && !error) return <div className="flex items-center justify-center h-64"><Loader2 className="animate-spin w-6 h-6 text-primary" /></div>;
 
   return (
     <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-4">
@@ -76,7 +76,7 @@ export default function ConfirmationManagement() {
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
             {STATUS.map(([k, label]) => (
               <button key={k} onClick={() => setFilter(filter === k ? 'open' : k)} className="text-left">
-                <Card className={filter === k ? 'ring-2 ring-blue-500' : 'hover:shadow-md'}><CardContent className="p-3"><p className="text-2xl font-bold text-gray-900">{data.counts[k]}</p><span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] ${STATUS_STYLE[k]}`}>{label}</span></CardContent></Card>
+                <Card className={filter === k ? 'ring-2 ring-ring' : 'hover:shadow-md'}><CardContent className="p-3"><p className="text-2xl font-bold text-gray-900">{data.counts[k]}</p><span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] ${STATUS_STYLE[k]}`}>{label}</span></CardContent></Card>
               </button>
             ))}
           </div>
@@ -85,7 +85,7 @@ export default function ConfirmationManagement() {
 
           <div className="flex gap-2 flex-wrap items-center">
             <div className="relative flex-1 min-w-[220px]"><Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" /><Input className="pl-9" placeholder="Search name, ID, department, manager…" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
-            {[['open', 'Open'], ...(mine ? [['mine', 'Awaiting me']] : []), ['all', 'All']].map(([k, l]) => <button key={k} onClick={() => setFilter(k)} className={`px-3 py-1.5 rounded-full border text-xs ${filter === k ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>{l}</button>)}
+            {[['open', 'Open'], ...(mine ? [['mine', 'Awaiting me']] : []), ['all', 'All']].map(([k, l]) => <button key={k} onClick={() => setFilter(k)} className={`px-3 py-1.5 rounded-full border text-xs ${filter === k ? 'chip-on  ' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>{l}</button>)}
           </div>
 
           <Card><CardContent className="p-0 overflow-x-auto">

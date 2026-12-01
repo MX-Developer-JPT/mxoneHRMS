@@ -17,7 +17,7 @@ const BOX_META = {
   '2-3': { label: 'High Potentials',  color: 'bg-teal-50 border-teal-300',       chip: 'text-teal-700',    hint: 'Stretch assignments' },
   '1-3': { label: 'Rough Diamonds',   color: 'bg-cyan-50 border-cyan-300',       chip: 'text-cyan-700',    hint: 'Coach intensively' },
   '3-2': { label: 'High Performers',  color: 'bg-green-50 border-green-300',     chip: 'text-green-700',   hint: 'Grow into bigger roles' },
-  '2-2': { label: 'Core Players',     color: 'bg-blue-50 border-blue-300',       chip: 'text-blue-700',    hint: 'Keep engaged & developing' },
+  '2-2': { label: 'Core Players',     color: 'bg-blue-50 border-blue-300',       chip: 'text-primary',    hint: 'Keep engaged & developing' },
   '1-2': { label: 'Inconsistent',     color: 'bg-amber-50 border-amber-300',     chip: 'text-amber-700',   hint: 'Clarify expectations' },
   '3-1': { label: 'Solid Experts',    color: 'bg-lime-50 border-lime-300',       chip: 'text-lime-700',    hint: 'Deepen specialisation' },
   '2-1': { label: 'Steady',           color: 'bg-orange-50 border-orange-300',   chip: 'text-orange-700',  hint: 'Monitor & motivate' },
@@ -207,7 +207,7 @@ export default function TalentGrid() {
               <div className="grid grid-cols-3 gap-2 mt-1">
                 {[1, 2, 3].map(b => (
                   <button key={b} onClick={() => setPerfBand(String(b))}
-                    className={`py-1.5 rounded-lg border text-xs font-medium transition-colors ${perfBand === String(b) ? 'bg-violet-600 text-white border-violet-600' : 'bg-white text-gray-600 hover:border-violet-300'}`}>
+                    className={`py-1.5 rounded-lg border text-xs font-medium transition-colors ${perfBand === String(b) ? 'bg-primary text-primary-foreground border-violet-600' : 'bg-white text-gray-600 hover:border-violet-300'}`}>
                     {BAND_LABELS[b]}
                   </button>
                 ))}
@@ -218,7 +218,7 @@ export default function TalentGrid() {
               <div className="grid grid-cols-3 gap-2 mt-1">
                 {[1, 2, 3].map(b => (
                   <button key={b} onClick={() => setPotBand(String(b))}
-                    className={`py-1.5 rounded-lg border text-xs font-medium transition-colors ${potBand === String(b) ? 'bg-violet-600 text-white border-violet-600' : 'bg-white text-gray-600 hover:border-violet-300'}`}>
+                    className={`py-1.5 rounded-lg border text-xs font-medium transition-colors ${potBand === String(b) ? 'bg-primary text-primary-foreground border-violet-600' : 'bg-white text-gray-600 hover:border-violet-300'}`}>
                     {BAND_LABELS[b]}
                   </button>
                 ))}
@@ -230,7 +230,7 @@ export default function TalentGrid() {
             </div>
             <div className="flex justify-end gap-2 pt-1">
               <Button variant="outline" size="sm" onClick={() => setEditing(null)}>Cancel</Button>
-              <Button size="sm" className="bg-violet-600 hover:bg-violet-700 text-white" onClick={save} disabled={saving || !perfBand || !potBand}>
+              <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={save} disabled={saving || !perfBand || !potBand}>
                 {saving ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : null}{saving ? 'Saving…' : 'Save Assessment'}
               </Button>
             </div>

@@ -177,7 +177,7 @@ export default function LdAssessmentsTab() {
 
   const shown = (ed?.questions || []).map((q, i) => ({ q, i })).filter(({ q }) => (filter.topic === 'all' || (filter.topic === '_' ? !q.topic : q.topic === filter.topic)) && (!filter.q || q.text.toLowerCase().includes(filter.q.toLowerCase())));
 
-  if (!list) return <div className="flex justify-center p-10"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>;
+  if (!list) return <div className="flex justify-center p-10"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
   return (
     <Tabs defaultValue="banks" onValueChange={v => { if (v === 'analytics' && !an) loadAnalytics(); }}>
       <TabsList><TabsTrigger value="banks">Question banks</TabsTrigger><TabsTrigger value="analytics">Question analytics</TabsTrigger></TabsList>
@@ -211,7 +211,7 @@ export default function LdAssessmentsTab() {
           <Button size="sm" variant="outline" onClick={loadAnalytics}>Refresh</Button>
           {an && <span className="text-xs text-gray-500">{an.attempts} scored attempt(s){an.avg_score != null ? ` · average ${an.avg_score}%` : ''}</span>}
         </div>
-        {!an ? <div className="flex justify-center p-10"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div> : (
+        {!an ? <div className="flex justify-center p-10"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div> : (
           <>
             <Card><CardHeader className="pb-2"><CardTitle className="text-base">Questions — hardest first</CardTitle></CardHeader><CardContent className="overflow-x-auto">
               <p className="text-xs text-gray-500 mb-2">Review any question with a pass rate under 40% (poorly worded, or a wrong key?) or over 95% (too easy). If the key was wrong, correct it — affected attempts are re-scored.</p>
@@ -219,8 +219,8 @@ export default function LdAssessmentsTab() {
                 <table className="w-full text-sm min-w-[720px]"><thead><tr className="text-left text-xs text-gray-500 border-b"><th className="py-1">Question</th><th>Block</th><th>Served</th><th>Right</th><th></th><th></th></tr></thead>
                   <tbody>{an.questions.slice(0, 80).map(r => (
                     <tr key={r.key + r.id} className="border-b last:border-0"><td className="py-1.5 max-w-md">{r.critical && <ShieldAlert className="inline w-3.5 h-3.5 text-red-600 mr-1" />}{r.text}<div className="text-[11px] text-gray-400">{r.title}</div></td><td>{r.topic || '—'}</td><td>{r.served}</td>
-                      <td className={r.flag === 'hard' ? 'text-red-600 font-semibold' : r.flag === 'easy' ? 'text-blue-600' : ''}>{r.correct_pct}%</td>
-                      <td className="text-[11px]">{r.flag === 'hard' ? <Badge variant="outline" className="border-red-300 text-red-700">Review</Badge> : r.flag === 'easy' ? <Badge variant="outline" className="border-blue-300 text-blue-700">Too easy?</Badge> : ''}</td>
+                      <td className={r.flag === 'hard' ? 'text-red-600 font-semibold' : r.flag === 'easy' ? 'text-primary' : ''}>{r.correct_pct}%</td>
+                      <td className="text-[11px]">{r.flag === 'hard' ? <Badge variant="outline" className="border-red-300 text-red-700">Review</Badge> : r.flag === 'easy' ? <Badge variant="outline" className="border-blue-300 text-primary">Too easy?</Badge> : ''}</td>
                       <td>{r.assessment_id && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { const aq = list.find(x => x.id === r.assessment_id)?.questions.find(x => x.id === r.id); if (aq) setFix({ assessment_id: r.assessment_id, q: aq, correct: [...(aq.correct || [])], accepted: (aq.accepted || []).join(', '), reason: '' }); else toast.error('This question is no longer in the current version'); }}>Fix key</Button>}</td></tr>
                   ))}</tbody></table>
               )}

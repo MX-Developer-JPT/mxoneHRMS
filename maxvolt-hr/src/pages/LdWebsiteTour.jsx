@@ -44,13 +44,13 @@ export default function LdWebsiteTour() {
     <div className="flex flex-col" style={{ minHeight: 'calc(100vh - 80px)' }}>
       <div className="px-4 md:px-6 pt-4 pb-3 border-b bg-white space-y-2 sticky top-0 z-10">
         <div className="flex flex-wrap items-center gap-3">
-          <Globe className="w-5 h-5 text-blue-600" />
+          <Globe className="w-5 h-5 text-primary" />
           <h1 className="text-lg font-bold text-gray-900">Explore the Maxvolt website</h1>
           <span className="text-sm text-gray-500">Products, business, story and people — take your time, read and click around.</span>
-          <Link to={createPageUrl('MyLearning')} className="ml-auto text-sm text-blue-700 hover:underline">← My Learning</Link>
+          <Link to={createPageUrl('MyLearning')} className="ml-auto text-sm text-primary hover:underline">← My Learning</Link>
         </div>
         <div className="flex items-center gap-3">
-          <div className="flex-1 h-3 rounded-full bg-gray-200 overflow-hidden"><div className={`h-full transition-all ${done ? 'bg-green-500' : 'bg-blue-600'}`} style={{ width: `${pct}%` }} /></div>
+          <div className="flex-1 h-3 rounded-full bg-gray-200 overflow-hidden"><div className={`h-full transition-all ${done ? 'bg-green-500' : 'bg-primary'}`} style={{ width: `${pct}%` }} /></div>
           <div className="text-sm font-semibold tabular-nums text-gray-900 w-28 text-right">{mmss(secs)} / {mmss(target)}</div>
         </div>
         {data.paused && <div className="text-sm bg-amber-50 border border-amber-200 text-amber-900 rounded p-2 flex items-center gap-2"><PauseCircle className="w-4 h-4" />Induction training is paused by HR — the timer is not running.</div>}
@@ -67,7 +67,7 @@ export default function LdWebsiteTour() {
         <iframe title="Maxvolt Energy website" src={t.url || 'https://www.maxvoltenergy.com'} className="w-full border-0 bg-white" style={{ height: 'calc(100vh - 190px)', minHeight: 480 }} referrerPolicy="no-referrer" />
         <div className="px-4 py-2 text-xs text-gray-500 flex flex-wrap items-center gap-2">
           If a page does not load here, you can open the site in a new tab —
-          <a href={t.url || 'https://www.maxvoltenergy.com'} target="_blank" rel="noreferrer" className="text-blue-700 inline-flex items-center gap-1 hover:underline">www.maxvoltenergy.com <ExternalLink className="w-3 h-3" /></a>
+          <a href={t.url || 'https://www.maxvoltenergy.com'} target="_blank" rel="noreferrer" className="text-primary inline-flex items-center gap-1 hover:underline">www.maxvoltenergy.com <ExternalLink className="w-3 h-3" /></a>
           — but time spent there is not counted; keep this page open.
         </div>
       </div>

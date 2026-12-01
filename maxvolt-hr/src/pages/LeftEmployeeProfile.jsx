@@ -211,7 +211,7 @@ export default function LeftEmployeeProfile() {
                 {documents.map(d => (
                   <div key={d.id} className="border rounded-lg p-3 text-sm flex items-center justify-between">
                     <span className="flex items-center gap-2"><FileText className="w-4 h-4 text-gray-400" />{d.document_name || d.document_type}</span>
-                    {d.document_url && <a href={d.document_url} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline flex items-center gap-1 text-xs"><Download className="w-3 h-3" />Download</a>}
+                    {d.document_url && <a href={d.document_url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline flex items-center gap-1 text-xs"><Download className="w-3 h-3" />Download</a>}
                   </div>
                 ))}
                 {!documents.length && <p className="py-8 text-center text-gray-400 text-sm">No documents on file</p>}

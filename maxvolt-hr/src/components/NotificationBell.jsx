@@ -25,7 +25,7 @@ const TYPE_COLORS = {
   success: 'text-green-500',
   error: 'text-red-500',
   warning: 'text-amber-500',
-  info: 'text-blue-500',
+  info: 'text-primary',
 };
 
 export default function NotificationBell({ placement = 'header' }) {
@@ -70,7 +70,7 @@ export default function NotificationBell({ placement = 'header' }) {
     <div className="relative" ref={ref}>
       <button
         onClick={() => { setOpen(!open); if (!open) load(); }}
-        className={`relative flex items-center justify-center w-9 h-9 rounded-xl transition-colors ${placement === 'sidebar' ? 'text-white/60 hover:text-gold-300 hover:bg-white/10' : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'}`}
+        className={`relative flex items-center justify-center w-9 h-9 rounded-xl transition-colors ${placement === 'sidebar' ? 'text-muted-foreground hover:text-gold-700 hover:bg-gold-400/10 dark:text-white/60 dark:hover:text-gold-300 dark:hover:bg-white/10' : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'}`}
         aria-label="Notifications"
       >
         <Bell className="w-4 h-4" />
@@ -90,7 +90,7 @@ export default function NotificationBell({ placement = 'header' }) {
           <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-white/10">
             <span className="font-semibold text-sm text-slate-900 dark:text-white">Notifications</span>
             {unread > 0 && (
-              <button onClick={markAllRead} className="flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 hover:underline">
+              <button onClick={markAllRead} className="flex items-center gap-1 text-xs text-primary hover:underline">
                 <CheckCheck className="w-3 h-3" /> Mark all read
               </button>
             )}
@@ -104,7 +104,7 @@ export default function NotificationBell({ placement = 'header' }) {
             ) : (
               notifications.map(n => {
                 const Icon = TYPE_ICONS[n.type] || Info;
-                const color = TYPE_COLORS[n.type] || 'text-blue-500';
+                const color = TYPE_COLORS[n.type] || 'text-primary';
                 return (
                   <div
                     key={n.id}
@@ -119,7 +119,7 @@ export default function NotificationBell({ placement = 'header' }) {
                         {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}
                       </p>
                     </div>
-                    {!n.is_read && <div className="w-2 h-2 bg-blue-500 rounded-full mt-1 flex-shrink-0" />}
+                    {!n.is_read && <div className="w-2 h-2 bg-primary rounded-full mt-1 flex-shrink-0" />}
                   </div>
                 );
               })

@@ -19,7 +19,7 @@ const REC = { select: 'Select', reject: 'Reject', hold: 'On Hold', next_round: '
 
 function Stat({ label, value, icon: Icon, tone, active, onClick }) {
   return (
-    <button onClick={onClick} className={`text-left rounded-xl border p-3 bg-white hover:shadow-md transition ${active ? 'ring-2 ring-blue-400' : ''}`}>
+    <button onClick={onClick} className={`text-left rounded-xl border p-3 bg-white hover:shadow-md transition ${active ? 'ring-2 ring-ring' : ''}`}>
       <div className="flex items-center justify-between"><span className="text-xs text-gray-500">{label}</span><Icon className={`w-4 h-4 ${tone}`} /></div>
       <p className="text-2xl font-bold mt-1">{value ?? 0}</p>
     </button>
@@ -165,7 +165,7 @@ export default function InterviewManagement() {
           <div className="grid grid-cols-7 gap-1 text-xs text-center text-gray-500 mb-1">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => <div key={d}>{d}</div>)}</div>
           <div className="grid grid-cols-7 gap-1">
             {cal.map((d, i) => d ? (
-              <button key={i} onClick={() => setDay(day === d ? '' : d)} className={`min-h-[64px] rounded-lg border p-1 text-left text-xs hover:bg-blue-50 ${day === d ? 'ring-2 ring-blue-400' : ''} ${d === todayIST() ? 'bg-yellow-50' : 'bg-white'}`}>
+              <button key={i} onClick={() => setDay(day === d ? '' : d)} className={`min-h-[64px] rounded-lg border p-1 text-left text-xs hover:bg-blue-50 ${day === d ? 'ring-2 ring-ring' : ''} ${d === todayIST() ? 'bg-yellow-50' : 'bg-white'}`}>
                 <div className="font-semibold text-gray-700">{Number(d.slice(8))}</div>
                 {(byDay[d] || []).slice(0, 2).map((x) => <div key={x.id} className="truncate rounded bg-purple-100 text-purple-800 px-1 mt-0.5">{String(x.scheduled_date).slice(11, 16)} {x.candidate_name}</div>)}
                 {(byDay[d] || []).length > 2 && <div className="text-gray-400 mt-0.5">+{byDay[d].length - 2} more</div>}
@@ -180,7 +180,7 @@ export default function InterviewManagement() {
             <div className="flex flex-wrap justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <button className="font-semibold text-blue-700 hover:underline" onClick={() => setHist(i)}>{i.candidate_name}</button>
+                  <button className="font-semibold text-primary hover:underline" onClick={() => setHist(i)}>{i.candidate_name}</button>
                   <Badge className={STATUS_BADGE[i.status] || 'bg-gray-100'}>{i.status}</Badge>
                   <Badge variant="outline">{i.round_name || `Round ${i.round_number}`}</Badge>
                   {i.reschedule_count > 0 && <Badge className="bg-amber-100 text-amber-800">Rescheduled {i.reschedule_count}×</Badge>}
@@ -254,7 +254,7 @@ export default function InterviewManagement() {
           {cancel && <div className="space-y-3 text-sm">
             <input className={`${cls} w-full`} placeholder="Reason for cancelling (required)" value={cancel.reason} onChange={(e) => setCancel({ ...cancel, reason: e.target.value })} />
             <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={cancel.notify} onChange={(e) => setCancel({ ...cancel, notify: e.target.checked })} />Notify the candidate and interviewers</label>
-            <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setCancel(null)}>Keep interview</Button><Button className="bg-red-600 hover:bg-red-700" disabled={busy || cancel.reason.trim().length < 3} onClick={async () => { const d = await run('rh_interview_cancel', { interview_id: cancel.i.id, reason: cancel.reason, notify: cancel.notify }, 'Interview cancelled'); if (d?.success !== false) setCancel(null); }}>Cancel interview</Button></div>
+            <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setCancel(null)}>Keep interview</Button><Button className="bg-red-600 hover:bg-red-600 hover:brightness-95" disabled={busy || cancel.reason.trim().length < 3} onClick={async () => { const d = await run('rh_interview_cancel', { interview_id: cancel.i.id, reason: cancel.reason, notify: cancel.notify }, 'Interview cancelled'); if (d?.success !== false) setCancel(null); }}>Cancel interview</Button></div>
           </div>}
         </DialogContent>
       </Dialog>
@@ -264,11 +264,11 @@ export default function InterviewManagement() {
         <DialogContent className="max-w-xl max-h-[92vh] overflow-y-auto"><DialogHeader><DialogTitle>Interview feedback — {fb?.i.candidate_name} ({fb?.i.round_name})</DialogTitle></DialogHeader>
           {fb && <div className="space-y-3 text-sm">
             {(opts.criteria.length ? opts.criteria : [['technical', 'Technical / Functional Competency'], ['communication', 'Communication Skills'], ['experience', 'Relevant Experience'], ['problem_solving', 'Problem-Solving Ability'], ['culture', 'Cultural / Role Alignment']]).map(([k, label]) => (
-              <div key={k} className="flex items-center justify-between gap-2"><span>{label}</span><div className="flex gap-1">{[1, 2, 3, 4, 5].map((n) => <button key={n} onClick={() => setFb({ ...fb, scores: { ...fb.scores, [k]: n } })} className={`w-8 h-8 rounded border text-sm ${fb.scores[k] === n ? 'bg-blue-600 text-white border-blue-600' : 'bg-white'}`}>{n}</button>)}</div></div>
+              <div key={k} className="flex items-center justify-between gap-2"><span>{label}</span><div className="flex gap-1">{[1, 2, 3, 4, 5].map((n) => <button key={n} onClick={() => setFb({ ...fb, scores: { ...fb.scores, [k]: n } })} className={`w-8 h-8 rounded border text-sm ${fb.scores[k] === n ? 'bg-primary text-primary-foreground border-primary' : 'bg-white'}`}>{n}</button>)}</div></div>
             ))}
             <div className="flex items-center justify-between gap-2 border-t pt-2 font-semibold"><span>Overall rating</span><div className="flex gap-1">{[1, 2, 3, 4, 5].map((n) => <button key={n} onClick={() => setFb({ ...fb, overall: n })} className={`w-8 h-8 rounded border text-sm ${fb.overall === n ? 'bg-amber-500 text-white border-amber-500' : 'bg-white'}`}>{n}</button>)}</div></div>
             <textarea className="w-full rounded-md border border-gray-300 p-2" rows={3} placeholder="Interview remarks" value={fb.remarks} onChange={(e) => setFb({ ...fb, remarks: e.target.value })} />
-            <div className="flex gap-2 flex-wrap">{Object.entries(REC).map(([k, l]) => <button key={k} onClick={() => setFb({ ...fb, recommendation: k })} className={`px-3 py-1.5 rounded-md border text-sm ${fb.recommendation === k ? (k === 'select' ? 'bg-green-600 text-white' : k === 'reject' ? 'bg-red-600 text-white' : 'bg-gray-800 text-white') : 'bg-white'}`}>{l}</button>)}</div>
+            <div className="flex gap-2 flex-wrap">{Object.entries(REC).map(([k, l]) => <button key={k} onClick={() => setFb({ ...fb, recommendation: k })} className={`px-3 py-1.5 rounded-md border text-sm ${fb.recommendation === k ? (k === 'select' ? 'bg-green-600 text-white' : k === 'reject' ? 'bg-red-600 text-white' : 'bg-primary text-primary-foreground') : 'bg-white'}`}>{l}</button>)}</div>
             <p className="text-xs text-gray-500">Recorded against this candidate and round. With a panel, the stage moves on once every interviewer has submitted and they agree.</p>
             <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setFb(null)}>Close</Button><Button disabled={busy || !fb.recommendation || !fb.overall} onClick={async () => { const d = await run('rh_interview_feedback', { interview_id: fb.i.id, scores: fb.scores, overall: fb.overall, remarks: fb.remarks, recommendation: fb.recommendation }, 'Feedback saved'); if (d && d.success !== false) setFb(null); }}>Submit feedback</Button></div>
           </div>}

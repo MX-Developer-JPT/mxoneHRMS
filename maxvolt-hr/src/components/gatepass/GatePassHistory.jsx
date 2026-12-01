@@ -27,7 +27,7 @@ const STATUS_COLORS = {
 
 const STATUS_DOTS = {
   pending_approval: 'bg-yellow-500',
-  approved: 'bg-blue-500',
+  approved: 'bg-primary',
   rejected: 'bg-red-500',
   departed: 'bg-orange-500',
   completed: 'bg-emerald-500',
@@ -214,9 +214,9 @@ export default function GatePassHistory({ filterUserId, filterManagerId, showEmp
                           <p className="text-xs text-gray-500 truncate">{pass.reason}</p>
                         </div>
                         {pass.outing_type === 'travelling_to_another_office' ? (
-                          <p className="text-xs text-indigo-600 mt-0.5 truncate">{pass.current_location} → {pass.destination_location}</p>
+                          <p className="text-xs text-primary mt-0.5 truncate">{pass.current_location} → {pass.destination_location}</p>
                         ) : pass.current_location && (
-                          <p className="text-xs text-blue-600 mt-0.5 truncate">From {pass.current_location}</p>
+                          <p className="text-xs text-primary mt-0.5 truncate">From {pass.current_location}</p>
                         )}
                         <p className="text-xs text-gray-400 mt-0.5">
                           {safeDate(requestedAt(pass), 'dd MMM yyyy, hh:mm a')}

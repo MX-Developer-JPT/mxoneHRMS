@@ -24,13 +24,13 @@ function EmployeeCard({ employee, user }) {
             onError={() => setImgError(true)}
           />
         ) : (
-          <div className="w-20 h-20 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow">
+          <div className="w-20 h-20 rounded-full bg-gradient-to-br from-gold-200 to-blue-100 flex items-center justify-center shadow">
             <span className="text-white text-2xl font-bold">{initials}</span>
           </div>
         )}
         <div>
           <p className="font-semibold text-gray-900 text-base">{displayName}</p>
-          <p className="text-sm text-blue-600 font-medium">{employee.designation}</p>
+          <p className="text-sm text-primary font-medium">{employee.designation}</p>
           <p className="text-xs text-gray-500 mt-0.5 flex items-center justify-center gap-1">
             <Building2 className="w-3 h-3" /> {employee.department}
           </p>
@@ -88,7 +88,7 @@ function NewJoinerCard({ employee }) {
             onError={() => setImgError(true)}
           />
         ) : (
-          <div className="w-14 h-14 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
+          <div className="w-14 h-14 rounded-full bg-gradient-to-br from-gold-200 to-blue-100 flex items-center justify-center">
             <span className="text-white text-xl font-bold">{initials}</span>
           </div>
         )}
@@ -160,7 +160,7 @@ export default function EmployeeEngagementPortal() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-2">
-              <Users className="w-8 h-8 text-blue-600" /> Employee Engagement Portal
+              <Users className="w-8 h-8 text-primary" /> Employee Engagement Portal
             </h1>
             <p className="text-gray-500 mt-1">{employees.length} active employees across the organization</p>
           </div>
@@ -184,7 +184,7 @@ export default function EmployeeEngagementPortal() {
         <div>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <h2 className="text-xl font-semibold text-gray-800 flex items-center gap-2">
-              <Briefcase className="w-5 h-5 text-blue-600" /> Employee Directory
+              <Briefcase className="w-5 h-5 text-primary" /> Employee Directory
             </h2>
             <div className="relative w-full sm:w-72">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />

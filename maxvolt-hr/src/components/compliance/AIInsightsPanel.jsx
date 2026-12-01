@@ -21,19 +21,19 @@ export default function AIInsightsPanel({ month, year }) {
     <div className="bg-gradient-to-br from-indigo-50 to-purple-50 border border-indigo-200 rounded-xl p-5">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
             <Sparkles className="w-4 h-4 text-white" />
           </div>
           <div>
             <h3 className="font-semibold text-indigo-900">AI Compliance Insights</h3>
-            <p className="text-xs text-indigo-600">Powered by AI — risk predictions & corrective actions</p>
+            <p className="text-xs text-primary">Powered by AI — risk predictions & corrective actions</p>
           </div>
         </div>
         <Button
           size="sm"
           onClick={fetchInsights}
           disabled={loading}
-          className="bg-indigo-600 hover:bg-indigo-700 text-white gap-2"
+          className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2"
         >
           {loading ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
           {loaded ? 'Refresh' : 'Analyze'}
@@ -48,7 +48,7 @@ export default function AIInsightsPanel({ month, year }) {
       )}
 
       {loading && (
-        <div className="flex items-center justify-center py-8 gap-3 text-indigo-500">
+        <div className="flex items-center justify-center py-8 gap-3 text-primary">
           <RefreshCw className="w-5 h-5 animate-spin" />
           <p className="text-sm">Analyzing compliance data...</p>
         </div>

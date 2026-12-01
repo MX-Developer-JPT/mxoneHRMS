@@ -236,7 +236,7 @@ export default function PayslipUpload() {
           </div>
 
           <div
-            className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors cursor-pointer ${dragOver ? 'border-blue-500 bg-blue-50' : 'border-slate-300 hover:border-slate-400'}`}
+            className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors cursor-pointer ${dragOver ? 'border-primary bg-blue-50' : 'border-slate-300 hover:border-slate-400'}`}
             onClick={() => fileInputRef.current?.click()}
             onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
             onDragLeave={() => setDragOver(false)}
@@ -274,7 +274,7 @@ export default function PayslipUpload() {
               <StatCard label="Total Files" value={counts.total} />
               <StatCard label="Mapped" value={counts.mapped} color="text-green-600" />
               <StatCard label="Unmapped" value={counts.unmapped} color="text-slate-600" />
-              <StatCard label="Duplicate" value={counts.duplicate} color="text-blue-600" />
+              <StatCard label="Duplicate" value={counts.duplicate} color="text-primary" />
               <StatCard label="Invalid PDF" value={counts.invalid} color="text-red-600" />
               <StatCard label="Password Failed" value={counts.password_failed} color="text-red-600" />
               <StatCard label="Extraction Failed" value={counts.extraction_failed} color="text-orange-600" />

@@ -119,7 +119,7 @@ export default function OffRoleAttendance() {
               and the machine it came from; night shifts that cross midnight are handled as one shift. Overtime is calculated automatically after {OT_AFTER} hours a day.
             </p>
           </div>
-          <Button onClick={handleExport} disabled={exporting || !data?.days?.length} className="bg-neutral-900 text-amber-400 hover:bg-neutral-800">
+          <Button onClick={handleExport} disabled={exporting || !data?.days?.length} className="bg-primary text-primary-foreground hover:bg-primary/90">
             {exporting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
             Export {MONTHS[month - 1]} {year} (Excel muster)
           </Button>
@@ -142,7 +142,7 @@ export default function OffRoleAttendance() {
           </div>
           <div className="flex rounded-lg border overflow-hidden text-sm">
             {[['daily', 'Daily punches'], ['people', 'By person']].map(([k, l]) => (
-              <button key={k} onClick={() => setView(k)} className={`px-3 py-1.5 ${view === k ? 'bg-neutral-900 text-amber-400' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>{l}</button>
+              <button key={k} onClick={() => setView(k)} className={`px-3 py-1.5 ${view === k ? 'bg-primary text-primary-foreground' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>{l}</button>
             ))}
           </div>
         </CardContent></Card>
@@ -152,11 +152,11 @@ export default function OffRoleAttendance() {
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
           <Stat icon={Users} label="Unmapped codes" value={s?.people ?? '—'} cls="text-gray-800" />
-          <Stat icon={Clock} label="Person-days" value={s?.person_days ?? '—'} cls="text-blue-600" />
+          <Stat icon={Clock} label="Person-days" value={s?.person_days ?? '—'} cls="text-primary" />
           <Stat icon={Clock} label="Total hours" value={s ? hrs(s.total_minutes) : '—'} sub="first → last punch" cls="text-green-600" />
           <Stat icon={AlarmClock} label={`Overtime (>${OT_AFTER}h)`} value={s ? hrs(s.ot_minutes) : '—'} sub="auto-calculated" cls="text-orange-600" />
           <Stat icon={AlertTriangle} label="Single-punch days" value={s?.single_punch_days ?? '—'} sub="no out punch" cls="text-amber-600" />
-          <Stat icon={Moon} label="Night shifts" value={s?.overnight_shifts ?? '—'} sub="cross midnight" cls="text-indigo-600" />
+          <Stat icon={Moon} label="Night shifts" value={s?.overnight_shifts ?? '—'} sub="cross midnight" cls="text-primary" />
         </div>
 
         {/* Machines */}
@@ -166,7 +166,7 @@ export default function OffRoleAttendance() {
             <div className="flex flex-wrap gap-2">
               {devices.map(d => (
                 <button key={d.name} onClick={() => setDevice(device === d.name ? 'all' : d.name)}
-                  className={`text-xs rounded-full border px-3 py-1.5 flex items-center gap-2 transition-colors ${device === d.name ? 'bg-neutral-900 text-amber-400 border-neutral-900' : 'bg-white hover:bg-gray-50'}`}>
+                  className={`text-xs rounded-full border px-3 py-1.5 flex items-center gap-2 transition-colors ${device === d.name ? 'chip-on  ' : 'bg-white hover:bg-gray-50'}`}>
                   <span className="font-semibold">{d.name}</span>
                   {d.location && <span className="opacity-70">{d.location}</span>}
                   <span className="opacity-60">{d.punches} punch{d.punches === 1 ? "" : "es"}</span>
@@ -198,7 +198,7 @@ export default function OffRoleAttendance() {
                       <td className="px-3 py-2.5 whitespace-nowrap"><p className="font-medium text-green-700">{safeDate(d.first_punch, 'hh:mm a')}</p><p className="text-[11px] text-gray-500 flex items-center gap-1"><Cpu className="w-3 h-3" />{d.first_device}</p></td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         {d.last_punch
-                          ? <><p className="font-medium text-orange-700">{safeDate(d.last_punch, 'hh:mm a')}{d.overnight && <span className="ml-1 text-[10px] font-semibold text-indigo-600">+1 day</span>}</p><p className="text-[11px] text-gray-500 flex items-center gap-1"><Cpu className="w-3 h-3" />{d.last_device}</p></>
+                          ? <><p className="font-medium text-orange-700">{safeDate(d.last_punch, 'hh:mm a')}{d.overnight && <span className="ml-1 text-[10px] font-semibold text-primary">+1 day</span>}</p><p className="text-[11px] text-gray-500 flex items-center gap-1"><Cpu className="w-3 h-3" />{d.last_device}</p></>
                           : <Badge className="bg-yellow-100 text-yellow-800">Single punch</Badge>}
                       </td>
                       <td className="px-3 py-2.5 text-center">{d.punch_count}</td>
@@ -221,7 +221,7 @@ export default function OffRoleAttendance() {
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div><p className="text-gray-400">First punch</p><p className="font-medium text-green-700">{safeDate(d.first_punch, 'hh:mm a')}</p><p className="text-gray-500">{d.first_device}</p></div>
-                    <div><p className="text-gray-400">Last punch</p>{d.last_punch ? <><p className="font-medium text-orange-700">{safeDate(d.last_punch, 'hh:mm a')}{d.overnight && <span className="ml-1 text-[10px] font-semibold text-indigo-600">+1 day</span>}</p><p className="text-gray-500">{d.last_device}</p></> : <p className="text-yellow-700 font-medium">Single punch</p>}</div>
+                    <div><p className="text-gray-400">Last punch</p>{d.last_punch ? <><p className="font-medium text-orange-700">{safeDate(d.last_punch, 'hh:mm a')}{d.overnight && <span className="ml-1 text-[10px] font-semibold text-primary">+1 day</span>}</p><p className="text-gray-500">{d.last_device}</p></> : <p className="text-yellow-700 font-medium">Single punch</p>}</div>
                   </div>
                   <div className="flex items-center gap-2 text-xs">
                     {!d.single_punch && <Badge variant="outline">{hm(d.total_minutes)} h</Badge>}

@@ -98,7 +98,7 @@ export default function ConfirmationCaseDialog({ userId, canInitiate, isAdmin, o
                 </div>
               )) : <p className="text-xs text-gray-400">No observations recorded.</p>}
               {canInitiate && status === 'pending_manager' && (
-                <details><summary className="text-xs text-blue-600 cursor-pointer">Add an observation</summary>
+                <details><summary className="text-xs text-primary cursor-pointer">Add an observation</summary>
                   <div className="pt-2 space-y-2">{observationInputs}<Button size="sm" disabled={!!busy || !Object.values(obs).some((v) => v?.trim())} onClick={() => act('obs', 'cf_add_observation', { observations: obs }, 'Observation recorded')}>{spinner('obs', Send)}Add observation</Button></div>
                 </details>
               )}
@@ -119,7 +119,7 @@ export default function ConfirmationCaseDialog({ userId, canInitiate, isAdmin, o
                   {CRITERIA.map(([k, label]) => (
                     <div key={k} className="flex items-center justify-between gap-3 flex-wrap">
                       <span className="text-sm text-gray-700">{label}</span>
-                      <div className="flex gap-1">{[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" aria-label={`${label}: ${n}`} onClick={() => setForm((f) => ({ ...f, scores: { ...f.scores, [k]: n } }))} className={`w-8 h-8 rounded text-sm font-bold border ${form.scores[k] >= n ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-400 border-gray-200'}`}>{n}</button>)}</div>
+                      <div className="flex gap-1">{[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" aria-label={`${label}: ${n}`} onClick={() => setForm((f) => ({ ...f, scores: { ...f.scores, [k]: n } }))} className={`w-8 h-8 rounded text-sm font-bold border ${form.scores[k] >= n ? 'bg-primary text-primary-foreground border-primary' : 'bg-white text-gray-400 border-gray-200'}`}>{n}</button>)}</div>
                     </div>
                   ))}
                   <p className="text-[11px] text-gray-400">1 = Poor, 5 = Excellent</p>
@@ -148,7 +148,7 @@ export default function ConfirmationCaseDialog({ userId, canInitiate, isAdmin, o
 
             {status === 'rejected' && canInitiate && (
               <Section title="HR review: exit / separation" tone="border-red-200">
-                {c.exit_id ? <p className="text-sm">The exit process has been started. Continue it in <a className="text-blue-600 underline" href="/ExitManagement">Exit Management</a>.</p> : (
+                {c.exit_id ? <p className="text-sm">The exit process has been started. Continue it in <a className="text-primary underline" href="/ExitManagement">Exit Management</a>.</p> : (
                   <>
                     <div className="grid sm:grid-cols-3 gap-2"><div><Label className="text-xs">Last working day *</Label><Input type="date" value={exit.last_working_date} onChange={(ev) => setExit({ ...exit, last_working_date: ev.target.value })} /></div>
                       <div className="sm:col-span-2"><Label className="text-xs">HR review note *</Label><Input value={exit.note} onChange={(ev) => setExit({ ...exit, note: ev.target.value })} /></div></div>

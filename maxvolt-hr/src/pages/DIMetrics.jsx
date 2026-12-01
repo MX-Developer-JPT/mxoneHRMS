@@ -52,7 +52,7 @@ export default function DIMetrics() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         <Card>
           <CardContent className="p-4 text-center">
-            <Users className="w-5 h-5 text-blue-500 mx-auto mb-1" />
+            <Users className="w-5 h-5 text-primary mx-auto mb-1" />
             <p className="text-xs text-gray-500 mb-1">Total Employees</p>
             <p className="text-2xl font-bold text-gray-900">{total}</p>
           </CardContent>
@@ -66,9 +66,9 @@ export default function DIMetrics() {
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
-            <PieChart className="w-5 h-5 text-blue-500 mx-auto mb-1" />
+            <PieChart className="w-5 h-5 text-primary mx-auto mb-1" />
             <p className="text-xs text-gray-500 mb-1">% Male</p>
-            <p className="text-2xl font-bold text-blue-600">{malePct.toFixed(1)}%</p>
+            <p className="text-2xl font-bold text-primary">{malePct.toFixed(1)}%</p>
           </CardContent>
         </Card>
         <Card>
@@ -119,7 +119,7 @@ export default function DIMetrics() {
                     return (
                       <tr key={i} className="hover:bg-gray-50">
                         <td className="px-4 py-3 font-medium text-gray-900">{dept.department}</td>
-                        <td className="px-4 py-3 text-center text-blue-600">{dept.male || 0}</td>
+                        <td className="px-4 py-3 text-center text-primary">{dept.male || 0}</td>
                         <td className="px-4 py-3 text-center text-pink-600">{dept.female || 0}</td>
                         <td className="px-4 py-3 text-center text-gray-700">{fPct.toFixed(1)}%</td>
                         <td className="px-4 py-3">
@@ -143,8 +143,8 @@ export default function DIMetrics() {
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="text-center p-4 bg-blue-50 rounded-lg">
-              <p className="text-xs text-blue-600 font-medium uppercase tracking-wide mb-1">Avg Male CTC</p>
-              <p className="text-xl font-bold text-blue-700">{fmt(avgMaleSalary)}</p>
+              <p className="text-xs text-primary font-medium uppercase tracking-wide mb-1">Avg Male CTC</p>
+              <p className="text-xl font-bold text-primary">{fmt(avgMaleSalary)}</p>
             </div>
             <div className="text-center p-4 bg-pink-50 rounded-lg">
               <p className="text-xs text-pink-600 font-medium uppercase tracking-wide mb-1">Avg Female CTC</p>

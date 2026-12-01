@@ -232,7 +232,7 @@ export default function KioskManagementTab() {
         <div className="flex gap-2"><Button variant="outline" size="sm" onClick={load}><RefreshCw className="w-4 h-4 mr-2" />Refresh</Button><Button size="sm" onClick={() => setForm({ open: true, kiosk: null })}><Plus className="w-4 h-4 mr-2" />New kiosk</Button></div>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Stat label="Total kiosks" value={stats.total} /><Stat label="Active" value={stats.active} tone="text-green-600" /><Stat label="Inactive" value={stats.inactive} tone={stats.inactive ? 'text-amber-600' : ''} /><Stat label="Online now" value={stats.online} tone="text-blue-600" />
+        <Stat label="Total kiosks" value={stats.total} /><Stat label="Active" value={stats.active} tone="text-green-600" /><Stat label="Inactive" value={stats.inactive} tone={stats.inactive ? 'text-amber-600' : ''} /><Stat label="Online now" value={stats.online} tone="text-primary" />
       </div>
       {stats.by_location.length > 0 && <div className="flex flex-wrap gap-2">{stats.by_location.map(l => <span key={l.location} className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm"><MapPin className="w-3.5 h-3.5" />{l.location}<span className="text-muted-foreground">· {l.active}/{l.total} active</span></span>)}</div>}
 

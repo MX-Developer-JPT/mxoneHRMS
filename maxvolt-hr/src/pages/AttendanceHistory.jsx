@@ -230,7 +230,7 @@ export default function AttendanceHistory() {
           <Card>
             <CardContent className="p-6">
               <div className="text-center">
-                <p className="text-3xl font-bold text-blue-600">{stats.leave}</p>
+                <p className="text-3xl font-bold text-primary">{stats.leave}</p>
                 <p className="text-sm text-gray-600 mt-2">Leave Days</p>
                 <p className="text-xs text-gray-400">{format(currentMonth, 'MMM yyyy')}</p>
               </div>
@@ -310,7 +310,7 @@ export default function AttendanceHistory() {
                                 ? <span className="text-green-500 flex items-center gap-0.5"><Activity className="w-3 h-3" /> Working</span>
                                 : a.check_out_time && <span className="text-red-500">Out: {safeTime(a.check_out_time)}</span>
                               }
-                              {sessionCount > 1 && <span className="text-blue-500">{sessionCount} sessions</span>}
+                              {sessionCount > 1 && <span className="text-primary">{sessionCount} sessions</span>}
                               {gatePass && (
                                 <span className="text-orange-600 flex items-center gap-0.5" title={gatePass.reason || ''}>
                                   <DoorOpen className="w-3 h-3" /> Gate Pass{gatePass.outing_type ? ` — ${gatePass.outing_type.replace(/_/g, ' ')}` : ''}
@@ -331,10 +331,10 @@ export default function AttendanceHistory() {
                                     <span className="text-green-600 flex items-center gap-0.5"><Fingerprint className="w-3 h-3" /> Biometric</span>
                                   )}
                                   {a.check_in_time && method.key === 'geofence' && (
-                                    <span className="text-indigo-600 flex items-center gap-0.5"><MapPin className="w-3 h-3" /> Geofence</span>
+                                    <span className="text-primary flex items-center gap-0.5"><MapPin className="w-3 h-3" /> Geofence</span>
                                   )}
                                   {a.check_in_time && method.key === 'selfie' && (
-                                    <span className="text-blue-600 flex items-center gap-0.5"><Camera className="w-3 h-3" /> Selfie</span>
+                                    <span className="text-primary flex items-center gap-0.5"><Camera className="w-3 h-3" /> Selfie</span>
                                   )}
                                 </>
                               )}
@@ -357,7 +357,7 @@ export default function AttendanceHistory() {
                             )}
                           </div>
                           <div className="text-right flex-shrink-0">
-                            <p className="text-xl font-bold text-blue-600">
+                            <p className="text-xl font-bold text-primary">
                               {totalWorkMins > 0 ? fmtMins(totalWorkMins) : (isWorking ? '●' : '-')}
                             </p>
                             <Badge className={statusColors[displayStatus] || 'bg-gray-100 text-gray-700'}>

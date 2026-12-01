@@ -281,7 +281,7 @@ function JobListPage({ jobs, loading, onSelect }) {
                     )}
                   </div>
                   <div className="flex-shrink-0">
-                    <Button className="bg-orange-500 hover:bg-orange-600 gap-1">
+                    <Button className="bg-primary hover:bg-primary/90 gap-1">
                       View & Apply <ChevronRight className="w-4 h-4" />
                     </Button>
                   </div>
@@ -388,7 +388,7 @@ function JobDetailPage({ jobId, onBack }) {
       <Briefcase className="w-14 h-14 text-gray-300 mx-auto mb-4" />
       <h2 className="text-xl font-semibold text-gray-700 mb-2">Job Not Found</h2>
       <p className="text-gray-500 mb-6">This position may no longer be available.</p>
-      <Button onClick={onBack} className="bg-orange-500 hover:bg-orange-600">View All Openings</Button>
+      <Button onClick={onBack} className="bg-primary hover:bg-primary/90">View All Openings</Button>
     </div>
   );
 
@@ -454,7 +454,7 @@ function JobDetailPage({ jobId, onBack }) {
             <p className="text-sm text-red-500 flex items-center gap-1"><Calendar className="w-3.5 h-3.5" /> Apply by {safeDate(job.application_deadline, 'dd MMMM yyyy')}</p>
           )}
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            <a href="#apply"><Button size="sm" className="bg-orange-500 hover:bg-orange-600" type="button">Apply now</Button></a>
+            <a href="#apply"><Button size="sm" className="bg-primary hover:bg-primary/90" type="button">Apply now</Button></a>
             <Button size="sm" variant="outline" onClick={copyLink} type="button">Copy link</Button>
             <a className="inline-flex" href={`https://wa.me/?text=${encodeURIComponent(`${job.position_title} at Maxvolt Energy — ${shareUrl}`)}`} target="_blank" rel="noopener noreferrer"><Button size="sm" variant="outline" type="button">Share on WhatsApp</Button></a>
             <a className="inline-flex" href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`} target="_blank" rel="noopener noreferrer"><Button size="sm" variant="outline" type="button">Share on LinkedIn</Button></a>
@@ -555,7 +555,7 @@ function JobDetailPage({ jobId, onBack }) {
             </div>
 
             <div className="flex gap-3 pt-2">
-              <Button type="submit" disabled={submitting} className="flex-1 bg-orange-500 hover:bg-orange-600">
+              <Button type="submit" disabled={submitting} className="flex-1 bg-primary hover:bg-primary/90">
                 {submitting ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Submitting...</> : 'Submit Application'}
               </Button>
               <Button type="button" variant="outline" onClick={onBack}>Back to Jobs</Button>

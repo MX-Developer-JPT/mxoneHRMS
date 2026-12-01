@@ -113,8 +113,8 @@ export default function MinimumWages() {
       )}
 
       <div className="mt-4 bg-blue-50 rounded-lg p-4">
-        <p className="text-xs text-blue-700 font-medium">Note on minimum wages</p>
-        <p className="text-xs text-blue-600 mt-1">
+        <p className="text-xs text-primary font-medium">Note on minimum wages</p>
+        <p className="text-xs text-primary mt-1">
           Uses central minimum wages (2025): Unskilled ₹9,360 · Semi-skilled ₹10,296 · Skilled ₹11,334 · Highly skilled ₹12,126.
           Assign skill_category to employees for accurate categorization. State-specific rates may vary.
         </p>

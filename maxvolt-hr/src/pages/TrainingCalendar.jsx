@@ -62,7 +62,7 @@ export default function TrainingCalendar() {
 
   const myEnrolledSessionIds = new Set(enrollments.filter(e => e.user_id === user?.id).map(e => e.training_session_id));
 
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin" /></div>;
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-4 border-blue-200 border-t-primary rounded-full animate-spin" /></div>;
 
   return (
     <div className="p-4 md:p-6 max-w-7xl mx-auto">
@@ -103,13 +103,13 @@ export default function TrainingCalendar() {
                     <div
                       key={day.toString()}
                       onClick={() => handleDayClick(day)}
-                      className={`min-h-[52px] p-1 rounded-lg cursor-pointer border transition-colors ${isToday(day) ? 'border-blue-400 bg-blue-50' : 'border-transparent hover:border-gray-200 hover:bg-gray-50'} ${isSelected ? 'bg-blue-100 border-blue-400' : ''}`}
+                      className={`min-h-[52px] p-1 rounded-lg cursor-pointer border transition-colors ${isToday(day) ? 'border-primary bg-blue-50' : 'border-transparent hover:border-gray-200 hover:bg-gray-50'} ${isSelected ? 'bg-blue-100 border-primary' : ''}`}
                     >
-                      <p className={`text-xs font-medium mb-1 ${isToday(day) ? 'text-blue-600' : 'text-gray-700'}`}>{format(day, 'd')}</p>
+                      <p className={`text-xs font-medium mb-1 ${isToday(day) ? 'text-primary' : 'text-gray-700'}`}>{format(day, 'd')}</p>
                       {daySess.slice(0, 2).map(s => {
                         const prog = getProgram(s.training_program_id);
                         return (
-                          <div key={s.id} className="text-xs bg-blue-500 text-white rounded px-1 mb-0.5 truncate">{prog?.title?.slice(0, 12) || 'Training'}</div>
+                          <div key={s.id} className="text-xs bg-primary text-white rounded px-1 mb-0.5 truncate">{prog?.title?.slice(0, 12) || 'Training'}</div>
                         );
                       })}
                       {daySess.length > 2 && <div className="text-xs text-gray-400">+{daySess.length - 2}</div>}
@@ -135,7 +135,7 @@ export default function TrainingCalendar() {
                       return (
                         <div key={s.id} className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100" onClick={() => setSelectedSession({ ...s, program: prog })}>
                           <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
-                            <Calendar className="w-5 h-5 text-blue-600" />
+                            <Calendar className="w-5 h-5 text-primary" />
                           </div>
                           <div className="flex-1">
                             <p className="font-semibold text-sm">{prog?.title || 'Training'}</p>
@@ -204,7 +204,7 @@ export default function TrainingCalendar() {
                 <div className="p-2 bg-gray-50 rounded">
                   <p className="text-xs text-gray-500">Location / Link</p>
                   {selectedSession.meeting_link?.startsWith('http') ? (
-                    <a href={selectedSession.meeting_link} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline text-sm">{selectedSession.meeting_link}</a>
+                    <a href={selectedSession.meeting_link} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline text-sm">{selectedSession.meeting_link}</a>
                   ) : (
                     <p className="font-medium">{selectedSession.location || selectedSession.meeting_link}</p>
                   )}
@@ -212,7 +212,7 @@ export default function TrainingCalendar() {
               )}
               <div className="flex justify-end">
                 <Link to={`${createPageUrl('TrainingDetail')}?id=${selectedSession.training_program_id}`}>
-                  <Button className="bg-blue-600 hover:bg-blue-700 text-sm">View Program →</Button>
+                  <Button className="bg-primary hover:bg-primary/90 text-sm">View Program →</Button>
                 </Link>
               </div>
             </div>

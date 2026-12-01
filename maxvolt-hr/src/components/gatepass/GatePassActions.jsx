@@ -29,17 +29,17 @@ async function markReturned(pass, note) {
 }
 
 const ACTIONS = {
-  approve: { label: 'Approve', icon: CheckCircle2, cls: 'bg-green-600 hover:bg-green-700 text-white', note: 'Comment (optional)', done: 'Gate pass approved',
+  approve: { label: 'Approve', icon: CheckCircle2, cls: 'bg-green-600 hover:bg-green-600 hover:brightness-95 text-white', note: 'Comment (optional)', done: 'Gate pass approved',
     run: (p, note) => base44.entities.GatePass.update(p.id, { status: 'approved', manager_comment: note }) },
-  reject: { label: 'Reject', icon: XCircle, cls: 'bg-red-600 hover:bg-red-700 text-white', note: 'Comment (optional)', done: 'Gate pass rejected',
+  reject: { label: 'Reject', icon: XCircle, cls: 'bg-red-600 hover:bg-red-600 hover:brightness-95 text-white', note: 'Comment (optional)', done: 'Gate pass rejected',
     run: (p, note) => base44.entities.GatePass.update(p.id, { status: 'rejected', manager_comment: note }) },
   cancel_request: { label: 'Cancel request', icon: Ban, cls: 'border text-red-600 hover:bg-red-50', note: null, done: 'Gate pass request cancelled',
     run: (p) => base44.entities.GatePass.update(p.id, { status: 'cancelled' }) },
-  gate_out: { label: 'Mark Out', icon: LogOut, cls: 'bg-orange-600 hover:bg-orange-700 text-white', note: 'Gate notes (optional)', done: 'Gate-Out recorded',
+  gate_out: { label: 'Mark Out', icon: LogOut, cls: 'bg-primary hover:bg-primary/90 text-primary-foreground', note: 'Gate notes (optional)', done: 'Gate-Out recorded',
     text: (p) => (isTravel(p) ? `Records the departure from ${p.current_location} now and tells the ${p.destination_location} gate.` : 'Records the departure now.'),
     run: (p, note) => (isTravel(p) ? base44.functions.invoke('gp_gate_out', { id: p.id, remarks: note }) : base44.entities.GatePass.update(p.id, { status: 'departed', gate_admin_notes: note })) },
-  gate_in: { label: 'Mark In', icon: LogIn, cls: 'bg-green-600 hover:bg-green-700 text-white', note: 'Gate notes (optional)', done: 'Return recorded', text: () => 'Records the return now.', run: markReturned },
-  arrive: { label: 'Mark Arrived', icon: LogIn, cls: 'bg-emerald-600 hover:bg-emerald-700 text-white', note: 'Remarks (optional)', done: 'Arrival recorded — trip completed',
+  gate_in: { label: 'Mark In', icon: LogIn, cls: 'bg-green-600 hover:bg-green-600 hover:brightness-95 text-white', note: 'Gate notes (optional)', done: 'Return recorded', text: () => 'Records the return now.', run: markReturned },
+  arrive: { label: 'Mark Arrived', icon: LogIn, cls: 'bg-emerald-600 hover:bg-emerald-600 hover:brightness-95 text-white', note: 'Remarks (optional)', done: 'Arrival recorded — trip completed',
     text: (p) => `Confirms that the employee has reached ${p.destination_location}. The time is recorded now and the gate pass is completed.`,
     run: (p, note) => base44.functions.invoke('gp_arrive', { id: p.id, remarks: note }) },
   change_destination: { label: 'Change destination', icon: MapPin, cls: 'border', note: 'Reason for the change (required)', required: true, pickOffice: true, done: 'Destination changed and gate admins notified',

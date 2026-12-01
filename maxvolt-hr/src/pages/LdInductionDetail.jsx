@@ -93,8 +93,8 @@ export default function LdInductionDetail() {
     finally { setBusy(''); }
   };
 
-  if (loading) return <div className="flex items-center justify-center h-64"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>;
-  if (!data) return <div className="p-6 text-gray-600">Induction not found or you don't have access. <Link to="/MyLearning" className="text-blue-600 underline">Back</Link></div>;
+  if (loading) return <div className="flex items-center justify-center h-64"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
+  if (!data) return <div className="p-6 text-gray-600">Induction not found or you don't have access. <Link to="/MyLearning" className="text-primary underline">Back</Link></div>;
   const ind = data.induction;
   const v = ind._viewer;
   const canAdmin = v.is_ld;
@@ -162,7 +162,7 @@ export default function LdInductionDetail() {
                       {t.done ? <CheckCircle2 className="w-4 h-4 text-green-600 mt-0.5 shrink-0" /> : <Circle className="w-4 h-4 text-gray-300 mt-0.5 shrink-0" />}
                       <div className="flex-1">
                         <div className={t.done ? 'text-gray-500' : 'text-gray-900'}>{t.title} <span className="text-[10px] text-gray-400">{t.actor === 'owner' ? `· ${(g.owner_roles || []).map(r => ROLE_LABEL[r] || r).join(' / ') || 'owner'}` : '· employee'}{t.auto_check ? ' · automatic' : ''}</span></div>
-                        {!t.done && t.watch?.sec > 0 && <div className="text-[11px] text-blue-600">{mmss(t.watch.sec)} of {mmss(t.target_seconds || t.min_read_seconds || 0)} so far</div>}
+                        {!t.done && t.watch?.sec > 0 && <div className="text-[11px] text-primary">{mmss(t.watch.sec)} of {mmss(t.target_seconds || t.min_read_seconds || 0)} so far</div>}
                         {t.type === 'org_quiz' && t.attempts?.length > 0 && !t.done && <div className="text-[11px] text-gray-500">{t.attempts.length} attempt(s) · last score {t.attempts[t.attempts.length - 1].score}%</div>}
                         {t.done && <div className="text-[11px] text-gray-400">{t.done_by === 'system' ? 'Verified automatically' : `Done ${fmtDateTime(t.done_at)}`}{t.evidence ? ` — “${t.evidence}”` : ''}</div>}
                         {actionable && t.evidence_required && <Textarea className="mt-1 text-sm" placeholder="Write your answer…" value={evidence[t.id] || ''} onChange={e => setEvidence(x => ({ ...x, [t.id]: e.target.value }))} />}
@@ -197,7 +197,7 @@ export default function LdInductionDetail() {
                 {g.competencies.map(c => (
                   <div key={c.id} className="rounded-lg border p-3">
                     <div className="flex items-center justify-between gap-2 flex-wrap"><div className="text-sm font-medium">{c.name}</div><Badge variant="outline">{c.stage}</Badge></div>
-                    <div className="flex gap-1 mt-2">{STAGES.map(s => <div key={s} className={`h-1.5 flex-1 rounded ${STAGES.indexOf(s) <= STAGES.indexOf(c.stage) ? 'bg-blue-500' : 'bg-gray-200'}`} title={s} />)}</div>
+                    <div className="flex gap-1 mt-2">{STAGES.map(s => <div key={s} className={`h-1.5 flex-1 rounded ${STAGES.indexOf(s) <= STAGES.indexOf(c.stage) ? 'bg-primary' : 'bg-gray-200'}`} title={s} />)}</div>
                     {can.owner && editable && (
                       <div className="flex flex-wrap gap-2 mt-2">
                         {STAGES.map(s => <Button key={s} size="sm" variant={c.stage === s ? 'default' : 'outline'} className="h-7 text-[11px] px-2" onClick={() => { setText(''); setDlg({ kind: 'stage', gate: g, comp: c, stage: s }); }}>{s}</Button>)}
@@ -211,7 +211,7 @@ export default function LdInductionDetail() {
 
             {g.completion === 'assessment' && (
               <div className="rounded-lg border bg-blue-50/50 p-3 space-y-2">
-                <div className="text-sm font-semibold flex items-center gap-2 flex-wrap"><ClipboardCheck className="w-4 h-4 text-blue-600" />Knowledge assessment — pass mark {g.pass_score || 90}%
+                <div className="text-sm font-semibold flex items-center gap-2 flex-wrap"><ClipboardCheck className="w-4 h-4 text-primary" />Knowledge assessment — pass mark {g.pass_score || 90}%
                   {g.attempts_info && <span className="text-xs font-normal text-gray-500">· attempt {Math.min(g.attempts_info.used + 1, g.attempts_info.max)} of {g.attempts_info.max}{g.attempts_info.left < g.attempts_info.max ? ` (${g.attempts_info.left} left)` : ''}</span>}
                 </div>
                 {g.attempts_info?.critical_rule && <div className="text-[11px] text-gray-500">Safety / compliance questions marked “critical” must all be answered correctly in addition to the pass mark.</div>}
@@ -300,7 +300,7 @@ export default function LdInductionDetail() {
             <div className="text-sm text-gray-600">{ind.employee.designation} · {ind.employee.department}{ind.employee.grade ? ` · Grade ${ind.employee.grade}` : ''}{ind.employee.location ? ` · ${ind.employee.location}` : ''}</div>
             <div className="text-xs text-gray-500 mt-1">Joined {fmtDate(ind.doj)} · {ind.template_name} v{ind.template_version}</div>
           </div>
-          <Badge variant="outline" className={ind.status === 'COMPLETED' ? 'border-green-300 text-green-700' : ind.status === 'CANCELLED' ? 'border-gray-300 text-gray-500' : 'border-blue-300 text-blue-700'}>{ind.status.replace('_', ' ')}</Badge>
+          <Badge variant="outline" className={ind.status === 'COMPLETED' ? 'border-green-300 text-green-700' : ind.status === 'CANCELLED' ? 'border-gray-300 text-gray-500' : 'border-blue-300 text-primary'}>{ind.status.replace('_', ' ')}</Badge>
         </div>
         <div>
           <div className="flex justify-between text-xs text-gray-500 mb-1"><span>Progress</span><span>{ind.progress?.done}/{ind.progress?.total} steps · {ind.progress?.percent}%</span></div>

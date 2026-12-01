@@ -16,7 +16,7 @@ const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct'
 const FY_MONTHS   = ['APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC','JAN','FEB','MAR'];
 
 function KPICard({ title, value, sub, icon: Icon, color = 'blue' }) {
-  const colors = { blue: 'text-blue-600', green: 'text-green-600', orange: 'text-orange-600', red: 'text-red-600', purple: 'text-purple-600' };
+  const colors = { blue: 'text-primary', green: 'text-green-600', orange: 'text-orange-600', red: 'text-red-600', purple: 'text-purple-600' };
   return (
     <Card>
       <CardContent className="p-4">
@@ -37,13 +37,13 @@ function RegimeCard({ label, calc, chosen, recommended }) {
   const isChosen = chosen === label.toLowerCase();
   const isRecommended = recommended === label.toLowerCase();
   return (
-    <Card className={`border-2 transition-all ${isChosen ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}`}>
+    <Card className={`border-2 transition-all ${isChosen ? 'border-primary bg-blue-50' : 'border-gray-200'}`}>
       <CardContent className="p-4">
         <div className="flex items-center justify-between mb-3">
           <span className="font-semibold text-sm">{label} Regime</span>
           <div className="flex gap-1">
             {isRecommended && <Badge className="bg-green-100 text-green-700 text-xs">Recommended</Badge>}
-            {isChosen && <Badge className="bg-blue-500 text-white text-xs">Selected</Badge>}
+            {isChosen && <Badge className="bg-primary text-white text-xs">Selected</Badge>}
           </div>
         </div>
         <div className="space-y-1 text-sm">
@@ -51,7 +51,7 @@ function RegimeCard({ label, calc, chosen, recommended }) {
           <div className="flex justify-between"><span className="text-gray-500">Tax</span><span className="font-medium">{fmt(calc?.tax_before_rebate)}</span></div>
           {calc?.rebate_87a > 0 && <div className="flex justify-between text-green-600"><span>Rebate 87A</span><span>- {fmt(calc?.rebate_87a)}</span></div>}
           <div className="flex justify-between"><span className="text-gray-500">Cess (4%)</span><span className="font-medium">{fmt(calc?.cess)}</span></div>
-          <div className="flex justify-between border-t pt-1 mt-1 font-bold"><span>Annual Tax</span><span className="text-blue-700">{fmt(calc?.total_tax)}</span></div>
+          <div className="flex justify-between border-t pt-1 mt-1 font-bold"><span>Annual Tax</span><span className="text-primary">{fmt(calc?.total_tax)}</span></div>
           <div className="flex justify-between text-sm"><span className="text-gray-500">Monthly TDS</span><span>{fmt(Math.round((calc?.total_tax || 0) / 12))}</span></div>
         </div>
       </CardContent>
@@ -111,7 +111,7 @@ export default function MyTax() {
   if (loading) return (
     <div className="p-6 flex items-center justify-center h-64">
       <div className="text-center text-gray-500">
-        <div className="animate-spin h-8 w-8 border-2 border-blue-500 border-t-transparent rounded-full mx-auto mb-2" />
+        <div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full mx-auto mb-2" />
         Loading tax worksheet…
       </div>
     </div>
@@ -250,7 +250,7 @@ export default function MyTax() {
                   ['Remaining Tax', fmt(s.remaining_tax)],
                   ['Monthly TDS (spread over ' + s.remaining_months + ' months)', fmt(s.monthly_tds)],
                 ].map(([label, val], i) => (
-                  <div key={i} className={`flex justify-between py-1 ${label.startsWith('=') || label === 'Annual Tax Liability' ? 'border-t font-bold pt-2' : ''} ${label.startsWith('Monthly TDS') ? 'text-blue-700 font-bold border-t pt-2' : ''}`}>
+                  <div key={i} className={`flex justify-between py-1 ${label.startsWith('=') || label === 'Annual Tax Liability' ? 'border-t font-bold pt-2' : ''} ${label.startsWith('Monthly TDS') ? 'text-primary font-bold border-t pt-2' : ''}`}>
                     <span className="text-gray-600">{label}</span>
                     <span className={val.startsWith('-') ? 'text-green-600' : ''}>{val}</span>
                   </div>
@@ -405,7 +405,7 @@ export default function MyTax() {
                 ))}
                 <div className="flex justify-between py-2 font-bold border-t">
                   <span>80C Total (Allowed)</span>
-                  <span className="text-blue-700">{fmt(decl.section_12b_deduction || decl.sec80C)}</span>
+                  <span className="text-primary">{fmt(decl.section_12b_deduction || decl.sec80C)}</span>
                 </div>
               </div>
             </CardContent>
@@ -429,7 +429,7 @@ export default function MyTax() {
                 ))}
                 <div className="flex justify-between py-2 font-bold border-t">
                   <span>Chapter VIA Total</span>
-                  <span className="text-blue-700">{fmt(decl.chapter_via_total)}</span>
+                  <span className="text-primary">{fmt(decl.chapter_via_total)}</span>
                 </div>
               </div>
             </CardContent>

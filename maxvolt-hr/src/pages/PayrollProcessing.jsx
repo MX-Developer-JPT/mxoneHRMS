@@ -268,7 +268,7 @@ export default function PayrollProcessing() {
           <p className="text-gray-600 mt-1">Calculate and approve monthly payroll</p>
         </div>
         <div className="flex gap-2">
-          <Button onClick={calculatePayroll} disabled={loading} className="bg-blue-600 hover:bg-blue-700">
+          <Button onClick={calculatePayroll} disabled={loading} className="bg-primary hover:bg-primary/90">
             <Calculator className="w-4 h-4 mr-2" />
             {loading ? 'Calculating…' : 'Calculate Payroll'}
           </Button>
@@ -403,7 +403,7 @@ export default function PayrollProcessing() {
 
             <div className="flex justify-end gap-3 pt-2">
               <Button variant="outline" onClick={() => setShowPreview(false)}>Cancel</Button>
-              <Button onClick={approvePayroll} disabled={loading} className="bg-green-600 hover:bg-green-700">
+              <Button onClick={approvePayroll} disabled={loading} className="bg-green-600 hover:bg-green-600 hover:brightness-95">
                 <CheckCircle className="w-4 h-4 mr-2" />
                 {loading ? 'Processing…' : 'Approve & Process'}
               </Button>

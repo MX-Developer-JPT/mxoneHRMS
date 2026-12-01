@@ -196,7 +196,7 @@ export default function AppTour({ user, recheckKey }) {
           }}
         />
       ) : (
-        <div className="absolute inset-0 bg-slate-900/70" />
+        <div className="absolute inset-0 bg-slate-900/45" />
       )}
       {/* Full-screen click absorber so nothing behind the tour is reachable
           except via the tour's own controls. */}

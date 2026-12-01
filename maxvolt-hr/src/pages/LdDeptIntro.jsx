@@ -8,7 +8,7 @@ import { ld } from '@/lib/ld';
 import { mmss, useWatchClock } from '@/lib/ldTime';
 import OrgChartView from '@/components/ld/OrgChartView';
 
-const LVL = { top: ['Top level', 'bg-blue-700 text-white'], middle: ['Middle level', 'bg-teal-600 text-white'], team: ['Team', 'bg-gray-200 text-gray-700'] };
+const LVL = { top: ['Top level', 'bg-primary text-primary-foreground'], middle: ['Middle level', 'bg-teal-600 text-white'], team: ['Team', 'bg-gray-200 text-gray-700'] };
 
 // Department introduction: study the department org chart (Management at the top, their direct reports in the middle),
 // then answer a quiz made from it. HR / L&D can also open any department's chart (preview).
@@ -65,9 +65,9 @@ export default function LdDeptIntro() {
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Building2 className="w-5 h-5 text-blue-600" />
+        <Building2 className="w-5 h-5 text-primary" />
         <h1 className="text-xl font-bold text-gray-900">Your department — {d.department || 'not set'}</h1>
-        <Link to={id ? createPageUrl('MyLearning') : createPageUrl('LdControlCentre')} className="ml-auto text-sm text-blue-700 hover:underline">{id ? '← My Learning' : '← Control Centre'}</Link>
+        <Link to={id ? createPageUrl('MyLearning') : createPageUrl('LdControlCentre')} className="ml-auto text-sm text-primary hover:underline">{id ? '← My Learning' : '← Control Centre'}</Link>
       </div>
       {!id && <div className="text-sm bg-blue-50 border border-blue-200 rounded p-2 text-blue-900">Preview — this is what a new joiner in this department sees.</div>}
       {g && g.status === 'LOCKED' && <div className="text-sm bg-gray-50 border rounded p-3 text-gray-700">This step opens after the HR policies are signed.</div>}
@@ -85,7 +85,7 @@ export default function LdDeptIntro() {
 
       {d.is_self && !noChart && g && (
         <div className="rounded-xl border bg-white p-4 space-y-3">
-          <div className="flex flex-wrap items-center gap-2"><ClipboardCheck className="w-5 h-5 text-blue-600" /><h2 className="font-semibold text-gray-900">Org chart quiz</h2><span className="text-xs text-gray-500">{d.questions} questions · pass mark {d.pass_score}% · you can retake it — each attempt is a new quiz{d.quiz?.attempts ? ` · attempts so far: ${d.quiz.attempts}` : ''}</span></div>
+          <div className="flex flex-wrap items-center gap-2"><ClipboardCheck className="w-5 h-5 text-primary" /><h2 className="font-semibold text-gray-900">Org chart quiz</h2><span className="text-xs text-gray-500">{d.questions} questions · pass mark {d.pass_score}% · you can retake it — each attempt is a new quiz{d.quiz?.attempts ? ` · attempts so far: ${d.quiz.attempts}` : ''}</span></div>
           {quizDone && (
             <div className="flex flex-wrap items-center gap-3 text-sm text-green-800 bg-green-50 border border-green-200 rounded p-3"><CheckCircle2 className="w-5 h-5" />Quiz passed. Your department introduction is complete.
               {next && <Link to={next} className="ml-auto"><Button size="sm">Back to my induction <ArrowRight className="w-4 h-4 ml-1" /></Button></Link>}</div>
@@ -98,7 +98,7 @@ export default function LdDeptIntro() {
                 <div key={q.id} className="rounded-lg border p-3">
                   <div className="flex items-start gap-2"><span className="text-sm font-semibold text-gray-500">{i + 1}.</span><div className="flex-1"><div className="text-sm font-medium text-gray-900">{q.text}</div></div><span className={`text-[10px] px-2 py-0.5 rounded-full ${LVL[q.level]?.[1] || ''}`}>{LVL[q.level]?.[0]}</span></div>
                   <div className="mt-2 grid gap-1.5 sm:grid-cols-2">{q.options.map((o, oi) => (
-                    <label key={oi} className={`flex items-center gap-2 rounded-md border px-3 py-2 text-sm cursor-pointer ${answers[q.id] === oi ? 'border-blue-600 bg-blue-50' : 'hover:bg-gray-50'}`}><input type="radio" name={q.id} checked={answers[q.id] === oi} onChange={() => setAnswers(a => ({ ...a, [q.id]: oi }))} />{o}</label>
+                    <label key={oi} className={`flex items-center gap-2 rounded-md border px-3 py-2 text-sm cursor-pointer ${answers[q.id] === oi ? 'border-primary bg-blue-50' : 'hover:bg-gray-50'}`}><input type="radio" name={q.id} checked={answers[q.id] === oi} onChange={() => setAnswers(a => ({ ...a, [q.id]: oi }))} />{o}</label>
                   ))}</div>
                 </div>
               ))}

@@ -78,7 +78,7 @@ export default function PublicJobBoard() {
             />
           </div>
           <div className="flex gap-2 flex-wrap">
-            <Button size="sm" variant={filterDept === 'all' ? 'default' : 'outline'} onClick={() => setFilterDept('all')} className={filterDept === 'all' ? 'bg-orange-500 hover:bg-orange-600' : ''}>
+            <Button size="sm" variant={filterDept === 'all' ? 'default' : 'outline'} onClick={() => setFilterDept('all')} className={filterDept === 'all' ? 'bg-primary hover:bg-primary/90' : ''}>
               All Departments
             </Button>
             {departments.map(d => (
@@ -87,7 +87,7 @@ export default function PublicJobBoard() {
                 size="sm"
                 variant={filterDept === d ? 'default' : 'outline'}
                 onClick={() => setFilterDept(d)}
-                className={filterDept === d ? 'bg-orange-500 hover:bg-orange-600' : ''}
+                className={filterDept === d ? 'bg-primary hover:bg-primary/90' : ''}
               >
                 {d}
               </Button>
@@ -146,7 +146,7 @@ export default function PublicJobBoard() {
                     </div>
                     <div className="flex-shrink-0">
                       <a href={`/ApplyForJob?jobId=${job.id}`}>
-                        <Button className="bg-orange-500 hover:bg-orange-600 gap-1">
+                        <Button className="bg-primary hover:bg-primary/90 gap-1">
                           Apply Now <ChevronRight className="w-4 h-4" />
                         </Button>
                       </a>

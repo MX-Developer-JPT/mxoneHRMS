@@ -67,7 +67,7 @@ export default function PulseSurveys() {
           <h1 className="text-xl md:text-2xl font-bold text-gray-800 flex items-center gap-2"><ClipboardList className="w-6 h-6 text-violet-600" /> Pulse Surveys &amp; eNPS</h1>
           <p className="text-gray-500 text-sm mt-1">{isHR ? 'Launch surveys, import questions from Excel, and analyse results employee-wise or in total.' : 'Share your feedback to help us improve. Each survey tells you up front whether it is anonymous.'}</p>
         </div>
-        {isHR && <Button onClick={() => setShowCreate(true)} className="bg-violet-600 hover:bg-violet-700 text-white"><Plus className="w-4 h-4 mr-2" /> New Survey</Button>}
+        {isHR && <Button onClick={() => setShowCreate(true)} className="bg-primary hover:bg-primary/90 text-primary-foreground"><Plus className="w-4 h-4 mr-2" /> New Survey</Button>}
       </div>
 
       {activeForMe.length > 0 && (
@@ -85,7 +85,7 @@ export default function PulseSurveys() {
                   {s.description && <p className="text-sm text-gray-500 mt-0.5">{s.description}</p>}
                   <p className="text-xs text-gray-400 mt-1 flex items-center gap-2 flex-wrap"><span>{s.questions.length} question{s.questions.length > 1 ? 's' : ''}</span>{s.closes_at && <span className="flex items-center gap-1"><CalendarClock className="w-3 h-3" />closes {fmtDate(s.closes_at)}</span>}</p>
                 </div>
-                <Button onClick={() => openRespond(s)} className="bg-violet-600 hover:bg-violet-700 text-white flex-shrink-0">Respond</Button>
+                <Button onClick={() => openRespond(s)} className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0">Respond</Button>
               </CardContent>
             </Card>
           ))}
@@ -116,7 +116,7 @@ export default function PulseSurveys() {
                 </p>
               </div>
               <div className="flex gap-2 flex-shrink-0 flex-wrap">
-                {s.status === 'active' && !s.completed && <Button size="sm" onClick={() => openRespond(s)} className="bg-violet-600 hover:bg-violet-700 text-white">Respond</Button>}
+                {s.status === 'active' && !s.completed && <Button size="sm" onClick={() => openRespond(s)} className="bg-primary hover:bg-primary/90 text-primary-foreground">Respond</Button>}
                 {isHR && (
                   <>
                     <Button size="sm" variant="outline" onClick={() => navigate(`/PulseSurveyResults?id=${s.id}`)}><BarChart3 className="w-3.5 h-3.5 mr-1" /> Results</Button>
@@ -153,7 +153,7 @@ export default function PulseSurveys() {
                     <Textarea rows={3} className="mt-1.5" placeholder="Optional…" value={answers[q.id] || ''} onChange={e => setA(q.id, e.target.value)} />
                   ) : q.type === 'yesno' ? (
                     <div className="mt-2 grid grid-cols-2 gap-2">
-                      {[['yes', 'Yes'], ['no', 'No']].map(([v, l]) => <button key={v} type="button" onClick={() => setA(q.id, v)} className={`py-2 rounded-lg border text-sm font-medium transition-all ${answers[q.id] === v ? 'bg-violet-600 text-white border-transparent' : 'bg-white hover:bg-gray-50 text-gray-600'}`}>{l}</button>)}
+                      {[['yes', 'Yes'], ['no', 'No']].map(([v, l]) => <button key={v} type="button" onClick={() => setA(q.id, v)} className={`py-2 rounded-lg border text-sm font-medium transition-all ${answers[q.id] === v ? 'bg-primary text-primary-foreground border-transparent' : 'bg-white hover:bg-gray-50 text-gray-600'}`}>{l}</button>)}
                     </div>
                   ) : q.type === 'single' ? (
                     <div className="mt-2 space-y-1.5">
@@ -167,7 +167,7 @@ export default function PulseSurveys() {
                   ) : (
                     <div className="mt-2 flex gap-2">
                       {[1, 2, 3, 4, 5].map(k => { const Icon = k <= 2 ? Frown : k === 3 ? Meh : Smile; return (
-                        <button key={k} type="button" onClick={() => setA(q.id, k)} className={`flex-1 flex flex-col items-center gap-1 py-2 rounded-lg border transition-all ${answers[q.id] === k ? 'bg-violet-600 text-white border-transparent' : 'bg-white hover:bg-gray-50 text-gray-500'}`}><Icon className="w-5 h-5" /><span className="text-xs font-medium">{k}</span></button>
+                        <button key={k} type="button" onClick={() => setA(q.id, k)} className={`flex-1 flex flex-col items-center gap-1 py-2 rounded-lg border transition-all ${answers[q.id] === k ? 'bg-primary text-primary-foreground border-transparent' : 'bg-white hover:bg-gray-50 text-gray-500'}`}><Icon className="w-5 h-5" /><span className="text-xs font-medium">{k}</span></button>
                       ); })}
                     </div>
                   )}
@@ -175,7 +175,7 @@ export default function PulseSurveys() {
               ))}
               <div className="flex justify-end gap-2">
                 <Button variant="outline" onClick={() => setRespondSurvey(null)}>Cancel</Button>
-                <Button onClick={submitResponse} disabled={submitting} className="bg-violet-600 hover:bg-violet-700 text-white">
+                <Button onClick={submitResponse} disabled={submitting} className="bg-primary hover:bg-primary/90 text-primary-foreground">
                   {submitting ? <><RefreshCw className="w-4 h-4 mr-2 animate-spin" /> Submitting…</> : <><Send className="w-4 h-4 mr-2" /> Submit</>}
                 </Button>
               </div>

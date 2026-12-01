@@ -120,7 +120,7 @@ export default function MobileSelect({ value, onValueChange, placeholder, label,
                 onClick={() => { onValueChange(o.value); setOpen(false); }}
               >
                 <span>{o.label}</span>
-                {value === o.value && <Check className="w-4 h-4 text-blue-600 flex-shrink-0" />}
+                {value === o.value && <Check className="w-4 h-4 text-primary flex-shrink-0" />}
               </button>
             ))}
           </div>

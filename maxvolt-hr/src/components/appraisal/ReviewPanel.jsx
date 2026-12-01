@@ -65,7 +65,7 @@ export default function ReviewPanel({ reviewId, onChanged }) {
         </div>
       </div>
       <div className="flex flex-wrap gap-1 border-b border-slate-200">
-        {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`px-3 py-2 text-sm -mb-px border-b-2 ${tab === k ? 'border-blue-600 text-blue-700 font-medium' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{l}</button>)}
+        {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`px-3 py-2 text-sm -mb-px border-b-2 ${tab === k ? 'border-primary text-primary font-medium' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{l}</button>)}
       </div>
 
       {tab === 'kpis' && (
@@ -179,7 +179,7 @@ function MeetingTab({ r, meetings, act }) {
   const [ack, setAck] = useState('');
   return (<div className="space-y-4">
     {meetings.map(m => (<Section key={m.id} title={`${fmtDate(m.date)}${m.start_time ? ' · ' + m.start_time : ''} · ${label(m.mode)}`} right={<Badge className="border-0 bg-indigo-50 text-indigo-800">{label(m.status)}</Badge>}>
-      {m.link && <a className="text-sm text-blue-600 underline" href={m.link} target="_blank" rel="noreferrer">Join link</a>}{m.agenda && <p className="text-sm text-slate-600">Agenda: {m.agenda}</p>}
+      {m.link && <a className="text-sm text-primary underline" href={m.link} target="_blank" rel="noreferrer">Join link</a>}{m.agenda && <p className="text-sm text-slate-600">Agenda: {m.agenda}</p>}
       {m.status === 'completed' && <div className="text-sm space-y-1"><p><b>Summary:</b> {m.discussion_summary}</p><p><b>Strengths:</b> {m.strengths}</p><p><b>Improvement areas:</b> {m.improvement_areas}</p><div><b>Action items:</b><ul className="list-disc ml-5">{(m.action_items || []).map((a, i) => <li key={i}>{a.text}{a.owner ? ` — ${a.owner}` : ''}{a.due ? ` (by ${fmtDate(a.due)})` : ''}</li>)}</ul></div>
         {m.employee_ack ? <p className="text-xs text-slate-500">Employee acknowledged {fmtDate(m.employee_ack.at)}{m.employee_ack.agrees ? '' : ' with comments'}: {m.employee_ack.comment}</p> : A.own && <div className="space-y-2 pt-2"><textarea rows={2} className={inputCls} placeholder="Optional comment (does not change your rating)" value={ack} onChange={e => setAck(e.target.value)} /><div className="flex gap-2"><Button size="sm" onClick={() => act('ap_ack_meeting', { meeting_id: m.id, agrees: true, comment: ack }, 'Acknowledged')}>Acknowledge discussion</Button><Button size="sm" variant="outline" onClick={() => act('ap_ack_meeting', { meeting_id: m.id, agrees: false, comment: ack }, 'Recorded')}>Add disagreement</Button></div></div>}</div>}
       {m.status !== 'completed' && m.status !== 'cancelled' && (A.can_evaluate || A.hr) && <div className="flex gap-2"><Button size="sm" onClick={() => setDone(m.id)}>Record outcome</Button><Button size="sm" variant="outline" onClick={() => { if (confirm('Cancel this meeting?')) act('ap_save_meeting', { meeting_id: m.id, date: m.date, mode: m.mode, cancel: true }, 'Cancelled'); }}>Cancel</Button></div>}

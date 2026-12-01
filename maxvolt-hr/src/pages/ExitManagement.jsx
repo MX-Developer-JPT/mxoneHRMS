@@ -283,7 +283,7 @@ export default function ExitManagement() {
           </div>
           <div className="flex gap-2">
             <Button onClick={loadData} variant="outline" size="sm"><RefreshCw className="w-4 h-4 mr-1" />Refresh</Button>
-            {isHRRole() && <Button onClick={() => setShowInitiate(true)} className="bg-red-600 hover:bg-red-700"><Plus className="w-4 h-4 mr-1" />Initiate Exit</Button>}
+            {isHRRole() && <Button onClick={() => setShowInitiate(true)} className="bg-red-600 hover:bg-red-600 hover:brightness-95"><Plus className="w-4 h-4 mr-1" />Initiate Exit</Button>}
           </div>
         </div>
 
@@ -307,10 +307,10 @@ export default function ExitManagement() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {[
                 { label: 'This Month',         value: stats.thisMonth,      color: 'text-red-700',    bg: 'bg-red-50',    icon: TrendingDown,    action: () => { setActiveTab('cases'); setStatusFilter('all'); } },
-                { label: 'Pending Approval',   value: stats.pendingApproval,color: 'text-blue-700',   bg: 'bg-blue-50',   icon: Clock,           action: () => { setActiveTab('cases'); setStatusFilter('submitted'); } },
+                { label: 'Pending Approval',   value: stats.pendingApproval,color: 'text-primary',   bg: 'bg-blue-50',   icon: Clock,           action: () => { setActiveTab('cases'); setStatusFilter('submitted'); } },
                 { label: 'In Notice Period',   value: stats.inNotice,       color: 'text-orange-700', bg: 'bg-orange-50', icon: CalendarDays,    action: () => { setActiveTab('cases'); setStatusFilter('in_notice'); } },
                 { label: 'Clearance Pending',  value: stats.clearancePending,color:'text-purple-700', bg: 'bg-purple-50', icon: ClipboardList,   action: () => { setActiveTab('cases'); setStatusFilter('clearance_pending'); } },
-                { label: 'F&F Pending',        value: stats.fnfPending,     color: 'text-indigo-700', bg: 'bg-indigo-50', icon: DollarSign,      action: () => { setActiveTab('cases'); setStatusFilter('fnf_pending'); } },
+                { label: 'F&F Pending',        value: stats.fnfPending,     color: 'text-primary', bg: 'bg-indigo-50', icon: DollarSign,      action: () => { setActiveTab('cases'); setStatusFilter('fnf_pending'); } },
                 { label: 'Relieved (Month)',   value: stats.completedMonth, color: 'text-green-700',  bg: 'bg-green-50',  icon: UserCheck,       action: () => { setActiveTab('cases'); setStatusFilter('completed'); } },
                 { label: 'Avg Notice (days)',  value: stats.avgNotice,      color: 'text-gray-700',   bg: 'bg-gray-50',   icon: Timer,           action: null },
                 { label: 'Total Exits',        value: stats.total,          color: 'text-gray-700',   bg: 'bg-gray-100',  icon: Users,           action: () => { setActiveTab('cases'); setStatusFilter('all'); } },
@@ -622,7 +622,7 @@ export default function ExitManagement() {
 
               <div className="flex gap-3">
                 <Button type="button" variant="outline" className="flex-1" onClick={() => setShowInitiate(false)}>Cancel</Button>
-                <Button type="submit" className="flex-1 bg-red-600 hover:bg-red-700" disabled={initiating}>
+                <Button type="submit" className="flex-1 bg-red-600 hover:bg-red-600 hover:brightness-95" disabled={initiating}>
                   {initiating ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}Initiate Exit
                 </Button>
               </div>

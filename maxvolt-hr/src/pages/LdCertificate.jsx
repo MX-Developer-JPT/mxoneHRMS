@@ -20,8 +20,8 @@ export default function LdCertificate() {
     })();
   }, [id]);
 
-  if (loading) return <div className="flex items-center justify-center h-64"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>;
-  if (!cert) return <div className="p-6 text-gray-600">Certificate not found. <Link to="/MyLearning" className="text-blue-600 underline">Back</Link></div>;
+  if (loading) return <div className="flex items-center justify-center h-64"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
+  if (!cert) return <div className="p-6 text-gray-600">Certificate not found. <Link to="/MyLearning" className="text-primary underline">Back</Link></div>;
 
   return (
     <div className="p-4 md:p-6">

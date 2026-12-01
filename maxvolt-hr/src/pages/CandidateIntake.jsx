@@ -48,11 +48,11 @@ function BulkCv({ opts, onDone }) {
       <p className="text-sm text-gray-600">Drop CVs (PDF, DOCX, TXT, RTF) from Naukri, LinkedIn, email or anywhere. Each CV is read, matched against the candidates already in the app (email, phone, name + company), and either added as a new candidate or attached to the person who is already there.</p>
       <Pick opts={opts} source={source} setSource={setSource} req={req} setReq={setReq} />
       <div className="border-2 border-dashed rounded-xl p-8 text-center bg-white cursor-pointer hover:bg-blue-50" onClick={() => ref.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); setFiles((f) => [...f, ...Array.from(e.dataTransfer.files)].slice(0, 100)); }}>
-        <Upload className="w-8 h-8 mx-auto text-blue-500" /><p className="mt-2 font-medium">Click or drop up to 100 CVs here</p>
+        <Upload className="w-8 h-8 mx-auto text-primary" /><p className="mt-2 font-medium">Click or drop up to 100 CVs here</p>
         <input ref={ref} type="file" multiple accept=".pdf,.doc,.docx,.txt,.rtf" className="hidden" onChange={(e) => { setFiles((f) => [...f, ...Array.from(e.target.files)].slice(0, 100)); e.target.value = ''; }} />
       </div>
-      {files.length > 0 && <div className="text-sm"><b>{files.length}</b> file(s) ready: <span className="text-gray-500">{files.slice(0, 6).map((f) => f.name).join(', ')}{files.length > 6 ? '…' : ''}</span> <button className="text-blue-600 underline ml-2" onClick={() => setFiles([])}>clear</button></div>}
-      <Button onClick={run} disabled={busy || !files.length} className="bg-blue-600 hover:bg-blue-700">{busy ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Upload className="w-4 h-4 mr-1" />}{busy ? prog : `Add ${files.length || ''} CV(s)`}</Button>
+      {files.length > 0 && <div className="text-sm"><b>{files.length}</b> file(s) ready: <span className="text-gray-500">{files.slice(0, 6).map((f) => f.name).join(', ')}{files.length > 6 ? '…' : ''}</span> <button className="text-primary underline ml-2" onClick={() => setFiles([])}>clear</button></div>}
+      <Button onClick={run} disabled={busy || !files.length} className="bg-primary hover:bg-primary/90">{busy ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Upload className="w-4 h-4 mr-1" />}{busy ? prog : `Add ${files.length || ''} CV(s)`}</Button>
       {results.length > 0 && (
         <div className="border rounded-lg overflow-hidden"><table className="w-full text-xs"><thead className="bg-gray-50"><tr><th className="text-left p-2">File</th><th className="text-left p-2">Candidate</th><th className="text-left p-2">Result</th></tr></thead><tbody>
           {results.map((r, i) => <tr key={i} className="border-t"><td className="p-2">{r.filename}</td><td className="p-2">{r.name || '—'}</td><td className="p-2"><span className={`px-2 py-0.5 rounded ${(OUT[r.outcome] || OUT.failed)[1]}`}>{(OUT[r.outcome] || OUT.failed)[0]}</span>{r.matched_on ? <span className="text-gray-500"> · matched on {r.matched_on}</span> : ''}{r.reason ? <span className="text-gray-500"> · {r.reason}</span> : ''}</td></tr>)}
@@ -90,9 +90,9 @@ function Sheet({ opts, onDone }) {
           <p className="text-xs text-gray-500">Columns used: {Object.entries(pv.mapping).map(([k, v]) => `${k.replace(/_/g, ' ')} ← “${v}”`).join(' · ')}</p>
           <div className="border rounded-lg overflow-auto max-h-[40vh]"><table className="w-full text-xs"><thead className="bg-gray-50 sticky top-0"><tr><th className="text-left p-2">Row</th><th className="text-left p-2">Name</th><th className="text-left p-2">Email / phone</th><th className="text-left p-2">Company</th><th className="text-left p-2">Will</th></tr></thead><tbody>
             {pv.rows.map((r) => <tr key={r.row} className="border-t"><td className="p-2">{r.row}</td><td className="p-2">{r.name || '—'}</td><td className="p-2">{[r.email, r.phone].filter(Boolean).join(' · ')}</td><td className="p-2">{r.company}</td>
-              <td className="p-2">{r.action === 'new' ? <span className="text-green-700">Add as new</span> : r.action === 'merge' ? <span className="text-blue-700">Already there ({r.match}) — add source</span> : <span className="text-red-600">Skip — {r.reason}</span>}</td></tr>)}
+              <td className="p-2">{r.action === 'new' ? <span className="text-green-700">Add as new</span> : r.action === 'merge' ? <span className="text-primary">Already there ({r.match}) — add source</span> : <span className="text-red-600">Skip — {r.reason}</span>}</td></tr>)}
           </tbody></table></div>
-          <div className="flex gap-2"><Button onClick={apply} disabled={busy || (pv.summary.new + pv.summary.merge === 0)} className="bg-green-600 hover:bg-green-700">{busy && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}Confirm and add</Button><Button variant="ghost" onClick={() => { setPv(null); setFile(null); }}>Cancel</Button></div>
+          <div className="flex gap-2"><Button onClick={apply} disabled={busy || (pv.summary.new + pv.summary.merge === 0)} className="bg-green-600 hover:bg-green-600 hover:brightness-95">{busy && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}Confirm and add</Button><Button variant="ghost" onClick={() => { setPv(null); setFile(null); }}>Cancel</Button></div>
         </div>
       )}
     </div>
@@ -121,7 +121,7 @@ function Quick({ opts, onDone }) {
       <Pick opts={opts} source={f.source} setSource={(s) => setF({ ...f, source: s })} req={f.requisition_id} setReq={(r) => setF({ ...f, requisition_id: r })} />
       <textarea className="w-full rounded-md border border-gray-300 p-2 text-sm" rows={2} placeholder="Notes (where you met, what they said…)" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
       <div className="flex items-center gap-3 flex-wrap"><input ref={ref} type="file" accept=".pdf,.doc,.docx,.txt,.rtf" className="hidden" onChange={(e) => setFile(e.target.files?.[0] || null)} /><Button variant="outline" size="sm" onClick={() => ref.current?.click()}><Upload className="w-4 h-4 mr-1" />{file ? file.name : 'Attach CV (optional)'}</Button>
-        <Button onClick={save} disabled={busy} className="bg-blue-600 hover:bg-blue-700">{busy && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}Add candidate</Button></div>
+        <Button onClick={save} disabled={busy} className="bg-primary hover:bg-primary/90">{busy && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}Add candidate</Button></div>
     </div>
   );
 }
@@ -141,7 +141,7 @@ function InboxTab({ opts, onChanged }) {
             <div key={it.id} className="border rounded-lg p-3 bg-white">
               <div className="flex justify-between gap-2 flex-wrap text-sm"><span><b>{it.filename || it.subject || 'Item'}</b> <span className="text-gray-500">· {SRC[it.source] || it.source} · {it.channel} · {fmtDT(it.at)}{it.from ? ` · ${it.from}` : ''}</span></span><span className="text-amber-700">{it.reason}</span></div>
               {it.excerpt && <p className="text-xs text-gray-500 mt-1 line-clamp-2">{it.excerpt}</p>}
-              <div className="flex gap-2 mt-2 flex-wrap">{it.file_url && <a className="text-xs text-blue-600 underline self-center" href={it.file_url} target="_blank" rel="noreferrer">Open CV</a>}
+              <div className="flex gap-2 mt-2 flex-wrap">{it.file_url && <a className="text-xs text-primary underline self-center" href={it.file_url} target="_blank" rel="noreferrer">Open CV</a>}
                 <Button size="sm" variant="outline" onClick={() => setOpen({ it, full_name: it.guessed_name || '', email: '', phone: '', requisition_id: it.requisition_id || '' })}>Add as candidate</Button>
                 <Button size="sm" variant="ghost" onClick={() => act({ fn: 'ci_inbox_resolve', p: { intake_id: it.id, action: 'dismiss' } }, 'Dismissed')}>Dismiss</Button></div>
               {open?.it.id === it.id && (
@@ -214,11 +214,11 @@ export default function CandidateIntake() {
   return (
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><Users className="w-6 h-6 text-blue-600" />Add Candidates</h1>
+        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><Users className="w-6 h-6 text-primary" />Add Candidates</h1>
         <p className="text-sm text-gray-500 mt-1">One place for every candidate and CV — Naukri, LinkedIn, Indeed, email, agencies, walk-ins and referrals. Repeat candidates are matched, never duplicated.</p>
       </div>
       <div className="flex gap-1 border-b overflow-x-auto">{tabs.map(([id, label, Icon]) => (
-        <button key={id} onClick={() => setTab(id)} className={`flex items-center gap-1.5 px-3 py-2.5 text-sm font-medium border-b-2 whitespace-nowrap ${tab === id ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500'}`}><Icon className="w-4 h-4" />{label}{id === 'inbox' && opts.inbox_count > 0 && <span className="ml-1 text-xs bg-amber-500 text-white rounded-full px-1.5">{opts.inbox_count}</span>}</button>))}</div>
+        <button key={id} onClick={() => setTab(id)} className={`flex items-center gap-1.5 px-3 py-2.5 text-sm font-medium border-b-2 whitespace-nowrap ${tab === id ? 'border-primary text-primary' : 'border-transparent text-gray-500'}`}><Icon className="w-4 h-4" />{label}{id === 'inbox' && opts.inbox_count > 0 && <span className="ml-1 text-xs bg-amber-500 text-white rounded-full px-1.5">{opts.inbox_count}</span>}</button>))}</div>
       <Card><CardContent className="p-5">
         {tab === 'bulk' && <BulkCv opts={opts} onDone={loadOpts} />}
         {tab === 'sheet' && <Sheet opts={opts} onDone={loadOpts} />}

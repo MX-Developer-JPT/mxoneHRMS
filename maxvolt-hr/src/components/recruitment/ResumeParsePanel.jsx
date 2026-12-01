@@ -108,8 +108,8 @@ export default function ResumeParsePanel({ candidate, onParsed }) {
       {/* Header bar */}
       <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-indigo-50 to-purple-50 border-b">
         <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-indigo-600" />
-          <span className="text-sm font-semibold text-indigo-700">AI Resume Parser</span>
+          <Sparkles className="w-4 h-4 text-primary" />
+          <span className="text-sm font-semibold text-primary">AI Resume Parser</span>
           {isParsed && (
             <Badge className="bg-green-100 text-green-700 text-xs">
               <CheckCircle2 className="w-3 h-3 mr-1" /> Parsed
@@ -280,7 +280,7 @@ export default function ResumeParsePanel({ candidate, onParsed }) {
                   <div key={i} className="bg-gray-50 rounded px-2 py-1.5 text-xs">
                     <p className="font-medium text-gray-800">{p.name}</p>
                     {p.description && <p className="text-gray-500 mt-0.5 line-clamp-2">{p.description}</p>}
-                    {p.technologies && <p className="text-blue-600 mt-0.5">{p.technologies}</p>}
+                    {p.technologies && <p className="text-primary mt-0.5">{p.technologies}</p>}
                   </div>
                 ))}
               </div>
@@ -304,7 +304,7 @@ export default function ResumeParsePanel({ candidate, onParsed }) {
               <div className="flex flex-wrap gap-2">
                 {parsedData.linkedin_url && (
                   <a href={parsedData.linkedin_url} target="_blank" rel="noopener noreferrer"
-                    className="text-xs text-blue-600 hover:underline flex items-center gap-1">
+                    className="text-xs text-primary hover:underline flex items-center gap-1">
                     <Link2 className="w-3 h-3" /> LinkedIn
                   </a>
                 )}

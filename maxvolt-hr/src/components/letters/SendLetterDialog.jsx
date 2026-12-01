@@ -29,12 +29,12 @@ export default function SendLetterDialog({ open, userId, employeeName, letterLab
       <DialogContent className="max-w-md">
         <DialogHeader><DialogTitle>Send {letterLabel} to {employeeName}</DialogTitle></DialogHeader>
         <div className="space-y-3">
-          <label className={`flex gap-3 border rounded-lg p-3 cursor-pointer ${mode === 'registered' ? 'border-blue-500 bg-blue-50' : ''}`}>
+          <label className={`flex gap-3 border rounded-lg p-3 cursor-pointer ${mode === 'registered' ? 'border-primary bg-blue-50' : ''}`}>
             <input type="radio" name="recipient" checked={mode === 'registered'} disabled={!registered?.registered_email} onChange={() => setMode('registered')} />
             <span className="text-sm"><span className="font-medium block">Send to registered email</span>
               <span className="text-gray-500 break-all">{!registered ? 'Looking up…' : registered.registered_email || 'No valid email on this account'}{registered?.former ? ' (address held before the account was disabled)' : ''}</span></span>
           </label>
-          <label className={`flex gap-3 border rounded-lg p-3 cursor-pointer ${mode === 'custom' ? 'border-blue-500 bg-blue-50' : ''}`}>
+          <label className={`flex gap-3 border rounded-lg p-3 cursor-pointer ${mode === 'custom' ? 'border-primary bg-blue-50' : ''}`}>
             <input type="radio" name="recipient" checked={mode === 'custom'} onChange={() => setMode('custom')} />
             <span className="text-sm flex-1"><span className="font-medium block">Enter email address</span>
               <Input type="email" className="mt-1.5" placeholder="name@example.com" value={email} onFocus={() => setMode('custom')} onChange={(e) => setEmail(e.target.value)} />

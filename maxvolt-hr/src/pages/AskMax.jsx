@@ -184,7 +184,7 @@ export default function AskMax() {
               )}
               <div className={`max-w-[80%] rounded-2xl px-4 py-3 ${
                 msg.role === 'user'
-                  ? 'bg-blue-600 text-white rounded-tr-sm'
+                  ? 'bg-primary text-primary-foreground rounded-tr-sm'
                   : 'bg-card border border-border text-foreground rounded-tl-sm shadow-sm'
               }`}>
                 {msg.role === 'user' ? (
@@ -209,7 +209,7 @@ export default function AskMax() {
                 )}
               </div>
               {msg.role === 'user' && (
-                <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center flex-shrink-0 mt-1">
+                <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center flex-shrink-0 mt-1">
                   <User className="w-4 h-4 text-white" />
                 </div>
               )}
@@ -268,7 +268,7 @@ export default function AskMax() {
           <Button
             onClick={() => sendMessage()}
             disabled={!input.trim() || loading}
-            className="rounded-full w-10 h-10 p-0 bg-orange-500 hover:bg-orange-600 text-white"
+            className="rounded-full w-10 h-10 p-0 bg-primary hover:bg-primary/90 text-primary-foreground"
           >
             <Send className="w-4 h-4" />
           </Button>

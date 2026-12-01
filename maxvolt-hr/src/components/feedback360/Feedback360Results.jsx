@@ -113,7 +113,7 @@ export default function Feedback360Results({ subjectUserId = null, initialPeriod
                   <div key={i} className="rounded-lg border bg-gray-50 p-3 space-y-1.5 text-sm">
                     <Badge variant="outline" className="text-[10px]">{c.relationship === 'direct_report' ? 'Direct report' : c.relationship === 'manager' ? 'Manager' : 'Peer'}</Badge>
                     {c.strengths && <p><span className="font-semibold text-green-700">Strengths: </span>{c.strengths}</p>}
-                    {c.improvements && <p><span className="font-semibold text-blue-700">To improve: </span>{c.improvements}</p>}
+                    {c.improvements && <p><span className="font-semibold text-primary">To improve: </span>{c.improvements}</p>}
                     {c.comment && <p className="text-gray-700">{c.comment}</p>}
                   </div>
                 ))}
@@ -128,7 +128,7 @@ export default function Feedback360Results({ subjectUserId = null, initialPeriod
           <CardHeader className="pb-2"><CardTitle className="text-base">{d.subject ? 'Their own words' : 'Your own words'}</CardTitle></CardHeader>
           <CardContent className="space-y-1.5 text-sm">
             {self.strengths && <p><span className="font-semibold text-green-700">Strengths: </span>{self.strengths}</p>}
-            {self.improvements && <p><span className="font-semibold text-blue-700">To improve: </span>{self.improvements}</p>}
+            {self.improvements && <p><span className="font-semibold text-primary">To improve: </span>{self.improvements}</p>}
             {self.comments && <p className="text-gray-700">{self.comments}</p>}
           </CardContent>
         </Card>

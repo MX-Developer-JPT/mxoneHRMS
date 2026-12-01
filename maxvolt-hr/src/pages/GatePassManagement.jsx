@@ -211,7 +211,7 @@ export default function GatePassManagement() {
         <button
           onClick={() => setActiveTab('live')}
           className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-            activeTab === 'live' ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-100'
+            activeTab === 'live' ? 'bg-primary text-primary-foreground' : 'text-gray-600 hover:bg-gray-100'
           }`}
         >
           Live View
@@ -219,7 +219,7 @@ export default function GatePassManagement() {
         <button
           onClick={() => setActiveTab('history')}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-            activeTab === 'history' ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-100'
+            activeTab === 'history' ? 'bg-primary text-primary-foreground' : 'text-gray-600 hover:bg-gray-100'
           }`}
         >
           <History className="w-4 h-4" /> Full History
@@ -232,7 +232,7 @@ export default function GatePassManagement() {
           <div className="flex flex-wrap items-center gap-3 mb-4">
             <div className="inline-flex rounded-lg border p-0.5 bg-gray-50">
               {[['day', 'Day-wise'], ['month', 'Month-wise'], ['all', 'All days']].map(([k, label]) => (
-                <button key={k} onClick={() => setView(k)} className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${view === k ? 'bg-white shadow-sm text-blue-700' : 'text-gray-500 hover:text-gray-700'}`}>{label}</button>
+                <button key={k} onClick={() => setView(k)} className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${view === k ? 'bg-white shadow-sm text-primary' : 'text-gray-500 hover:text-gray-700'}`}>{label}</button>
               ))}
             </div>
             {view === 'day' && (
@@ -243,7 +243,7 @@ export default function GatePassManagement() {
                 {day !== todayIST() && <Button size="sm" variant="ghost" onClick={() => setDay(todayIST())}>Today</Button>}
               </div>
             )}
-            {view === 'day' && <span className="flex items-center gap-1.5 text-sm font-medium text-gray-700"><CalendarDays className="w-4 h-4 text-blue-600" />{dayLabel(day)}</span>}
+            {view === 'day' && <span className="flex items-center gap-1.5 text-sm font-medium text-gray-700"><CalendarDays className="w-4 h-4 text-primary" />{dayLabel(day)}</span>}
           </div>
           {view === 'month' && (
             <Card className="mb-5"><CardContent className="p-0 overflow-x-auto">
@@ -257,13 +257,13 @@ export default function GatePassManagement() {
                   {months.map(m => (
                     <tr key={m.month} className="border-t hover:bg-blue-50/40 cursor-pointer" onClick={() => { if (m.month === 'unknown') return; setDateFrom(`${m.month}-01`); setDateTo(lastDayOf(m.month)); filters.set({ group: 'all' }); setView('all'); }}>
                       <td className="px-4 py-2.5 font-medium text-gray-900">{m.month === 'unknown' ? 'No date' : monthLabel(m.month)}</td>
-                      <td className="px-3 py-2.5 text-center text-base font-bold text-blue-700 tabular-nums">{m.total}</td>
+                      <td className="px-3 py-2.5 text-center text-base font-bold text-primary tabular-nums">{m.total}</td>
                       {MONTH_KEYS.map(k => <td key={k} className="px-3 py-2.5 text-center tabular-nums text-gray-600">{m[k] || <span className="text-gray-300">0</span>}</td>)}
                     </tr>
                   ))}
                   {months.length === 0 && <tr><td colSpan={9} className="text-center py-10 text-gray-400">No gate passes yet.</td></tr>}
                 </tbody>
-                {months.length > 0 && <tfoot><tr className="border-t-2 bg-gray-50 font-semibold"><td className="px-4 py-2.5">All months</td><td className="px-3 py-2.5 text-center text-base text-blue-700 tabular-nums">{passes.length}</td>
+                {months.length > 0 && <tfoot><tr className="border-t-2 bg-gray-50 font-semibold"><td className="px-4 py-2.5">All months</td><td className="px-3 py-2.5 text-center text-base text-primary tabular-nums">{passes.length}</td>
                   {MONTH_KEYS.map(k => <td key={k} className="px-3 py-2.5 text-center tabular-nums">{months.reduce((n, m) => n + (m[k] || 0), 0)}</td>)}</tr></tfoot>}
               </table>
             </CardContent></Card>
@@ -290,7 +290,7 @@ export default function GatePassManagement() {
             {filtered.length === 0 && <Empty title={view === 'day' && !filters.dirty && filters.f.group === 'all' ? `No gate passes on ${dayLabel(day).replace(/^(Today|Yesterday) · /, '')}` : 'No gate passes found'} />}
             {(view === 'day' ? [{ day: null, items: filtered }] : groups).map((g, i) => (
               <React.Fragment key={g.day || `g${i}`}>
-                {g.day !== null && <div className="flex items-center gap-2 pt-3 pb-1"><CalendarDays className="w-4 h-4 text-blue-600" /><h3 className="text-sm font-semibold text-gray-700">{dayLabel(g.day)}</h3><span className="text-xs text-gray-400">{g.items.length} pass{g.items.length === 1 ? '' : 'es'}</span><button className="ml-auto text-xs text-blue-600 hover:underline" onClick={() => { setDay(g.day); setView('day'); }}>Open this day</button></div>}
+                {g.day !== null && <div className="flex items-center gap-2 pt-3 pb-1"><CalendarDays className="w-4 h-4 text-primary" /><h3 className="text-sm font-semibold text-gray-700">{dayLabel(g.day)}</h3><span className="text-xs text-gray-400">{g.items.length} pass{g.items.length === 1 ? '' : 'es'}</span><button className="ml-auto text-xs text-primary hover:underline" onClick={() => { setDay(g.day); setView('day'); }}>Open this day</button></div>}
                 {g.items.map(pass => <PassCard key={pass.id} pass={pass} onOpen={(x) => setOpenId(x.id)} />)}
               </React.Fragment>
             ))}

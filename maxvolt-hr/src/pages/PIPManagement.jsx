@@ -106,7 +106,7 @@ export default function PIPManagement() {
           </div>
         </div>
         <div className="flex gap-2">
-          {isMgr && <Button onClick={() => setShowForm(true)} className="bg-orange-500 hover:bg-orange-600 text-white gap-2"><Plus className="w-4 h-4" /> New PIP</Button>}
+          {isMgr && <Button onClick={() => setShowForm(true)} className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2"><Plus className="w-4 h-4" /> New PIP</Button>}
           <Button variant="outline" size="icon" onClick={init}><RefreshCw className="w-4 h-4" /></Button>
         </div>
       </div>
@@ -229,7 +229,7 @@ export default function PIPManagement() {
                   {form.review_checkpoints.map((cp, i) => (
                     <div key={i} className="border rounded-lg p-3 bg-blue-50 space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-blue-700">Checkpoint {i + 1}</span>
+                        <span className="text-xs font-semibold text-primary">Checkpoint {i + 1}</span>
                         {form.review_checkpoints.length > 1 && <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => removeCheckpoint(i)}><X className="w-3 h-3" /></Button>}
                       </div>
                       <div className="grid grid-cols-2 gap-2">
@@ -242,7 +242,7 @@ export default function PIPManagement() {
               </div>
 
               <div className="flex gap-3 pt-2">
-                <Button onClick={handleSavePIP} disabled={saving || !form.employee_user_id || !form.reason} className="bg-orange-500 hover:bg-orange-600 text-white">
+                <Button onClick={handleSavePIP} disabled={saving || !form.employee_user_id || !form.reason} className="bg-primary hover:bg-primary/90 text-primary-foreground">
                   {saving ? 'Creating...' : 'Create PIP'}
                 </Button>
                 <Button variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
@@ -313,7 +313,7 @@ function PIPCard({ pip, userMap, currentUser, isManager, onUpdateStatus, onUpdat
                       <p className="text-sm font-medium text-gray-800">{goal.goal_description}</p>
                       <p className="text-xs text-gray-500 mt-0.5">Target: {goal.target_outcome}</p>
                       {goal.timeline && <p className="text-xs text-gray-400 mt-0.5">Due: {goal.timeline}</p>}
-                      {goal.progress_update && <p className="text-xs text-blue-600 mt-1 italic">Progress: {goal.progress_update}</p>}
+                      {goal.progress_update && <p className="text-xs text-primary mt-1 italic">Progress: {goal.progress_update}</p>}
                     </div>
                     <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${goal.status === 'achieved' ? 'bg-green-100 text-green-700' : goal.status === 'not_achieved' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>
                       {goal.status}
@@ -358,7 +358,7 @@ function PIPCard({ pip, userMap, currentUser, isManager, onUpdateStatus, onUpdat
           {/* Manager Actions */}
           {!fromKra && isManager && pip.status === 'active' && (
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => onUpdateStatus(pip, 'completed')}>Mark Completed</Button>
+              <Button size="sm" className="bg-green-600 hover:bg-green-600 hover:brightness-95 text-white" onClick={() => onUpdateStatus(pip, 'completed')}>Mark Completed</Button>
               <Button size="sm" variant="outline" onClick={() => onUpdateStatus(pip, 'extended')}>Extend PIP</Button>
               <Button size="sm" variant="outline" className="text-red-600 border-red-200" onClick={() => onUpdateStatus(pip, 'failed')}>Mark Failed</Button>
             </div>

@@ -158,7 +158,7 @@ export default function StatutoryRegisters() {
             <Stat icon={IndianRupee} color="teal" label="Total PF remittance" value={fmt(data?.pf?.totals?.total)} />
           </div>
           <div className="flex gap-2">
-            <Button onClick={downloadECR} className="bg-emerald-600 hover:bg-emerald-700 text-white" disabled={!data?.pf?.member_count}>
+            <Button onClick={downloadECR} className="bg-emerald-600 hover:bg-emerald-600 hover:brightness-95 text-white" disabled={!data?.pf?.member_count}>
               <FileText className="w-4 h-4 mr-2" /> Download ECR (.txt for EPFO)
             </Button>
             <Button variant="outline" onClick={() => downloadCSV('pf')} disabled={!data?.pf?.member_count}><Download className="w-4 h-4 mr-2" /> CSV</Button>

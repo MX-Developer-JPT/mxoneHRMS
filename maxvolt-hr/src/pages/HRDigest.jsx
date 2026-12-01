@@ -25,7 +25,7 @@ export default function HRDigest() {
     <div className="p-6 max-w-3xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
         <div className="bg-indigo-100 p-2 rounded-lg">
-          <BookOpen className="w-6 h-6 text-indigo-600" />
+          <BookOpen className="w-6 h-6 text-primary" />
         </div>
         <div>
           <h1 className="text-2xl font-bold text-gray-900">HR Digest</h1>
@@ -34,7 +34,7 @@ export default function HRDigest() {
       </div>
 
       <div className="mb-6">
-        <Button onClick={generate} disabled={loading} className="bg-indigo-600 hover:bg-indigo-700 gap-2">
+        <Button onClick={generate} disabled={loading} className="bg-primary hover:bg-primary/90 gap-2">
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
           {loading ? 'Generating digest...' : 'Generate HR Digest'}
         </Button>
@@ -44,7 +44,7 @@ export default function HRDigest() {
         <>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
             {[
-              { label: 'Headcount', value: result.stats.headcount, icon: Users, color: 'text-blue-600', bg: 'bg-blue-50' },
+              { label: 'Headcount', value: result.stats.headcount, icon: Users, color: 'text-primary', bg: 'bg-blue-50' },
               { label: 'New Joiners', value: result.stats.new_joiners, icon: Users, color: 'text-green-600', bg: 'bg-green-50' },
               { label: 'Pending Leaves', value: result.stats.pending_leaves, icon: FileText, color: 'text-amber-600', bg: 'bg-amber-50' },
               { label: 'Open Positions', value: result.stats.open_positions, icon: TrendingUp, color: 'text-purple-600', bg: 'bg-purple-50' },
@@ -70,7 +70,7 @@ export default function HRDigest() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-indigo-500" />
+                <Sparkles className="w-4 h-4 text-primary" />
                 AI HR Digest
               </CardTitle>
             </CardHeader>

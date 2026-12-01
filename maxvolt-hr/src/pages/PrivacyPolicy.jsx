@@ -23,7 +23,7 @@ export default function PrivacyPolicy() {
     >
       <div className="max-w-3xl mx-auto bg-white rounded-2xl shadow-sm border p-6 md:p-10">
         <div className="flex items-center gap-3 mb-1">
-          <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center flex-shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center flex-shrink-0">
             <ShieldCheck className="w-5 h-5 text-white" />
           </div>
           <div>
@@ -181,7 +181,7 @@ export default function PrivacyPolicy() {
           <p>
             For any questions about this Privacy Policy or your personal data, please contact:
             <br /><strong>Maxvolt Energy Industries Limited — HR Department</strong>
-            <br />Email: <a href="mailto:hr@maxvoltenergy.com" className="text-indigo-600 hover:underline">hr@maxvoltenergy.com</a>
+            <br />Email: <a href="mailto:hr@maxvoltenergy.com" className="text-primary hover:underline">hr@maxvoltenergy.com</a>
             <br />Address: E-82 Bulandshahr Road Industrial Area, Ghaziabad, Uttar Pradesh – 201009, India
           </p>
         </Section>

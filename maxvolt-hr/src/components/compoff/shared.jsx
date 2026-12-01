@@ -24,7 +24,7 @@ export const STATE = {
   awaiting_checkout: { label: 'Check-out missing',    cell: 'bg-orange-50 border-orange-400 border-dashed dark:bg-orange-950/40',                       dot: 'bg-orange-400' },
   in_progress:       { label: 'Working today',        cell: 'bg-teal-50 border-teal-400 border-dashed dark:bg-teal-950/40',                             dot: 'bg-teal-400' },
   pending:           { label: 'Pending approval',     cell: 'bg-amber-100 border-amber-400 dark:bg-amber-950/50 dark:border-amber-700',                 dot: 'bg-amber-400' },
-  approved:          { label: 'Approved',             cell: 'bg-blue-100 border-blue-400 dark:bg-blue-950/50 dark:border-blue-700',                     dot: 'bg-blue-500' },
+  approved:          { label: 'Approved',             cell: 'bg-blue-100 border-primary dark:bg-blue-950/50 dark:border-blue-700',                     dot: 'bg-primary' },
   rejected:          { label: 'Rejected',             cell: 'bg-red-100 border-red-300 dark:bg-red-950/50 dark:border-red-800',                         dot: 'bg-red-400' },
   expired:           { label: 'Claim period expired', cell: 'bg-gray-200 border-gray-300 text-gray-500 line-through dark:bg-gray-800 dark:border-gray-700', dot: 'bg-gray-500' },
 };

@@ -146,7 +146,7 @@ export default function ManagementDashboard({ user }) {
 
   if (loading) return (
     <div className="flex items-center justify-center h-64">
-      <div className="w-8 h-8 border-[3px] border-indigo-200 dark:border-indigo-900 border-t-indigo-600 rounded-full animate-spin" />
+      <div className="w-8 h-8 border-[3px] border-indigo-200 dark:border-indigo-900 border-t-primary rounded-full animate-spin" />
     </div>
   );
   if (!data) return <div className="p-8 text-center text-gray-400">Could not load dashboard data. Please refresh.</div>;
@@ -179,7 +179,7 @@ export default function ManagementDashboard({ user }) {
             <CardContent className="p-5">
               <div className="flex items-start justify-between mb-3">
                 <div className="w-10 h-10 bg-indigo-100 dark:bg-indigo-950/60 rounded-xl flex items-center justify-center">
-                  <Users className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                  <Users className="w-5 h-5 text-primary" />
                 </div>
                 <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
               </div>
@@ -291,7 +291,7 @@ export default function ManagementDashboard({ user }) {
             )}>
             <CardContent className="p-4 flex items-center gap-3">
               <div className="w-10 h-10 bg-blue-100 dark:bg-blue-950/60 rounded-xl flex items-center justify-center shrink-0">
-                <Laptop className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                <Laptop className="w-5 h-5 text-primary" />
               </div>
               <div>
                 <p className="text-xl font-bold text-foreground">{data.teamAssetCount}</p>

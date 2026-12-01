@@ -87,13 +87,13 @@ export default function LeaveAllocationPanel({ employees, leavePolicies }) {
           <div className="flex gap-2">
             <button
               onClick={() => { setMode('individual'); setSelectedDept(''); }}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${mode === 'individual' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-600 border-gray-200'}`}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${mode === 'individual' ? 'bg-primary text-primary-foreground border-primary' : 'bg-white text-gray-600 border-gray-200'}`}
             >
               <User className="w-4 h-4" /> Individual
             </button>
             <button
               onClick={() => { setMode('department'); setSelectedEmployeeId(''); }}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${mode === 'department' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-600 border-gray-200'}`}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${mode === 'department' ? 'bg-primary text-primary-foreground border-primary' : 'bg-white text-gray-600 border-gray-200'}`}
             >
               <Users className="w-4 h-4" /> By Department
             </button>
@@ -204,7 +204,7 @@ export default function LeaveAllocationPanel({ employees, leavePolicies }) {
           <Button
             onClick={handleAllocate}
             disabled={saving || targetEmployees.length === 0 || !selectedPolicyId || !days}
-            className="bg-blue-600 hover:bg-blue-700"
+            className="bg-primary hover:bg-primary/90"
           >
             <Plus className="w-4 h-4 mr-2" />
             {saving ? 'Allocating...' : `Allocate to ${targetEmployees.length} Employee(s)`}

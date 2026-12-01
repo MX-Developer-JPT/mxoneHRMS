@@ -318,7 +318,7 @@ export default function UserRoleManagement() {
     return (
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
           <p className="text-gray-600">Loading users...</p>
         </div>
       </div>
@@ -330,7 +330,7 @@ export default function UserRoleManagement() {
       <div className="max-w-7xl mx-auto">
         <div className="mb-8">
           <div className="flex items-center gap-3 mb-2">
-            <Shield className="w-8 h-8 text-blue-600" />
+            <Shield className="w-8 h-8 text-primary" />
             <h1 className="text-3xl font-bold text-gray-900">User Management</h1>
           </div>
           <p className="text-gray-600">Manage user roles and details</p>
@@ -369,10 +369,10 @@ export default function UserRoleManagement() {
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           {[
-            { label: 'Total Users', value: users.length, color: 'text-blue-600' },
+            { label: 'Total Users', value: users.length, color: 'text-primary' },
             { label: 'Admins', value: users.filter(u => (u.custom_role || u.role) === 'admin').length, color: 'text-red-600' },
             { label: 'HR', value: users.filter(u => (u.custom_role || u.role) === 'hr').length, color: 'text-purple-600' },
-            { label: 'Management', value: users.filter(u => (u.custom_role || u.role) === 'management').length, color: 'text-blue-600' },
+            { label: 'Management', value: users.filter(u => (u.custom_role || u.role) === 'management').length, color: 'text-primary' },
           ].map(s => (
             <Card key={s.label}>
               <CardContent className="pt-6">
@@ -455,7 +455,7 @@ export default function UserRoleManagement() {
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-base">
-                <ArrowRightLeft className="w-4 h-4 text-blue-600" /> Bulk Reassign Reporting Manager
+                <ArrowRightLeft className="w-4 h-4 text-primary" /> Bulk Reassign Reporting Manager
               </CardTitle>
               <p className="text-xs text-gray-500 pt-1">Change the reporting manager for every active employee in a department in one go.</p>
             </CardHeader>
@@ -516,7 +516,7 @@ export default function UserRoleManagement() {
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-base">
-                <UserCog className="w-4 h-4 text-blue-600" /> Convert Management to Manager
+                <UserCog className="w-4 h-4 text-primary" /> Convert Management to Manager
               </CardTitle>
               <p className="text-xs text-gray-500 pt-1">Check who should stay org-wide Management. Everyone else converts to Manager, scoped to their own team.</p>
             </CardHeader>
@@ -567,7 +567,7 @@ export default function UserRoleManagement() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                        <span className="text-blue-600 font-semibold">
+                        <span className="text-primary font-semibold">
                           {(emp?.display_name || user.full_name)?.charAt(0).toUpperCase()}
                         </span>
                       </div>

@@ -544,7 +544,7 @@ export default function AllAttendance() {
   const placesDialog = (
     <Dialog open={!!placesMap} onOpenChange={(o) => !o && setPlacesMap(null)}>
       <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto">
-        <DialogHeader><DialogTitle className="flex items-center gap-2"><MapPin className="w-5 h-5 text-blue-600" />{placesMap?.title}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle className="flex items-center gap-2"><MapPin className="w-5 h-5 text-primary" />{placesMap?.title}</DialogTitle></DialogHeader>
         {placesMap && (
           <div className="space-y-3">
             <PlacesMap fences={officeFences} markers={placesMap.entries.map(e => ({ id: e.id, lat: e.lat, lng: e.lng, color: e.kind === 'Check-in' ? '#16a34a' : '#dc2626', label: `${e.name} · ${e.kind}${e.time ? ' ' + e.time : ''}` }))} />
@@ -558,7 +558,7 @@ export default function AllAttendance() {
                     <p className="text-xs text-gray-500 truncate">{e.address || `${e.lat.toFixed(5)}, ${e.lng.toFixed(5)}`}{e.accuracy != null ? ` · ±${Math.round(e.accuracy)}m` : ''}</p>
                   </div>
                   {near && <span className={`text-[11px] px-2 py-0.5 rounded-full whitespace-nowrap ${near.inside ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-800'}`}>{near.inside ? `Inside ${near.name}` : `${near.d >= 1000 ? (near.d / 1000).toFixed(1) + ' km' : Math.round(near.d) + ' m'} from ${near.name}`}</span>}
-                  <a href={`https://www.google.com/maps?q=${e.lat},${e.lng}`} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline whitespace-nowrap">Open in Maps</a>
+                  <a href={`https://www.google.com/maps?q=${e.lat},${e.lng}`} target="_blank" rel="noreferrer" className="text-xs text-primary underline whitespace-nowrap">Open in Maps</a>
                 </div>); })}
             </div>
           </div>
@@ -569,7 +569,7 @@ export default function AllAttendance() {
 
   if (loading) return (
     <div className="flex items-center justify-center h-screen">
-      <RefreshCw className="animate-spin w-6 h-6 text-blue-500 mr-2" /> Loading attendance...
+      <RefreshCw className="animate-spin w-6 h-6 text-primary mr-2" /> Loading attendance...
     </div>
   );
 
@@ -634,7 +634,7 @@ export default function AllAttendance() {
               <Button variant="outline" size="sm" onClick={() => loadData(false)} title="Refresh now"><RefreshCw className="w-4 h-4" /></Button>
             </div>
             <div className="flex border rounded-lg overflow-hidden">
-              <button onClick={() => setViewMode('list')} className={`px-3 py-1.5 text-xs font-medium flex items-center gap-1.5 transition-colors ${viewMode === 'list' ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>
+              <button onClick={() => setViewMode('list')} className={`px-3 py-1.5 text-xs font-medium flex items-center gap-1.5 transition-colors ${viewMode === 'list' ? 'bg-primary text-primary-foreground' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>
                 <List className="w-3.5 h-3.5" /> List
               </button>
               <button onClick={async () => {
@@ -648,7 +648,7 @@ export default function AllAttendance() {
                   const res = await base44.functions.invoke('getAllAttendance', { date_from: monthStart, date_to: monthEnd });
                   setCalMonthRecords(res.data?.records || []);
                 } catch {}
-              }} className={`px-3 py-1.5 text-xs font-medium flex items-center gap-1.5 transition-colors ${viewMode === 'calendar' ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>
+              }} className={`px-3 py-1.5 text-xs font-medium flex items-center gap-1.5 transition-colors ${viewMode === 'calendar' ? 'bg-primary text-primary-foreground' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>
                 <CalendarDays className="w-3.5 h-3.5" /> Calendar
               </button>
             </div>
@@ -671,17 +671,17 @@ export default function AllAttendance() {
             { label: 'Present', value: stats.present, color: 'text-green-600', filter: 'present' },
             { label: 'Absent', value: stats.absent, color: 'text-red-600', filter: 'absent' },
             { label: 'Half Day', value: stats.halfDay, color: 'text-yellow-600', filter: 'half_day' },
-            { label: 'Half Day Leave', value: stats.halfDayLeave, color: 'text-indigo-600', filter: 'half_day_leave' },
-            { label: 'On Leave', value: stats.leave, color: 'text-blue-600', filter: 'leave' },
+            { label: 'Half Day Leave', value: stats.halfDayLeave, color: 'text-primary', filter: 'half_day_leave' },
+            { label: 'On Leave', value: stats.leave, color: 'text-primary', filter: 'leave' },
             { label: 'Late', value: stats.late, color: 'text-orange-600', filter: 'late' },
             { label: 'Early Out', value: stats.earlyOut, color: 'text-amber-600', filter: 'early_out' },
             { label: 'On Gate Pass', value: stats.gatePass, color: 'text-orange-600', filter: 'gate_pass' },
-            { label: 'Travelling', value: stats.travelling, color: 'text-indigo-600', filter: 'travelling' },
+            { label: 'Travelling', value: stats.travelling, color: 'text-primary', filter: 'travelling' },
             { label: 'Left w/o Gate Pass', value: stats.leftNoGp, color: 'text-red-600', filter: 'left_no_gp' },
           ].map(s => (
             <Card
               key={s.label}
-              className={`cursor-pointer hover:shadow-md transition-shadow ${s.filter && statusFilter === s.filter ? 'ring-2 ring-blue-400' : ''}`}
+              className={`cursor-pointer hover:shadow-md transition-shadow ${s.filter && statusFilter === s.filter ? 'ring-2 ring-ring' : ''}`}
               role="button" tabIndex={0} title={s.filter === 'all' ? 'Show everyone' : `Show only: ${s.label}`}
               onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && s.filter) { e.preventDefault(); setStatusFilter(statusFilter === s.filter ? 'all' : s.filter); } }}
               onClick={() => s.filter && setStatusFilter(statusFilter === s.filter ? 'all' : s.filter)}
@@ -819,14 +819,14 @@ export default function AllAttendance() {
                           <button
                             key={di}
                             onClick={() => { setDate(ds); setViewMode('list'); }}
-                            className={`rounded-lg p-1.5 text-left transition-all hover:ring-2 hover:ring-blue-400 ${isSelected ? 'ring-2 ring-blue-500' : ''} ${isToday ? 'bg-blue-50' : 'bg-white'} border ${isSun ? 'border-gray-100' : 'border-gray-100'}`}
+                            className={`rounded-lg p-1.5 text-left transition-all hover:ring-2 hover:ring-ring ${isSelected ? 'ring-2 ring-ring' : ''} ${isToday ? 'bg-blue-50' : 'bg-white'} border ${isSun ? 'border-gray-100' : 'border-gray-100'}`}
                           >
-                            <div className={`text-xs font-bold mb-1 ${isToday ? 'text-blue-600' : isSun ? 'text-red-400' : 'text-gray-700'}`}>{d}</div>
+                            <div className={`text-xs font-bold mb-1 ${isToday ? 'text-primary' : isSun ? 'text-red-400' : 'text-gray-700'}`}>{d}</div>
                             {info && employees.length > 0 ? (
                               <div className="space-y-0.5">
                                 {info.present > 0 && <div className="text-[10px] leading-tight text-green-700 font-medium">{info.present} In</div>}
                                 {info.absent > 0 && <div className="text-[10px] leading-tight text-red-500">{info.absent} Ab</div>}
-                                {info.leave > 0 && <div className="text-[10px] leading-tight text-blue-500">{info.leave} Lv</div>}
+                                {info.leave > 0 && <div className="text-[10px] leading-tight text-primary">{info.leave} Lv</div>}
                                 {info.halfDay > 0 && <div className="text-[10px] leading-tight text-yellow-600">{info.halfDay} HD</div>}
                                 {info.off > 0 && <div className="text-[10px] leading-tight text-gray-400">{info.off} Off</div>}
                               </div>
@@ -852,7 +852,7 @@ export default function AllAttendance() {
               <CardHeader className="p-4 pb-2 cursor-pointer" onClick={() => toggleDept(dept)}>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 font-semibold text-gray-800">
-                    <Building2 className="w-4 h-4 text-blue-500" />
+                    <Building2 className="w-4 h-4 text-primary" />
                     {dept}
                     <span className="text-sm font-normal text-gray-500">({records.length})</span>
                     <span className="text-xs text-green-600 font-medium">{records.filter(r => ['present','late','on_duty','work_from_home','short_attendance'].includes(r.status) || isHalfDayLeave(r) || (r.check_in_time && !['absent','leave','holiday','week_off','half_day'].includes(r.status))).length} present</span>
@@ -897,7 +897,7 @@ export default function AllAttendance() {
                               overflow a shared flex line). */}
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="w-9 h-9 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                              <span className="text-blue-600 font-semibold text-sm">{name.charAt(0).toUpperCase()}</span>
+                              <span className="text-primary font-semibold text-sm">{name.charAt(0).toUpperCase()}</span>
                             </div>
                             <div className="min-w-0">
                               <p className="font-medium text-sm text-gray-900 truncate">{name}</p>
@@ -1111,7 +1111,7 @@ export default function AllAttendance() {
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <CalendarDays className="w-5 h-5 text-blue-500" />
+              <CalendarDays className="w-5 h-5 text-primary" />
               {empCal.emp?.display_name || empCal.emp?._user?.full_name || 'Employee'}
               {empCal.emp?.employee_code && <span className="text-xs font-normal text-gray-400">({empCal.emp.employee_code})</span>}
               {' '}— Attendance Calendar

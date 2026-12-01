@@ -197,7 +197,7 @@ export default function SkillGrid() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-            <LayoutGrid className="w-6 h-6 text-indigo-600" /> Skill Grid
+            <LayoutGrid className="w-6 h-6 text-primary" /> Skill Grid
           </h1>
           <p className="text-gray-500 text-sm mt-1">Department + focus-area skill certification matrix — click a cell to cycle the rating.</p>
         </div>
@@ -296,7 +296,7 @@ export default function SkillGrid() {
       {/* Manage metrics dialog */}
       <Dialog open={manageOpen} onOpenChange={setManageOpen}>
         <DialogContent className="max-w-lg">
-          <DialogHeader><DialogTitle className="flex items-center gap-2"><Settings className="w-5 h-5 text-indigo-600" /> Manage Metrics — {scopeLabel}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><Settings className="w-5 h-5 text-primary" /> Manage Metrics — {scopeLabel}</DialogTitle></DialogHeader>
           <div className="space-y-4 text-sm">
             <div className="max-h-64 overflow-y-auto space-y-1.5 border rounded-lg p-2">
               {!metrics.length && <p className="text-gray-400 text-center py-4">No metrics yet.</p>}
@@ -315,7 +315,7 @@ export default function SkillGrid() {
             <div className="border-t pt-3 space-y-2">
               <Label className="text-xs text-gray-500">Add new metric</Label>
               {!newSubDeptMode ? (
-                <button type="button" className="text-xs text-indigo-600 hover:underline" onClick={() => setNewSubDeptMode(true)}>
+                <button type="button" className="text-xs text-primary hover:underline" onClick={() => setNewSubDeptMode(true)}>
                   + Create a new focus area instead of using "{subDepartment || 'General'}"
                 </button>
               ) : (
@@ -325,7 +325,7 @@ export default function SkillGrid() {
                 <Input placeholder="Category (optional)" value={newMetric.category} onChange={e => setNewMetric(v => ({ ...v, category: e.target.value }))} />
                 <Input placeholder="Metric name *" value={newMetric.name} onChange={e => setNewMetric(v => ({ ...v, name: e.target.value }))} />
               </div>
-              <Button size="sm" className="w-full bg-indigo-600 hover:bg-indigo-700 text-white" onClick={addMetric} disabled={savingMetric}>
+              <Button size="sm" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" onClick={addMetric} disabled={savingMetric}>
                 {savingMetric ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Plus className="w-4 h-4 mr-2" />} Add Metric
               </Button>
             </div>
@@ -336,7 +336,7 @@ export default function SkillGrid() {
       {/* Manage roster dialog */}
       <Dialog open={rosterOpen} onOpenChange={setRosterOpen}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle className="flex items-center gap-2"><Users className="w-5 h-5 text-indigo-600" /> Roster — {scopeLabel}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><Users className="w-5 h-5 text-primary" /> Roster — {scopeLabel}</DialogTitle></DialogHeader>
           <div className="space-y-3 text-sm">
             <p className="text-xs text-gray-500">Check employees who belong to this focus area. Unchecked employees stay in "General" for {department}.</p>
             {rosterLoading ? (
@@ -355,7 +355,7 @@ export default function SkillGrid() {
                 {!rosterEmployees.length && <p className="text-gray-400 text-center py-4">No active employees in {department}.</p>}
               </div>
             )}
-            <Button size="sm" className="w-full bg-indigo-600 hover:bg-indigo-700 text-white" onClick={saveRoster} disabled={rosterSaving || rosterLoading}>
+            <Button size="sm" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" onClick={saveRoster} disabled={rosterSaving || rosterLoading}>
               {rosterSaving ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : null} Save Roster
             </Button>
           </div>

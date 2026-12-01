@@ -20,7 +20,7 @@ export default function LdControlCentre() {
   return (
     <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><GraduationCap className="w-6 h-6 text-blue-600" />Learning &amp; Development — Control Centre</h1>
+        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><GraduationCap className="w-6 h-6 text-primary" />Learning &amp; Development — Control Centre</h1>
         <p className="text-sm text-gray-500">New-joiner induction, mandatory training, assessments, capability and compliance — in one place.</p>
       </div>
       <PauseControl />

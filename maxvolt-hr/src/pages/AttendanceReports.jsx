@@ -250,7 +250,7 @@ export default function AttendanceReports() {
 
   if (loading) return (
     <div className="flex items-center justify-center h-screen">
-      <RefreshCw className="animate-spin w-6 h-6 text-blue-500 mr-2" /> Loading reports...
+      <RefreshCw className="animate-spin w-6 h-6 text-primary mr-2" /> Loading reports...
     </div>
   );
 
@@ -292,7 +292,7 @@ export default function AttendanceReports() {
             { label: 'Absent Days', value: stats.absent, color: 'text-red-600', sub: 'This month' },
             { label: 'Late Arrivals', value: stats.late, color: 'text-orange-600', sub: 'Instances' },
             { label: 'Early Departures', value: stats.earlyOut, color: 'text-yellow-600', sub: 'Instances' },
-            { label: 'Avg Work Hrs', value: `${stats.avgHours.toFixed(1)}h`, color: 'text-blue-600', sub: `${stats.totalOvertime.toFixed(1)}h overtime` },
+            { label: 'Avg Work Hrs', value: `${stats.avgHours.toFixed(1)}h`, color: 'text-primary', sub: `${stats.totalOvertime.toFixed(1)}h overtime` },
           ].map(s => (
             <Card key={s.label}>
               <CardContent className="p-4">
@@ -329,7 +329,7 @@ export default function AttendanceReports() {
           </Card>
 
           <Card className="md:col-span-2">
-            <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold flex items-center gap-2"><BarChart3 className="w-4 h-4 text-blue-500" />Daily Attendance Trend</CardTitle></CardHeader>
+            <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold flex items-center gap-2"><BarChart3 className="w-4 h-4 text-primary" />Daily Attendance Trend</CardTitle></CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={200}>
                 <LineChart data={dailyTrend}>
@@ -350,7 +350,7 @@ export default function AttendanceReports() {
 
         {/* Department Breakdown */}
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold flex items-center gap-2"><Users className="w-4 h-4 text-blue-500" />Department-wise Breakdown</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold flex items-center gap-2"><Users className="w-4 h-4 text-primary" />Department-wise Breakdown</CardTitle></CardHeader>
           <CardContent>
             <div className="grid md:grid-cols-2 gap-6">
               <ResponsiveContainer width="100%" height={260}>
@@ -389,7 +389,7 @@ export default function AttendanceReports() {
                         </td>
                         <td className="px-3 py-2 text-right text-orange-600 font-medium">{d.late}</td>
                         <td className="px-3 py-2 text-right text-yellow-600 font-medium">{d.earlyOut}</td>
-                        <td className="px-3 py-2 text-right text-blue-600 font-medium">{d.avgHours}h</td>
+                        <td className="px-3 py-2 text-right text-primary font-medium">{d.avgHours}h</td>
                       </tr>
                     ))}
                   </tbody>
@@ -498,7 +498,7 @@ export default function AttendanceReports() {
                 {[
                   { label: 'Total Punches', value: bioStats.total, color: 'text-gray-700', bg: 'bg-gray-50' },
                   { label: 'IN Punches', value: bioStats.inPunches, color: 'text-green-700', bg: 'bg-green-50' },
-                  { label: 'OUT Punches', value: bioStats.outPunches, color: 'text-blue-700', bg: 'bg-blue-50' },
+                  { label: 'OUT Punches', value: bioStats.outPunches, color: 'text-primary', bg: 'bg-blue-50' },
                   { label: 'Unique Employees', value: bioStats.uniqueEmps, color: 'text-purple-700', bg: 'bg-purple-50' },
                 ].map(s => (
                   <div key={s.label} className={`${s.bg} rounded-lg p-3`}>
@@ -520,7 +520,7 @@ export default function AttendanceReports() {
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-indigo-500" />
+                <MapPin className="w-4 h-4 text-primary" />
                 Location-wise Attendance
               </CardTitle>
             </CardHeader>
@@ -562,7 +562,7 @@ export default function AttendanceReports() {
                             </span>
                           </td>
                           <td className="px-3 py-2 text-right text-orange-600 font-medium">{loc.late}</td>
-                          <td className="px-3 py-2 text-right text-blue-600 font-medium">{loc.avgHours}h</td>
+                          <td className="px-3 py-2 text-right text-primary font-medium">{loc.avgHours}h</td>
                         </tr>
                       ))}
                     </tbody>

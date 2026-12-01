@@ -159,7 +159,7 @@ export default function MrfDetail({ id, onClose, masters, onChanged, onEdit }) {
               {p.can_reassign_hm && <Button variant="outline" onClick={openReassign}>Change Hiring Manager</Button>}
               {p.can_dh_decide && (
                 <>
-                  <Button className="bg-green-600 hover:bg-green-700" disabled={!!busy} onClick={() => act('dh', () => mrf('mrf_dh_decide', { id, action: 'approve' }), 'Approved')}><Check className="w-4 h-4 mr-1.5" />Approve as Department Head</Button>
+                  <Button className="bg-green-600 hover:bg-green-600 hover:brightness-95" disabled={!!busy} onClick={() => act('dh', () => mrf('mrf_dh_decide', { id, action: 'approve' }), 'Approved')}><Check className="w-4 h-4 mr-1.5" />Approve as Department Head</Button>
                   <Button variant="outline" onClick={() => needAsk('Send this requisition back (the JD approval is voided)', true, (r) => mrf('mrf_dh_decide', { id, action: 'send_back', comment: r }), 'Send back')}><Undo2 className="w-4 h-4 mr-1.5" />Send back</Button>
                 </>
               )}
@@ -168,7 +168,7 @@ export default function MrfDetail({ id, onClose, masters, onChanged, onEdit }) {
               {p.can_edit_details && <Button variant="outline" onClick={() => onEdit?.(rec)}><Pencil className="w-4 h-4 mr-1.5" />Edit details{status === 'changes_requested' ? ' & resubmit' : ''}</Button>}
               {p.can_decide && (
                 <>
-                  <Button className="bg-green-600 hover:bg-green-700" disabled={!!busy} onClick={() => act('approve', () => mrf('mrf_hm_decide', { id, action: 'approve', version: (rec.jd_versions || []).length }), 'Job Description approved — sent to HR for publication')}>
+                  <Button className="bg-green-600 hover:bg-green-600 hover:brightness-95" disabled={!!busy} onClick={() => act('approve', () => mrf('mrf_hm_decide', { id, action: 'approve', version: (rec.jd_versions || []).length }), 'Job Description approved — sent to HR for publication')}>
                     {busy === 'approve' ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Check className="w-4 h-4 mr-1.5" />}Approve JD
                   </Button>
                   <Button variant="outline" onClick={() => needAsk('Request changes to the requisition details', true, (r) => mrf('mrf_hm_decide', { id, action: 'request_changes', comment: r }), 'Send back')}><Undo2 className="w-4 h-4 mr-1.5" />Request changes</Button>

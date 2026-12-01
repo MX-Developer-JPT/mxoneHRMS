@@ -45,7 +45,7 @@ export default function CompOff() {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="icon" aria-label="Refresh" onClick={() => load(month)}><RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /></Button>
-          {balance?.available > 0 && <Button asChild className="bg-violet-600 hover:bg-violet-700 text-white"><Link to="/Leave?apply=1&policy=CO">Use as leave</Link></Button>}
+          {balance?.available > 0 && <Button asChild className="bg-primary hover:bg-primary/90 text-primary-foreground"><Link to="/Leave?apply=1&policy=CO">Use as leave</Link></Button>}
         </div>
       </div>
 
@@ -54,7 +54,7 @@ export default function CompOff() {
           {[
             ['Available balance', dayText(balance.available), 'text-emerald-600'],
             ['Full-day comp offs', balance.full, 'text-violet-600'],
-            ['Half-day comp offs', balance.half, 'text-indigo-600'],
+            ['Half-day comp offs', balance.half, 'text-primary'],
             ['Awaiting approval', dayText(waiting), 'text-amber-600'],
             [`Used in ${balance.year}`, dayText(balance.used), 'text-muted-foreground'],
           ].map(([label, value, colour]) => (

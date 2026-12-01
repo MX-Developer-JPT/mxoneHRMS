@@ -166,7 +166,7 @@ export default function WorkforcePlanning() {
                   type="text"
                   value={form.department}
                   onChange={e => setForm(f => ({ ...f, department: e.target.value }))}
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="e.g. Engineering"
                 />
               </div>
@@ -177,7 +177,7 @@ export default function WorkforcePlanning() {
                     type="number"
                     value={form.current_count}
                     onChange={e => setForm(f => ({ ...f, current_count: e.target.value }))}
-                    className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                     min="0"
                   />
                 </div>
@@ -187,7 +187,7 @@ export default function WorkforcePlanning() {
                     type="number"
                     value={form.planned_count}
                     onChange={e => setForm(f => ({ ...f, planned_count: e.target.value }))}
-                    className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                     min="0"
                   />
                 </div>
@@ -198,7 +198,7 @@ export default function WorkforcePlanning() {
                   type="date"
                   value={form.planned_date}
                   onChange={e => setForm(f => ({ ...f, planned_date: e.target.value }))}
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                 />
               </div>
               <div>
@@ -207,7 +207,7 @@ export default function WorkforcePlanning() {
                   value={form.notes}
                   onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
                   rows={2}
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="Any context or justification..."
                 />
               </div>

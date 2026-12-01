@@ -140,7 +140,7 @@ export default function TaxDeclaration() {
   const section80CTotal = SECTIONS[0].fields.reduce((s, f) => s + Number(declarations[f.key] || 0), 0);
   const section80CLimited = Math.min(section80CTotal, 150000);
 
-  if (!user) return <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-4 border-gray-200 border-t-blue-600 rounded-full animate-spin" /></div>;
+  if (!user) return <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-4 border-gray-200 border-t-primary rounded-full animate-spin" /></div>;
 
   return (
     <div className="p-6 space-y-6 max-w-5xl mx-auto">
@@ -170,10 +170,10 @@ export default function TaxDeclaration() {
           {/* Summary bar */}
           <Card className="bg-blue-50 border-blue-200">
             <CardContent className="p-4 flex flex-wrap gap-6 items-center">
-              <div><p className="text-xs text-blue-600 font-medium">Total Declared</p><p className="text-2xl font-bold text-blue-900">₹{totalDeclared.toLocaleString('en-IN')}</p></div>
-              <div><p className="text-xs text-blue-600 font-medium">80C Total (capped at ₹1.5L)</p><p className="text-lg font-semibold text-blue-800">₹{section80CLimited.toLocaleString('en-IN')}</p></div>
+              <div><p className="text-xs text-primary font-medium">Total Declared</p><p className="text-2xl font-bold text-blue-900">₹{totalDeclared.toLocaleString('en-IN')}</p></div>
+              <div><p className="text-xs text-primary font-medium">80C Total (capped at ₹1.5L)</p><p className="text-lg font-semibold text-blue-800">₹{section80CLimited.toLocaleString('en-IN')}</p></div>
               <div className="ml-auto">
-                <p className="text-xs text-blue-600">Est. Tax Saved (30% slab)</p>
+                <p className="text-xs text-primary">Est. Tax Saved (30% slab)</p>
                 <p className="text-lg font-bold text-green-700">₹{Math.round(section80CLimited * 0.3).toLocaleString('en-IN')}</p>
               </div>
             </CardContent>
@@ -219,7 +219,7 @@ export default function TaxDeclaration() {
 
           <div className="flex justify-end gap-3">
             <Button variant="outline" onClick={() => setDeclarations({})}>Clear All</Button>
-            <Button onClick={handleSubmit} disabled={saving || existing?.status === 'approved'} className="bg-blue-600 hover:bg-blue-700">
+            <Button onClick={handleSubmit} disabled={saving || existing?.status === 'approved'} className="bg-primary hover:bg-primary/90">
               <FileText className="w-4 h-4 mr-2" />{saving ? 'Submitting...' : existing ? 'Update & Resubmit' : 'Submit Declaration'}
             </Button>
           </div>
@@ -262,7 +262,7 @@ export default function TaxDeclaration() {
                             <td className="px-4 py-3 text-center text-gray-500 text-xs">{d.submitted_at ? new Date(d.submitted_at).toLocaleDateString('en-IN') : '-'}</td>
                             <td className="px-4 py-3 text-center">
                               {d.status !== 'approved' ? (
-                                <Button size="sm" className="bg-green-600 hover:bg-green-700" onClick={() => handleApprove(d)}>Approve</Button>
+                                <Button size="sm" className="bg-green-600 hover:bg-green-600 hover:brightness-95" onClick={() => handleApprove(d)}>Approve</Button>
                               ) : (
                                 <span className="text-xs text-gray-400">Done</span>
                               )}

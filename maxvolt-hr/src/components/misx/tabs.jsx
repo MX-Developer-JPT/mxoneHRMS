@@ -56,7 +56,7 @@ function groupedPriorities(d) {
   }
   return rows.sort((a, b) => (SEV_RANK[a.severity] ?? 9) - (SEV_RANK[b.severity] ?? 9)).slice(0, 6);
 }
-const TONE = { ok: 'bg-green-500', warn: 'bg-amber-500', bad: 'bg-red-500', info: 'bg-blue-500' };
+const TONE = { ok: 'bg-green-500', warn: 'bg-amber-500', bad: 'bg-red-500', info: 'bg-primary' };
 function PlainWords({ d, setTab, onOpenInsight }) {
   const lines = plainSummary(d); const todo = groupedPriorities(d);
   return (
@@ -64,7 +64,7 @@ function PlainWords({ d, setTab, onOpenInsight }) {
       <div>
         <div className="text-sm font-semibold text-gray-900 mb-2">In plain words — {periodText(d)}</div>
         <ul className="space-y-2">{lines.map((l, i) => (
-          <li key={i} className="flex items-start gap-2 text-sm text-gray-700"><span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${TONE[l.tone] || TONE.info}`} /><span>{l.text} <button onClick={() => setTab(l.tab)} className="text-xs text-blue-700 hover:underline whitespace-nowrap">Details →</button></span></li>))}</ul>
+          <li key={i} className="flex items-start gap-2 text-sm text-gray-700"><span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${TONE[l.tone] || TONE.info}`} /><span>{l.text} <button onClick={() => setTab(l.tab)} className="text-xs text-primary hover:underline whitespace-nowrap">Details →</button></span></li>))}</ul>
       </div>
       <div>
         <div className="text-sm font-semibold text-gray-900 mb-2">Look at these first</div>
@@ -91,7 +91,7 @@ export function OverviewTab({ d, setTab, onOpenInsight }) {
       </button>
       <KpiGrid kpis={d.kpis} onOpen={(link) => setTab(link)} />
       <p className="text-[11px] text-gray-500">Attendance cards show people on an average working day (the employee-day total is under each card). Headcount counts people. Hover the <span className="font-medium">ⓘ</span> on a card for its formula; click a card to open its detail.</p>
-      <Section title="Management highlights" subtitle="Generated from verified records by explicit rules — open an insight to see the evidence and the rule that raised it." right={<button className="text-xs text-blue-700 hover:underline" onClick={() => setTab('insights')}>All {d.insights.length} insights →</button>}>
+      <Section title="Management highlights" subtitle="Generated from verified records by explicit rules — open an insight to see the evidence and the rule that raised it." right={<button className="text-xs text-primary hover:underline" onClick={() => setTab('insights')}>All {d.insights.length} insights →</button>}>
         {!top.length ? <p className="text-sm text-gray-500">No open insights for this period.</p> : (
           <div className="space-y-2">{top.map(i => (
             <button key={i.key} onClick={() => onOpenInsight(i)} className="w-full text-left flex items-start gap-3 rounded-lg border p-3 hover:bg-gray-50">
@@ -114,7 +114,7 @@ export function OverviewTab({ d, setTab, onOpenInsight }) {
 function PeopleView({ d }) {
   const p = d.attendance.people, a = p.avg, pa = p.prevAvg;
   const cmpLbl = d.meta.compare ? d.meta.compare.label : null;
-  const cards = [['Present in office', a.present, pa?.present, 'text-blue-800'], ['Absent', a.absent, pa?.absent, 'text-red-700'], ['On leave', a.leave, pa?.leave, 'text-gray-800'], ['Work from home', a.wfh, pa?.wfh, 'text-sky-700'], ['On duty (field / client)', a.od, pa?.od, 'text-indigo-700'], ['Half-day', a.half, pa?.half, 'text-gray-800'], ['Late', a.late, pa?.late, 'text-amber-700'], ['No record / incomplete', a.missing, pa?.missing, 'text-amber-800']];
+  const cards = [['Present in office', a.present, pa?.present, 'text-blue-800'], ['Absent', a.absent, pa?.absent, 'text-red-700'], ['On leave', a.leave, pa?.leave, 'text-gray-800'], ['Work from home', a.wfh, pa?.wfh, 'text-sky-700'], ['On duty (field / client)', a.od, pa?.od, 'text-primary'], ['Half-day', a.half, pa?.half, 'text-gray-800'], ['Late', a.late, pa?.late, 'text-amber-700'], ['No record / incomplete', a.missing, pa?.missing, 'text-amber-800']];
   const bandData = (o) => Object.entries(o).map(([k, v]) => ({ k, v }));
   const BandChart = ({ title, data, color }) => (
     <div><div className="text-sm font-medium text-gray-800">{title}</div><div className="text-[11px] text-gray-500 mb-1">Number of employees</div>
@@ -225,19 +225,19 @@ export function AbnormalitiesTab({ d, params, applyFilter }) {
     <div className="space-y-4">
       <div className="rounded-lg border border-amber-200 bg-amber-50 text-amber-900 text-xs p-3">Every abnormality the MIS can detect, across attendance, leave, regularisation, gate pass, visitors, reimbursements, recruitment, workforce and data quality. They are <b>indicators to verify</b> — each row shows what was observed, what it was compared with, why it was raised and who should look. Weekly offs, holidays and approved exemptions are never flagged.</div>
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <button onClick={() => pick('abnormalities', 'All abnormalities')} className={`rounded-xl border p-3 text-left bg-white hover:border-blue-300 ${view.kind === 'abnormalities' ? 'ring-2 ring-blue-300' : ''}`}><div className="text-2xl font-bold text-gray-900">{ab.total}</div><div className="text-xs text-gray-500">All abnormalities</div></button>
+        <button onClick={() => pick('abnormalities', 'All abnormalities')} className={`rounded-xl border p-3 text-left bg-white hover:border-blue-300 ${view.kind === 'abnormalities' ? 'ring-2 ring-ring' : ''}`}><div className="text-2xl font-bold text-gray-900">{ab.total}</div><div className="text-xs text-gray-500">All abnormalities</div></button>
         {SEV_ORDER.map(s => (
-          <button key={s} onClick={() => pick(`abn_sev_${s}`, `${s} severity`)} className={`rounded-xl border p-3 text-left hover:shadow-sm ${SEV_TILE[s]} ${view.kind === `abn_sev_${s}` ? 'ring-2 ring-blue-300' : ''}`}><div className="text-2xl font-bold">{ab.bySeverity[s]}</div><div className="text-xs">{s}</div></button>
+          <button key={s} onClick={() => pick(`abn_sev_${s}`, `${s} severity`)} className={`rounded-xl border p-3 text-left hover:shadow-sm ${SEV_TILE[s]} ${view.kind === `abn_sev_${s}` ? 'ring-2 ring-ring' : ''}`}><div className="text-2xl font-bold">{ab.bySeverity[s]}</div><div className="text-xs">{s}</div></button>
         ))}
       </div>
       <Grid>
         <Section title="By area" subtitle="Click an area to list only its abnormalities.">
           <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left text-xs text-gray-500 border-b bg-gray-50"><th className="p-2">Area</th><th className="p-2 text-right">Total</th>{SEV_ORDER.map(s => <th key={s} className="p-2 text-right">{s}</th>)}</tr></thead>
             <tbody>{ab.byDomain.map(x => (
-              <tr key={x.domain} className="border-b hover:bg-gray-50/60"><td className="p-2"><button className="text-blue-700 hover:underline" disabled={!x.total} onClick={() => pick(`abn_domain_${slugOf(x.domain)}`, x.domain)}>{x.domain}</button></td><td className="p-2 text-right font-medium">{x.total}</td>{SEV_ORDER.map(s => <td key={s} className={`p-2 text-right ${x[s] ? '' : 'text-gray-300'}`}>{x[s]}</td>)}</tr>))}</tbody></table></div>
+              <tr key={x.domain} className="border-b hover:bg-gray-50/60"><td className="p-2"><button className="text-primary hover:underline" disabled={!x.total} onClick={() => pick(`abn_domain_${slugOf(x.domain)}`, x.domain)}>{x.domain}</button></td><td className="p-2 text-right font-medium">{x.total}</td>{SEV_ORDER.map(s => <td key={s} className={`p-2 text-right ${x[s] ? '' : 'text-gray-300'}`}>{x[s]}</td>)}</tr>))}</tbody></table></div>
         </Section>
         <Section title="Departments with the most serious flags" subtitle="High and critical items attached to a department. Click to open its report.">
-          <MiniTable heads={['Department', 'High / critical', 'All flags']} rows={ab.hotDepartments.map(x => [<button key={x.dept} className="text-blue-700 hover:underline" onClick={() => applyFilter({ department: x.dept })}>{x.dept}</button>, x.serious, x.total])} empty="No department-level flags." />
+          <MiniTable heads={['Department', 'High / critical', 'All flags']} rows={ab.hotDepartments.map(x => [<button key={x.dept} className="text-primary hover:underline" onClick={() => applyFilter({ department: x.dept })}>{x.dept}</button>, x.serious, x.total])} empty="No department-level flags." />
         </Section>
       </Grid>
       <Register key={view.kind} kind={view.kind} params={params} title={view.label} subtitle="Most serious first. Use the search box to find a person, department or type." pageSize={20}
@@ -252,7 +252,7 @@ export function ExceptionsTab({ d, params }) {
   return (
     <div className="space-y-4">
       <div className="rounded-lg border border-amber-200 bg-amber-50 text-amber-900 text-xs p-3">Exceptions are <b>indicators to verify</b>, not findings about conduct. Each row shows the observed value, the baseline it was compared with, why it was raised and what to check. Weekly offs, holidays and approved exemptions are never flagged.</div>
-      <div className="flex gap-2 flex-wrap">{[['attendance', `Attendance (${d.attendance.exceptionCount})`], ['leave', `Leave patterns (${d.leave.patternCount})`]].map(([id, l]) => <button key={id} onClick={() => setView(id)} className={`h-8 px-3 rounded-full text-sm border ${view === id ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-700'}`}>{l}</button>)}</div>
+      <div className="flex gap-2 flex-wrap">{[['attendance', `Attendance (${d.attendance.exceptionCount})`], ['leave', `Leave patterns (${d.leave.patternCount})`]].map(([id, l]) => <button key={id} onClick={() => setView(id)} className={`h-8 px-3 rounded-full text-sm border ${view === id ? 'bg-primary text-primary-foreground border-primary' : 'bg-white text-gray-700'}`}>{l}</button>)}</div>
       {view === 'attendance' ? (
         <Register kind="exceptions" params={params} title="Attendance exceptions" pageSize={20}
           columns={[{ key: 'sev', label: 'Severity', render: r => <Pill sev={r.sev} /> }, { key: 'type', label: 'Exception' }, { key: 'name', label: 'Employee / department', render: r => <span>{r.name ? `${r.name} ` : ''}<span className="text-xs text-gray-400">{r.code} {r.dept}</span></span> }, { key: 'observed', label: 'Observed' }, { key: 'baseline', label: 'Expected baseline' }, { key: 'variance', label: 'Variance' }, { key: 'dates', label: 'Dates' }, { key: 'why', label: 'Why flagged', cls: 'max-w-xs' }, { key: 'verify', label: 'Recommended verification', cls: 'max-w-xs' }]} />
@@ -282,7 +282,7 @@ export function LeaveTab({ d, params }) {
         <Section title="Monthly trend (12 months)"><Chart title="Approved leave days per month" sub="Unit: days · ends at the period end" height={220}><LineChart data={trend} margin={{ left: -10 }}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="k" tick={axis} /><YAxis tick={axis} /><Tooltip /><Line type="monotone" dataKey="v" name="Days" stroke={COL.present} strokeWidth={2} /></LineChart></Chart></Section>
       </Grid>
       <Section title="Employees with no leave applications" subtitle="Not good or bad by itself. Each person is classified from their attendance evidence in the window; only 'Requires review' and 'Absences without leave applications' need a look."
-        right={<div className="flex gap-1">{Object.keys(L.noLeave).map(w => <button key={w} onClick={() => setWin(w)} className={`h-8 px-3 rounded-full text-sm border ${win === w ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-700'}`}>{w} days</button>)}</div>}>
+        right={<div className="flex gap-1">{Object.keys(L.noLeave).map(w => <button key={w} onClick={() => setWin(w)} className={`h-8 px-3 rounded-full text-sm border ${win === w ? 'bg-primary text-primary-foreground border-primary' : 'bg-white text-gray-700'}`}>{w} days</button>)}</div>}>
         <p className="text-xs text-gray-500 mb-3">Window {fmtD(nl.from)} – {fmtD(nl.to)} · <b>{nl.total}</b> employee(s) with no leave request in the window.</p>
         <MiniTable heads={['Classification', 'Employees']} rows={Object.entries(nl.byClass).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, v])} />
       </Section>
@@ -337,10 +337,10 @@ export function WorkforceTab({ d, params, applyFilter, canTransfer, onRefresh })
         {[['Opening headcount', co.opening, pc?.opening], ['Joinings', co.joinings, pc?.joinings], ['Exits', co.exits, pc?.exits], ['Transfers between depts', (tf.available || tf.partial) ? co.transfers : 'n/a', pc?.transfers], ['Closing headcount', co.closing, pc?.closing], ['Net change', co.net, pc?.net], ['Open vacancies', rc.openVacancies, null], ['Offers accepted', rc.offers.accepted, null]].map(([l, v, p]) => <Stat key={l} label={l} value={v} sub={p != null ? `was ${p}` : ''} />)}
       </div>
       <p className="text-[11px] text-gray-500">Closing = Opening + Joinings − Exits + Transfers in − Transfers out (an exit takes effect the day after the last working day). {co.reconciles ? 'This reconciles for the company and every department.' : 'RECONCILIATION FAILED — see Data Quality.'}</p>
-      <Unavailable>{tf.available ? `Department transfers are tracked since ${fmtD(tf.trackedSince)}.` : tf.partial ? `Department transfers are tracked only since ${fmtD(tf.trackedSince)} — part-way through this period, so earlier moves in it are not visible.` : 'Department transfers are not tracked for this period (tracking starts with the first nightly snapshot), so a department\'s history uses each person\'s current department.'} Sanctioned / budgeted positions are still not recorded. {tm.trackedSince ? `Time-to-fill / hire use records since ${fmtD(tm.trackedSince)}.` : 'Time-to-fill and time-to-hire start filling in as requisitions close and candidates move stages.'}{canTransfer && <> <button className="text-blue-700 underline" onClick={() => setTfOpen(true)}>Record a transfer</button></>}</Unavailable>
+      <Unavailable>{tf.available ? `Department transfers are tracked since ${fmtD(tf.trackedSince)}.` : tf.partial ? `Department transfers are tracked only since ${fmtD(tf.trackedSince)} — part-way through this period, so earlier moves in it are not visible.` : 'Department transfers are not tracked for this period (tracking starts with the first nightly snapshot), so a department\'s history uses each person\'s current department.'} Sanctioned / budgeted positions are still not recorded. {tm.trackedSince ? `Time-to-fill / hire use records since ${fmtD(tm.trackedSince)}.` : 'Time-to-fill and time-to-hire start filling in as requisitions close and candidates move stages.'}{canTransfer && <> <button className="text-primary underline" onClick={() => setTfOpen(true)}>Record a transfer</button></>}</Unavailable>
       <Section title="Department headcount movement" subtitle="Click a department to open its detailed report.">
         <MiniTable heads={['Department', 'Opening', 'Joinings', 'Exits', 'Transfers in', 'Transfers out', 'Closing', 'Net', 'Change %', 'Open vacancies']}
-          rows={[...W.departments.map(x => [<button key={x.dept} className="text-blue-700 hover:underline" onClick={() => applyFilter({ department: x.dept })}>{x.dept}</button>, x.opening, x.joinings, x.exits, x.transfersIn ?? 'n/a', x.transfersOut ?? 'n/a', x.closing, x.net > 0 ? `+${x.net}` : x.net, x.netPct == null ? (x.opening < 1 ? 'n/a' : '') : (x.opening < 5 ? `${x.netPct}% (small dept)` : `${x.netPct}%`), rc.byDept.find(v => v.dept === x.dept)?.open ?? 0]),
+          rows={[...W.departments.map(x => [<button key={x.dept} className="text-primary hover:underline" onClick={() => applyFilter({ department: x.dept })}>{x.dept}</button>, x.opening, x.joinings, x.exits, x.transfersIn ?? 'n/a', x.transfersOut ?? 'n/a', x.closing, x.net > 0 ? `+${x.net}` : x.net, x.netPct == null ? (x.opening < 1 ? 'n/a' : '') : (x.opening < 5 ? `${x.netPct}% (small dept)` : `${x.netPct}%`), rc.byDept.find(v => v.dept === x.dept)?.open ?? 0]),
             [<b key="c">Company</b>, <b key="o">{co.opening}</b>, <b key="j">{co.joinings}</b>, <b key="e">{co.exits}</b>, (tf.available || tf.partial) ? <b key="ti">{co.transfers}</b> : 'n/a', (tf.available || tf.partial) ? <b key="to">{co.transfers}</b> : 'n/a', <b key="cl">{co.closing}</b>, <b key="n">{co.net}</b>, co.opening ? `${Math.round(co.net / co.opening * 1000) / 10}%` : 'n/a', rc.openVacancies]]} />
       </Section>
       {W.composition && (
@@ -391,11 +391,11 @@ export function DepartmentsTab({ d, applyFilter }) {
   const cur = d.meta.filters?.department && d.meta.filters.department !== 'all' ? d.meta.filters.department : null;
   return (
     <div className="space-y-4">
-      {cur && <div className="rounded-lg border border-blue-200 bg-blue-50 text-blue-900 text-sm p-3 flex items-center justify-between"><span>Showing the detailed report for <b>{cur}</b> — every tab, register and export is filtered to this department.</span><button className="text-blue-700 underline text-sm" onClick={() => applyFilter({ department: 'all' })}>Back to all departments</button></div>}
+      {cur && <div className="rounded-lg border border-blue-200 bg-blue-50 text-blue-900 text-sm p-3 flex items-center justify-between"><span>Showing the detailed report for <b>{cur}</b> — every tab, register and export is filtered to this department.</span><button className="text-primary underline text-sm" onClick={() => applyFilter({ department: 'all' })}>Back to all departments</button></div>}
       <Section title="Department summary" subtitle="Click a department to open its detailed report. n/a means the department had no scheduled employee-days (not 100%).">
         <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left text-xs text-gray-500 border-b bg-gray-50">{['Department', 'Head', 'Open HC', 'Close HC', 'Join', 'Exit', 'Net', 'Vacancies', 'Present ED', 'Absent ED', 'Leave ED', 'WFH ED', 'OD ED', 'Late', 'Regul.', 'Missing', 'Compl. %', 'Leave days', 'Gate passes', 'Pending appr.', 'Reimb. claims', 'Reimb. pending ₹'].map(h => <th key={h} className="p-2 whitespace-nowrap font-medium">{h}</th>)}</tr></thead>
           <tbody>{d.departments.map(x => (
-            <tr key={x.dept} className="border-b hover:bg-gray-50/60"><td className="p-2"><button className="text-blue-700 hover:underline whitespace-nowrap" onClick={() => applyFilter({ department: x.dept })}>{x.dept}</button></td><td className="p-2 whitespace-nowrap">{x.head || 'n/a'}</td>
+            <tr key={x.dept} className="border-b hover:bg-gray-50/60"><td className="p-2"><button className="text-primary hover:underline whitespace-nowrap" onClick={() => applyFilter({ department: x.dept })}>{x.dept}</button></td><td className="p-2 whitespace-nowrap">{x.head || 'n/a'}</td>
               {[x.opening, x.closing, x.joinings, x.exits, x.net, x.openVacancies, x.present, x.absent, x.leave, x.wfh, x.od, x.late, x.regularisations, x.missing, x.compliance == null ? 'n/a' : `${x.compliance}%`, x.leaveDays, x.gatePasses, x.pendingApprovals, x.reimbClaims, x.reimbPending].map((v, i) => <td key={i} className="p-2 text-right tabular-nums">{v}</td>)}</tr>))}</tbody></table></div>
         <p className="text-[11px] text-gray-500 mt-2">ED = employee-days.</p>
       </Section>
@@ -506,7 +506,7 @@ export function InsightsTab({ d, onRefresh, focusKey, canEdit }) {
               <p><b className="text-gray-700">Supporting data:</b> {i.supporting || i.evidence || '—'}</p>
               <p><b className="text-gray-700">Recommendation:</b> {i.recommendation || i.action} <span className="text-gray-500">(owner: {i.owner})</span></p>
               <p><b className="text-gray-700">Priority:</b> {i.priority || i.severity}</p>
-              {canEdit && <div className="flex items-center gap-1.5 flex-wrap pt-1"><span className="text-xs text-gray-500">Status:</span>{STATUSES.map(s => <button key={s} onClick={() => setStatus(i, s)} className={`h-7 px-2.5 rounded-full text-xs border ${i.status === s ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-700'}`}>{s}</button>)}</div>}
+              {canEdit && <div className="flex items-center gap-1.5 flex-wrap pt-1"><span className="text-xs text-gray-500">Status:</span>{STATUSES.map(s => <button key={s} onClick={() => setStatus(i, s)} className={`h-7 px-2.5 rounded-full text-xs border ${i.status === s ? 'bg-primary text-primary-foreground border-primary' : 'bg-white text-gray-700'}`}>{s}</button>)}</div>}
             </div>
           )}
         </div>

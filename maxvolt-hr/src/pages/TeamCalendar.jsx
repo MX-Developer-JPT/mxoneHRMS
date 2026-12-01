@@ -17,7 +17,7 @@ const STATUS_CONFIG = {
   work_from_home: { label: 'WFH', color: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-300', dot: 'bg-cyan-500' },
   absent: { label: 'Absent', color: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300', dot: 'bg-red-500' },
   leave: { label: 'On Leave', color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300', dot: 'bg-yellow-500' },
-  half_day_leave: { label: 'Half Day Leave', color: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300', dot: 'bg-indigo-500' },
+  half_day_leave: { label: 'Half Day Leave', color: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300', dot: 'bg-primary' },
   half_day: { label: 'Half Day (short hours)', color: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300', dot: 'bg-orange-500' },
   short_attendance: { label: 'Short Attendance', color: 'bg-orange-100 text-orange-900 dark:bg-orange-900/40 dark:text-orange-200', dot: 'bg-orange-600' },
   holiday: { label: 'Holiday', color: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300', dot: 'bg-purple-500' },
@@ -160,8 +160,8 @@ export default function TeamCalendar() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <Card className="border-0 bg-blue-50 dark:bg-blue-900/20">
             <CardContent className="p-4 flex items-center gap-3">
-              <Users className="w-5 h-5 text-blue-600" />
-              <div><p className="text-2xl font-bold text-blue-600">{stats.total}</p><p className="text-xs text-muted-foreground">Team Members</p></div>
+              <Users className="w-5 h-5 text-primary" />
+              <div><p className="text-2xl font-bold text-primary">{stats.total}</p><p className="text-xs text-muted-foreground">Team Members</p></div>
             </CardContent>
           </Card>
           <Card className="border-0 bg-green-50 dark:bg-green-900/20">
@@ -263,7 +263,7 @@ export default function TeamCalendar() {
                     return (
                       <div key={dateStr} className={`p-1 text-center border-b ${isToday(day) ? 'bg-blue-50 dark:bg-blue-900/20 rounded-t' : ''}`}>
                         <p className="text-[10px] text-muted-foreground">{dayAbbreviations[getDay(day)]}</p>
-                        <p className={`text-xs font-semibold ${isToday(day) ? 'text-blue-600' : ''}`}>{format(day, 'd')}</p>
+                        <p className={`text-xs font-semibold ${isToday(day) ? 'text-primary' : ''}`}>{format(day, 'd')}</p>
                       </div>
                     );
                   })}

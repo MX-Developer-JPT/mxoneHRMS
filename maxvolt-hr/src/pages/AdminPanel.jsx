@@ -109,8 +109,8 @@ function StatsBar({ stats }) {
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
       {[
-        { label: 'Total Users',    value: stats.users,    icon: Users,    color: 'text-blue-600' },
-        { label: 'Total Records',  value: stats.entities, icon: Database, color: 'text-indigo-600' },
+        { label: 'Total Users',    value: stats.users,    icon: Users,    color: 'text-primary' },
+        { label: 'Total Records',  value: stats.entities, icon: Database, color: 'text-primary' },
         { label: 'Entity Types',   value: stats.by_type?.length || 0, icon: Table2, color: 'text-purple-600' },
       ].map(({ label, value, icon: Icon, color }) => (
         <div key={label} className="bg-card border rounded-xl p-4 flex items-center gap-3">
@@ -1506,7 +1506,7 @@ function ApiIntegrationTab() {
       {/* Endpoint */}
       <div className="border rounded-xl p-5 space-y-3">
         <div className="flex items-center gap-2">
-          <Globe className="w-4 h-4 text-blue-500" />
+          <Globe className="w-4 h-4 text-primary" />
           <h3 className="font-semibold text-sm">API Endpoint</h3>
         </div>
         <div className="flex items-center gap-2">
@@ -1560,7 +1560,7 @@ function ApiIntegrationTab() {
 
         <div>
           <p className="text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wide">Single punch (IN/OUT)</p>
-          <pre className="text-xs bg-gray-900 text-green-400 p-3 rounded overflow-x-auto">{`POST ${endpoint}
+          <pre className="text-xs bg-muted text-foreground p-3 rounded overflow-x-auto">{`POST ${endpoint}
 Authorization: Bearer ${apiKey || '<YOUR_API_KEY>'}
 Content-Type: application/json
 
@@ -1577,7 +1577,7 @@ Content-Type: application/json
 
         <div>
           <p className="text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wide">Batch punch (multiple employees)</p>
-          <pre className="text-xs bg-gray-900 text-green-400 p-3 rounded overflow-x-auto">{`POST ${endpoint}
+          <pre className="text-xs bg-muted text-foreground p-3 rounded overflow-x-auto">{`POST ${endpoint}
 Authorization: Bearer ${apiKey || '<YOUR_API_KEY>'}
 
 {
@@ -2446,7 +2446,7 @@ function MaintenanceTab() {
         {/* ── Reprocess month attendance ── */}
         <div className="border rounded-xl p-5 space-y-4 bg-card">
           <div className="flex items-start gap-3">
-            <div className="p-2 bg-blue-50 rounded-lg"><RotateCcw className="w-4 h-4 text-blue-600" /></div>
+            <div className="p-2 bg-blue-50 rounded-lg"><RotateCcw className="w-4 h-4 text-primary" /></div>
             <div>
               <h3 className="font-semibold text-sm">Reprocess Month Attendance</h3>
               <p className="text-xs text-muted-foreground mt-0.5">
@@ -2484,7 +2484,7 @@ function MaintenanceTab() {
               <Button variant="outline" size="sm" onClick={() => runProcessMonth(true)} disabled={procRunning} className="flex-1">
                 {procRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : null}Preview
               </Button>
-              <Button size="sm" onClick={() => runProcessMonth(false)} disabled={procRunning} className="flex-1 bg-blue-600 hover:bg-blue-700 text-white">
+              <Button size="sm" onClick={() => runProcessMonth(false)} disabled={procRunning} className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground">
                 {procRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : null}Process Range
               </Button>
             </div>
@@ -2503,7 +2503,7 @@ function MaintenanceTab() {
               {procResult.success && (
                 <div className="grid grid-cols-2 gap-1.5">
                   {[
-                    { label:'Months', value: procResult.months_processed ?? 1, color:'text-blue-700' },
+                    { label:'Months', value: procResult.months_processed ?? 1, color:'text-primary' },
                     { label:'Total Records', value: procResult.total_records ?? '—', color:'text-gray-700' },
                     { label:'Processed', value: procResult.processed, color:'text-emerald-700' },
                     { label:'Skipped', value: procResult.skipped ?? 0, color:'text-amber-700' },
@@ -2546,7 +2546,7 @@ function MaintenanceTab() {
               </p>
             </div>
           </div>
-          <Button size="sm" onClick={runSyncManagers} disabled={mgrRunning} className="w-full bg-purple-600 hover:bg-purple-700 text-white">
+          <Button size="sm" onClick={runSyncManagers} disabled={mgrRunning} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground">
             {mgrRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : <UserCog className="w-3.5 h-3.5 mr-1" />}
             Sync Now
           </Button>
@@ -2572,7 +2572,7 @@ function MaintenanceTab() {
             <Button variant="outline" size="sm" onClick={() => runTsFix(true)} disabled={tsRunning}>
               {tsRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : null}Dry Run
             </Button>
-            <Button size="sm" onClick={() => runTsFix(false)} disabled={tsRunning} className="bg-amber-600 hover:bg-amber-700 text-white">
+            <Button size="sm" onClick={() => runTsFix(false)} disabled={tsRunning} className="bg-amber-600 hover:bg-amber-600 hover:brightness-95 text-white">
               {tsRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : null}Apply Fix
             </Button>
           </div>
@@ -2614,7 +2614,7 @@ function MaintenanceTab() {
             <Button variant="outline" size="sm" onClick={() => runFixSwap(true)} disabled={swapRunning}>
               {swapRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : null}Dry Run
             </Button>
-            <Button size="sm" onClick={() => runFixSwap(false)} disabled={swapRunning} className="bg-rose-600 hover:bg-rose-700 text-white">
+            <Button size="sm" onClick={() => runFixSwap(false)} disabled={swapRunning} className="bg-rose-600 hover:bg-rose-600 hover:brightness-95 text-white">
               {swapRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : null}Apply Fix
             </Button>
           </div>
@@ -2666,7 +2666,7 @@ function MaintenanceTab() {
         <div className="border rounded-xl p-4 space-y-3">
           <div className="flex items-start gap-3">
             <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0">
-              <span className="text-blue-600 text-sm font-bold">🔍</span>
+              <span className="text-primary text-sm font-bold">🔍</span>
             </div>
             <div className="flex-1">
               <p className="text-sm font-semibold text-gray-800">Attendance DB Diagnostic</p>
@@ -2711,7 +2711,7 @@ function MaintenanceTab() {
                         </span>
                         <span className="text-gray-700">{r.employee_code}</span>
                         <span className="text-gray-600">{r.employee}</span>
-                        <span className={/T00:00:00/.test(String(r.check_in_raw)) ? 'text-red-600 font-bold' : 'text-blue-700'}>
+                        <span className={/T00:00:00/.test(String(r.check_in_raw)) ? 'text-red-600 font-bold' : 'text-primary'}>
                           IN:{r.check_in_raw === 'NULL' ? '—' : r.check_in_raw?.slice(11,19)}
                         </span>
                         <span className="text-purple-700">
@@ -2752,7 +2752,7 @@ function MaintenanceTab() {
             <Button variant="outline" size="sm" onClick={() => runCleanAbsent(true)} disabled={cleanAbsentRunning}>
               {cleanAbsentRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : null}Dry Run
             </Button>
-            <Button size="sm" onClick={() => runCleanAbsent(false)} disabled={cleanAbsentRunning} className="bg-orange-600 hover:bg-orange-700 text-white">
+            <Button size="sm" onClick={() => runCleanAbsent(false)} disabled={cleanAbsentRunning} className="bg-primary hover:bg-primary/90 text-primary-foreground">
               {cleanAbsentRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : null}Apply Fix
             </Button>
           </div>

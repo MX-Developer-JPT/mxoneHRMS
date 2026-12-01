@@ -151,7 +151,7 @@ export default function VisitorRecords() {
       <div className="max-w-7xl mx-auto space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-2"><Users className="w-7 h-7 text-blue-600" /> Visitor Records</h1>
+            <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-2"><Users className="w-7 h-7 text-primary" /> Visitor Records</h1>
             <p className="text-gray-600 mt-1 text-sm">Every visitor logged by the gate admins — invited (pre-registered) and walk-in — across all locations.</p>
           </div>
           <div className="flex gap-2 flex-wrap">
@@ -172,7 +172,7 @@ export default function VisitorRecords() {
         <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
           {[
             { label: 'Total', value: stats.total, icon: Users, cls: 'text-gray-700' },
-            { label: 'Invited', value: stats.invited, icon: MailCheck, cls: 'text-indigo-600' },
+            { label: 'Invited', value: stats.invited, icon: MailCheck, cls: 'text-primary' },
             { label: 'Walk-in', value: stats.walkIn, icon: Footprints, cls: 'text-orange-600' },
             { label: 'Inside Now', value: stats.inside, icon: DoorOpen, cls: 'text-green-600' },
             { label: 'Checked Out', value: stats.out, icon: UserCheck, cls: 'text-gray-600' },

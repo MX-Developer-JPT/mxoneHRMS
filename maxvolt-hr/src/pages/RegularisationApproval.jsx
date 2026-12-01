@@ -226,7 +226,7 @@ export default function RegularisationApproval() {
   // it's already confirmed in-hierarchy) is safe.
   const pending = filtered.filter(r => r.status === 'pending' || ((isHR || isManagementRole) && r.status === 'manager_approved'));
 
-  if (loading) return <div className="flex items-center justify-center h-screen"><div className="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin" /></div>;
+  if (loading) return <div className="flex items-center justify-center h-screen"><div className="w-8 h-8 border-4 border-blue-200 border-t-primary rounded-full animate-spin" /></div>;
 
   // Group filtered requests by employee (computed outside JSX to avoid IIFE-in-JSX issues)
   const employeeGroups = Object.entries(
@@ -250,7 +250,7 @@ export default function RegularisationApproval() {
             {bulkSelected.length > 0 && (
               <>
                 <span className="text-sm text-gray-600">{bulkSelected.length} selected</span>
-                <Button size="sm" className="bg-green-600 hover:bg-green-700 h-8" onClick={() => openBulkApprove(bulkSelected)} disabled={processing}>
+                <Button size="sm" className="bg-green-600 hover:bg-green-600 hover:brightness-95 h-8" onClick={() => openBulkApprove(bulkSelected)} disabled={processing}>
                   <CheckCircle2 className="w-3 h-3 mr-1" /> Bulk Approve
                 </Button>
                 <Button size="sm" variant="destructive" className="h-8" onClick={() => handleBulkAction('reject')} disabled={processing}>
@@ -267,7 +267,7 @@ export default function RegularisationApproval() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
             { label: 'Pending', count: requests.filter(r => r.status === 'pending').length, color: 'text-yellow-600', filterVal: 'pending' },
-            { label: 'Manager Approved', count: requests.filter(r => r.status === 'manager_approved').length, color: 'text-blue-600', filterVal: 'manager_approved' },
+            { label: 'Manager Approved', count: requests.filter(r => r.status === 'manager_approved').length, color: 'text-primary', filterVal: 'manager_approved' },
             { label: 'Completed', count: requests.filter(r => r.status === 'completed').length, color: 'text-green-600', filterVal: 'completed' },
             { label: 'Rejected', count: requests.filter(r => r.status === 'rejected').length, color: 'text-red-600', filterVal: 'rejected' }
           ].map(s => (
@@ -407,7 +407,7 @@ export default function RegularisationApproval() {
                       </div>
                       {actionableIds.length > 0 && (
                         <div className="flex gap-1.5 flex-wrap">
-                          <Button size="sm" className="h-6 text-xs bg-green-600 hover:bg-green-700 px-2"
+                          <Button size="sm" className="h-6 text-xs bg-green-600 hover:bg-green-600 hover:brightness-95 px-2"
                             disabled={processing}
                             onClick={() => openBulkApprove(actionableIds)}>
                             <CheckCircle2 className="w-3 h-3 mr-1" /> Approve All ({actionableIds.length})
@@ -459,7 +459,7 @@ export default function RegularisationApproval() {
                                 </Button>
                                 {canAct && (
                                   <React.Fragment>
-                                    <Button size="sm" className="bg-green-600 hover:bg-green-700 h-7 text-xs"
+                                    <Button size="sm" className="bg-green-600 hover:bg-green-600 hover:brightness-95 h-7 text-xs"
                                       onClick={() => { setActionDialog({ request: req, action: 'approve', isManagerAction: !fullyActOnThisEmp }); setComment(''); }}>
                                       <CheckCircle2 className="w-3 h-3 mr-1" /> Approve
                                     </Button>
@@ -534,7 +534,7 @@ export default function RegularisationApproval() {
                 <Button
                   onClick={handleAction}
                   disabled={processing || ((actionDialog.action !== 'approve' || actionDialog.isManagerAction) && !comment.trim())}
-                  className={actionDialog.action === 'approve' ? 'bg-green-600 hover:bg-green-700' : actionDialog.action === 'reject' ? 'bg-red-600 hover:bg-red-700' : 'bg-orange-600 hover:bg-orange-700'}
+                  className={actionDialog.action === 'approve' ? 'bg-green-600 hover:bg-green-600 hover:brightness-95' : actionDialog.action === 'reject' ? 'bg-red-600 hover:bg-red-600 hover:brightness-95' : 'bg-primary hover:bg-primary/90'}
                 >
                   {processing ? 'Processing...' : `Confirm ${actionDialog.action === 'approve' ? 'Approval' : actionDialog.action === 'reject' ? 'Rejection' : 'Send Back'}`}
                 </Button>
@@ -563,7 +563,7 @@ export default function RegularisationApproval() {
               <Button
                 onClick={() => { handleBulkAction('approve', bulkCommentDialog.ids, bulkComment); setBulkCommentDialog(null); setBulkComment(''); }}
                 disabled={processing || !bulkComment.trim()}
-                className="bg-green-600 hover:bg-green-700"
+                className="bg-green-600 hover:bg-green-600 hover:brightness-95"
               >
                 {processing ? 'Processing...' : 'Confirm Approval'}
               </Button>
@@ -605,7 +605,7 @@ export default function RegularisationApproval() {
                 </div>
               </div>
               {selectedRequest.document_url && (
-                <div><a href={selectedRequest.document_url} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline flex items-center gap-1"><FileText className="w-4 h-4" /> View Supporting Document</a></div>
+                <div><a href={selectedRequest.document_url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline flex items-center gap-1"><FileText className="w-4 h-4" /> View Supporting Document</a></div>
               )}
               {/* Audit Log */}
               {selectedRequest.audit_log?.length > 0 && (

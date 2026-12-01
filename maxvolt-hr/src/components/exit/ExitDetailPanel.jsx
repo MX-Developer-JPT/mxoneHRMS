@@ -412,8 +412,8 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
                   <p className="font-semibold text-yellow-800 flex items-center gap-2"><AlertCircle className="w-4 h-4" /> {(curStage === 'manager' ? canManagerAct : curStage === 'hod' ? exit.hod_id === currentUser?.id : true) ? `${STAGE_NAME[curStage]} decision required` : `The ${STAGE_NAME[curStage]} has not decided in time — HR may decide in their place`}</p>
                   <div><Label className="text-xs">Comment</Label><Textarea value={comment} onChange={e => setComment(e.target.value)} rows={2} placeholder={canManagerAct || exit.hod_id === currentUser?.id ? 'Optional comment...' : 'Required — say why HR is deciding for the manager'} /></div>
                   <div className="flex gap-3">
-                    <Button className="bg-green-600 hover:bg-green-700 flex-1" disabled={saving} onClick={() => handleManagerAction('approved')}><CheckCircle2 className="w-4 h-4 mr-2" />Approve</Button>
-                    <Button className="bg-red-600 hover:bg-red-700 flex-1" disabled={saving} onClick={() => handleManagerAction('rejected')}><XCircle className="w-4 h-4 mr-2" />Reject</Button>
+                    <Button className="bg-green-600 hover:bg-green-600 hover:brightness-95 flex-1" disabled={saving} onClick={() => handleManagerAction('approved')}><CheckCircle2 className="w-4 h-4 mr-2" />Approve</Button>
+                    <Button className="bg-red-600 hover:bg-red-600 hover:brightness-95 flex-1" disabled={saving} onClick={() => handleManagerAction('rejected')}><XCircle className="w-4 h-4 mr-2" />Reject</Button>
                   </div>
                 </div>
               )}
@@ -430,8 +430,8 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
                     <div><Label className="text-xs">Comment</Label><Textarea value={comment} onChange={e => setComment(e.target.value)} rows={2} /></div>
                   </div>
                   <div className="flex gap-3">
-                    <Button className="bg-green-600 hover:bg-green-700 flex-1" disabled={saving} onClick={() => handleHRAction('approved')}><CheckCircle2 className="w-4 h-4 mr-2" />Approve & Start Notice</Button>
-                    <Button className="bg-red-600 hover:bg-red-700 flex-1" disabled={saving} onClick={() => handleHRAction('rejected')}><XCircle className="w-4 h-4 mr-2" />Reject</Button>
+                    <Button className="bg-green-600 hover:bg-green-600 hover:brightness-95 flex-1" disabled={saving} onClick={() => handleHRAction('approved')}><CheckCircle2 className="w-4 h-4 mr-2" />Approve & Start Notice</Button>
+                    <Button className="bg-red-600 hover:bg-red-600 hover:brightness-95 flex-1" disabled={saving} onClick={() => handleHRAction('rejected')}><XCircle className="w-4 h-4 mr-2" />Reject</Button>
                   </div>
                 </div>
               )}
@@ -442,17 +442,17 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
                   <p className="text-sm text-gray-700">“{exit.withdrawal_request.reason}”</p>
                   <div><Label className="text-xs">Your reason (required)</Label><Textarea value={comment} onChange={e => setComment(e.target.value)} rows={2} /></div>
                   <div className="flex gap-3">
-                    <Button className="bg-green-600 hover:bg-green-700 flex-1" disabled={saving} onClick={() => handleDecideWithdrawal('approved')}>Accept — employee stays</Button>
-                    <Button className="bg-red-600 hover:bg-red-700 flex-1" disabled={saving} onClick={() => handleDecideWithdrawal('rejected')}>Decline — exit continues</Button>
+                    <Button className="bg-green-600 hover:bg-green-600 hover:brightness-95 flex-1" disabled={saving} onClick={() => handleDecideWithdrawal('approved')}>Accept — employee stays</Button>
+                    <Button className="bg-red-600 hover:bg-red-600 hover:brightness-95 flex-1" disabled={saving} onClick={() => handleDecideWithdrawal('rejected')}>Decline — exit continues</Button>
                   </div>
                 </div>
               )}
 
               {isHR && exit.status === 'in_notice' && (
-                <Button className="w-full bg-purple-600 hover:bg-purple-700" onClick={handleStartClearance} disabled={saving}><ClipboardList className="w-4 h-4 mr-2" />Initiate Clearance Process</Button>
+                <Button className="w-full bg-primary hover:bg-primary/90" onClick={handleStartClearance} disabled={saving}><ClipboardList className="w-4 h-4 mr-2" />Initiate Clearance Process</Button>
               )}
               {isHR && exit.status === 'clearance_done' && !exit.no_dues_generated && (
-                <Button className="w-full bg-teal-600 hover:bg-teal-700" onClick={handleGenerateNoDues} disabled={saving || generating === 'no_dues'}>
+                <Button className="w-full bg-primary hover:bg-primary/90" onClick={handleGenerateNoDues} disabled={saving || generating === 'no_dues'}>
                   {generating === 'no_dues' ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileText className="w-4 h-4 mr-2" />}Generate No Dues Certificate
                 </Button>
               )}
@@ -460,7 +460,7 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
                 <p className="text-xs text-teal-700 bg-teal-50 border border-teal-200 rounded-lg px-3 py-2 flex items-center gap-2"><CheckCircle2 className="w-4 h-4" />No Dues Certificate generated — see the F&F Settlement tab to proceed with F&F.</p>
               )}
               {isHR && exit.status === 'fnf_employee_accepted' && (
-                <Button className="w-full bg-green-600 hover:bg-green-700" onClick={handleCloseCase} disabled={saving}><CheckCircle2 className="w-4 h-4 mr-2" />Close Exit Case — Mark as Relieved</Button>
+                <Button className="w-full bg-green-600 hover:bg-green-600 hover:brightness-95" onClick={handleCloseCase} disabled={saving}><CheckCircle2 className="w-4 h-4 mr-2" />Close Exit Case — Mark as Relieved</Button>
               )}
 
               {/* Employee withdraw option */}
@@ -481,7 +481,7 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
                     ].map(([type, label]) => (
                       <div key={type} className="flex items-center justify-between p-3">
                         <div className="flex items-center gap-2 text-sm">
-                          <FileText className="w-4 h-4 text-blue-500" />{label}
+                          <FileText className="w-4 h-4 text-primary" />{label}
                         </div>
                         {isHR && (
                           <Button size="sm" variant="outline" disabled={generating === type} onClick={() => handleGenerateDoc(type)}>
@@ -495,7 +495,7 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
                       <Badge className={exit.no_dues_generated ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}>{exit.no_dues_generated ? 'Generated' : 'Not generated'}</Badge>
                     </div>
                     <div className="flex items-center justify-between p-3">
-                      <div className="flex items-center gap-2 text-sm"><FileText className="w-4 h-4 text-indigo-500" />Full & Final Settlement Statement</div>
+                      <div className="flex items-center gap-2 text-sm"><FileText className="w-4 h-4 text-primary" />Full & Final Settlement Statement</div>
                       <Badge className={exit.fnf_document_id ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}>{exit.fnf_document_id ? 'Generated' : 'Not generated'}</Badge>
                     </div>
                     <div className="flex items-center justify-between p-3">
@@ -514,7 +514,7 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 {[
                   { label: 'Total Notice', value: `${noticeDays} days`, color: 'text-gray-700', bg: 'bg-gray-50' },
-                  { label: 'Days Served', value: `${daysServed} days`, color: 'text-blue-700', bg: 'bg-blue-50' },
+                  { label: 'Days Served', value: `${daysServed} days`, color: 'text-primary', bg: 'bg-blue-50' },
                   { label: 'Days Remaining', value: `${daysRemaining} days`, color: 'text-orange-700', bg: 'bg-orange-50' },
                   { label: 'Buyout Days', value: `${exit.buyout_days_requested || 0} days`, color: 'text-red-700', bg: 'bg-red-50' },
                 ].map(s => (
@@ -563,7 +563,7 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
                     <div className="mt-3 flex gap-3">
                       <Input type="number" className="w-32" placeholder="Days to approve"
                         onChange={e => { exit._buyoutApproveDays = e.target.value; }} />
-                      <Button size="sm" className="bg-green-600 hover:bg-green-700" disabled={saving} onClick={() => callExit('ex_buyout_decision', { action: 'approved', days: Number(exit._buyoutApproveDays || exit.buyout_days_requested || 0) }, 'Buy-out approved')}>Approve Buyout</Button>
+                      <Button size="sm" className="bg-green-600 hover:bg-green-600 hover:brightness-95" disabled={saving} onClick={() => callExit('ex_buyout_decision', { action: 'approved', days: Number(exit._buyoutApproveDays || exit.buyout_days_requested || 0) }, 'Buy-out approved')}>Approve Buyout</Button>
                       <Button size="sm" variant="outline" className="border-red-300 text-red-600" disabled={saving} onClick={() => callExit('ex_buyout_decision', { action: 'rejected' }, 'Buy-out rejected')}>Reject</Button>
                     </div>
                   )}
@@ -613,7 +613,7 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
                     <p className="text-sm mb-2">Employee has not yet submitted the interview</p>
                     {isHR && (
                       <div className="flex gap-2 justify-center">
-                        <Button size="sm" className="bg-blue-600 hover:bg-blue-700" disabled={saving} onClick={() => callExit('ex_remind_interview', {}, 'Reminder sent to the employee')}><CalendarClock className="w-3.5 h-3.5 mr-1" />Remind Employee</Button>
+                        <Button size="sm" className="bg-primary hover:bg-primary/90" disabled={saving} onClick={() => callExit('ex_remind_interview', {}, 'Reminder sent to the employee')}><CalendarClock className="w-3.5 h-3.5 mr-1" />Remind Employee</Button>
                         <Button size="sm" variant="outline" disabled={saving} onClick={() => { const why = window.prompt('Why is the exit interview being skipped?'); if (why && why.trim()) callExit('ex_skip_interview', { reason: why }, 'Interview skipped'); }}><CalendarX className="w-3.5 h-3.5 mr-1" />Skip</Button>
                       </div>
                     )}
@@ -651,7 +651,7 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
                           </Select></div>
                       ))}
                     </div>
-                    <Button className="w-full bg-amber-600 hover:bg-amber-700" disabled={savingInterview} onClick={handleSaveHRInterview}>
+                    <Button className="w-full bg-amber-600 hover:bg-amber-600 hover:brightness-95" disabled={savingInterview} onClick={handleSaveHRInterview}>
                       {savingInterview ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}Save HR Interview
                     </Button>
                   </div>
@@ -731,7 +731,7 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
                             {(data.supporting_documents || []).length > 0 && (
                               <div className="flex flex-wrap gap-2 mt-1">
                                 {data.supporting_documents.map((f, i) => (
-                                  <a key={i} href={f.file_url} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 hover:underline">{f.filename || `Attachment ${i + 1}`}</a>
+                                  <a key={i} href={f.file_url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">{f.filename || `Attachment ${i + 1}`}</a>
                                 ))}
                               </div>
                             )}
@@ -776,7 +776,7 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
                 [...(exit.audit_log || [])].reverse().map((entry, i) => (
                   <div key={i} className="flex items-start gap-3 pb-5 relative">
                     <div className="w-10 h-10 rounded-full bg-white border-2 border-blue-300 flex items-center justify-center flex-shrink-0 z-10">
-                      <span className="text-xs font-bold text-blue-600">{entry.actor_name?.charAt(0) || '?'}</span>
+                      <span className="text-xs font-bold text-primary">{entry.actor_name?.charAt(0) || '?'}</span>
                     </div>
                     <div className="bg-gray-50 rounded-lg p-3 flex-1 text-sm">
                       <div className="flex items-start justify-between gap-2">
@@ -852,7 +852,7 @@ function ClearanceDeptActions({ dept, data, onUpdate }) {
         {docs.map((f, i) => (
           <div key={i} className="flex items-center gap-2 text-xs bg-white/60 rounded px-2 py-1">
             <Paperclip className="w-3 h-3 text-gray-400 flex-shrink-0" />
-            <a href={f.file_url} target="_blank" rel="noopener noreferrer" className="flex-1 text-blue-600 hover:underline truncate">{f.filename}</a>
+            <a href={f.file_url} target="_blank" rel="noopener noreferrer" className="flex-1 text-primary hover:underline truncate">{f.filename}</a>
             <button type="button" onClick={() => removeDoc(i)} className="text-red-400"><Trash2 className="w-3 h-3" /></button>
           </div>
         ))}
@@ -863,7 +863,7 @@ function ClearanceDeptActions({ dept, data, onUpdate }) {
         </label>
       </div>
       <div className="flex gap-2 flex-wrap">
-        <Button size="sm" className="h-7 text-xs bg-green-600 hover:bg-green-700 disabled:opacity-40" disabled={!allChecked} title={!allChecked ? 'All checklist items must be checked first' : ''} onClick={() => onUpdate(dept, 'cleared', remarks, items, docs)}><CheckCircle2 className="w-3 h-3 mr-1" />Clear</Button>
+        <Button size="sm" className="h-7 text-xs bg-green-600 hover:bg-green-600 hover:brightness-95 disabled:opacity-40" disabled={!allChecked} title={!allChecked ? 'All checklist items must be checked first' : ''} onClick={() => onUpdate(dept, 'cleared', remarks, items, docs)}><CheckCircle2 className="w-3 h-3 mr-1" />Clear</Button>
         <Button size="sm" variant="outline" className="h-7 text-xs border-red-300 text-red-600" onClick={() => onUpdate(dept, 'not_cleared', remarks, items, docs)}><XCircle className="w-3 h-3 mr-1" />Issue Found</Button>
         <Button size="sm" variant="outline" className="h-7 text-xs border-gray-300 text-gray-500" onClick={() => onUpdate(dept, 'not_applicable', remarks, items, docs)}>Not Applicable</Button>
         <Button size="sm" variant="outline" className="h-7 text-xs border-amber-300 text-amber-700" disabled={!remarks.trim()} title={!remarks.trim() ? 'Add remarks describing what is needed' : ''} onClick={() => onUpdate(dept, 'action_requested', remarks, items, docs)}><Send className="w-3 h-3 mr-1" />Request Action</Button>
@@ -991,11 +991,11 @@ function FnFTab({ onRefresh, exit, isHR, currentUser, saving, generating, fnfDat
       </div>
 
       <div className="border-2 border-gray-900 rounded-lg overflow-hidden">
-        <div className="flex justify-between px-4 py-3 font-bold text-base bg-gray-900 text-white"><span>Net Payable</span><span>₹{fmt(fnfData.net_payable)}</span></div>
+        <div className="flex justify-between px-4 py-3 font-bold text-base bg-primary text-primary-foreground"><span>Net Payable</span><span>₹{fmt(fnfData.net_payable)}</span></div>
       </div>
 
       {canEdit && (
-        <Button className="w-full bg-indigo-600 hover:bg-indigo-700" onClick={onSave} disabled={saving}><Save className="w-4 h-4 mr-2" />Prepare F&F</Button>
+        <Button className="w-full bg-primary hover:bg-primary/90" onClick={onSave} disabled={saving}><Save className="w-4 h-4 mr-2" />Prepare F&F</Button>
       )}
       {exit.status === 'clearance_done' && fnfData.sent_back && <p className="text-sm bg-amber-50 border border-amber-200 rounded-lg p-3 text-amber-900">Sent back by {fnfData.sent_back.by}: {fnfData.sent_back.reason}</p>}
       {canSendBack && <Button variant="outline" size="sm" className="border-amber-300 text-amber-800" onClick={sendBack} disabled={saving}><RotateCcw className="w-4 h-4 mr-2" />Send back for correction</Button>}
@@ -1025,7 +1025,7 @@ function FnFTab({ onRefresh, exit, isHR, currentUser, saving, generating, fnfDat
         <div className="bg-teal-50 border border-teal-200 rounded-lg p-3 space-y-2">
           <p className="font-medium text-teal-800 text-sm">Please review the settlement above and type your full name to accept.</p>
           <Input placeholder="Type your full name to accept" value={acceptName} onChange={e => setAcceptName(e.target.value)} />
-          <Button className="w-full bg-teal-600 hover:bg-teal-700" disabled={!acceptName.trim() || saving} onClick={onAccept}><CheckCircle2 className="w-4 h-4 mr-2" />I Accept This Settlement</Button>
+          <Button className="w-full bg-primary hover:bg-primary/90" disabled={!acceptName.trim() || saving} onClick={onAccept}><CheckCircle2 className="w-4 h-4 mr-2" />I Accept This Settlement</Button>
         </div>
       )}
       {fnfData.employee_accepted && (
@@ -1162,7 +1162,7 @@ function AssetReturnTab({ exit, assets, setAssets, loadingAssets, setLoadingAsse
                 {/* Actions */}
                 <div className="flex gap-1.5 flex-shrink-0">
                   {canManageAssets && asset.status === 'pending' && (
-                    <Button size="sm" className="h-7 text-xs bg-green-600 hover:bg-green-700" onClick={() => { setConfirmDialog({ asset, index: i }); setConfirmCondition('good'); setConfirmNotes(''); }}>
+                    <Button size="sm" className="h-7 text-xs bg-green-600 hover:bg-green-600 hover:brightness-95" onClick={() => { setConfirmDialog({ asset, index: i }); setConfirmCondition('good'); setConfirmNotes(''); }}>
                       <CheckCircle2 className="w-3 h-3 mr-1" />Confirm Return
                     </Button>
                   )}
@@ -1214,7 +1214,7 @@ function AssetReturnTab({ exit, assets, setAssets, loadingAssets, setLoadingAsse
               </div>
               <div className="flex gap-2 pt-1">
                 <Button variant="outline" className="flex-1" onClick={() => setConfirmDialog(null)}>Cancel</Button>
-                <Button className="flex-1 bg-green-600 hover:bg-green-700" onClick={async () => {
+                <Button className="flex-1 bg-green-600 hover:bg-green-600 hover:brightness-95" onClick={async () => {
                   await onConfirmReturn(confirmDialog.asset, confirmCondition, confirmNotes);
                   setConfirmDialog(null);
                 }}>

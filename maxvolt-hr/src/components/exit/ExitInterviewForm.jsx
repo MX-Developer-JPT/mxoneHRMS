@@ -204,7 +204,7 @@ export default function ExitInterviewForm({ exitRecord, user, onComplete }) {
           </div>
 
           <div className="flex justify-end pt-2">
-            <Button type="submit" className="bg-blue-600 hover:bg-blue-700 px-8" disabled={saving}>
+            <Button type="submit" className="bg-primary hover:bg-primary/90 px-8" disabled={saving}>
               {saving ? 'Submitting...' : 'Submit Exit Interview'}
             </Button>
           </div>

@@ -26,7 +26,7 @@ export default function LopPanel({ lop }) {
     ['Unregularised', dayText(totals.unregularised), 'text-red-600'],
     ['Leave pending', dayText(totals.pending_leave), 'text-amber-600'],
     ['Regularisation pending', dayText(totals.pending_regularisation), 'text-amber-600'],
-    ['Approved leave days', totals.approved_leave, 'text-blue-600'],
+    ['Approved leave days', totals.approved_leave, 'text-primary'],
     ['Weekly offs', totals.week_off, 'text-slate-600'],
     ['Holidays', totals.holiday, 'text-purple-600'],
   ];

@@ -129,7 +129,7 @@ export default function Documents() {
           </div>
           <Dialog open={showUpload} onOpenChange={setShowUpload}>
             <DialogTrigger asChild>
-              <Button className="bg-blue-600 hover:bg-blue-700">
+              <Button className="bg-primary hover:bg-primary/90">
                 <Plus className="w-5 h-5 mr-2" />
                 Upload Document
               </Button>
@@ -210,7 +210,7 @@ export default function Documents() {
                 <CardHeader className="pb-3">
                   <div className="flex items-center gap-3 mb-2">
                     <div className="p-3 bg-blue-100 rounded-full">
-                      <FileText className="w-6 h-6 text-blue-600" />
+                      <FileText className="w-6 h-6 text-primary" />
                     </div>
                     <div className="flex-1">
                       <CardTitle className="text-sm">{docType?.label}</CardTitle>
@@ -250,7 +250,7 @@ export default function Documents() {
                   {doc.status === 'rejected' && (
                     <label className="block">
                       <input type="file" accept="image/*,application/pdf" className="hidden" disabled={replacingId === doc.id} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; reupload(doc, f); }} />
-                      <span className={`flex items-center justify-center gap-2 w-full rounded-md bg-orange-600 text-white text-sm font-medium h-9 cursor-pointer hover:bg-orange-700 ${replacingId === doc.id ? 'opacity-60 pointer-events-none' : ''}`}>
+                      <span className={`flex items-center justify-center gap-2 w-full rounded-md bg-primary text-primary-foreground text-sm font-medium h-9 cursor-pointer hover:bg-primary/90 ${replacingId === doc.id ? 'opacity-60 pointer-events-none' : ''}`}>
                         <Upload className="w-4 h-4" />{replacingId === doc.id ? 'Uploading…' : 'Re-upload this document'}
                       </span>
                     </label>

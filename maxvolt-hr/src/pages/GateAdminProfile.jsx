@@ -43,10 +43,10 @@ export default function GateAdminProfile() {
 
         {/* Profile Card */}
         <Card className="overflow-hidden">
-          <div className="h-20 bg-gradient-to-r from-blue-700 to-indigo-700" />
+          <div className="h-20 bg-gradient-to-r from-gold-200 to-blue-100" />
           <CardContent className="relative pt-0 pb-6 px-6">
             <div className="flex flex-col sm:flex-row sm:items-end gap-4 -mt-10">
-              <div className="w-20 h-20 rounded-full bg-blue-600 border-4 border-white shadow-lg flex items-center justify-center">
+              <div className="w-20 h-20 rounded-full bg-primary border-4 border-white shadow-lg flex items-center justify-center">
                 <ShieldCheck className="w-10 h-10 text-white" />
               </div>
               <div className="flex-1 pb-1 min-w-0">
@@ -72,8 +72,8 @@ export default function GateAdminProfile() {
           </Card>
           <Card className="bg-blue-50 border-blue-200">
             <CardContent className="p-4 text-center">
-              <p className="text-3xl font-bold text-blue-700">{stats.today}</p>
-              <p className="text-xs text-blue-600 mt-1">Today's Passes</p>
+              <p className="text-3xl font-bold text-primary">{stats.today}</p>
+              <p className="text-xs text-primary mt-1">Today's Passes</p>
             </CardContent>
           </Card>
           <Card className="bg-orange-50 border-orange-200">
@@ -104,7 +104,7 @@ export default function GateAdminProfile() {
                 <li className="flex items-center gap-2"><ShieldCheck className="w-3.5 h-3.5 text-green-500" /> View approved gate passes</li>
                 <li className="flex items-center gap-2"><LogOut className="w-3.5 h-3.5 text-orange-500" /> Mark employee as departed (Out)</li>
                 <li className="flex items-center gap-2"><LogIn className="w-3.5 h-3.5 text-green-500" /> Mark employee as returned (In)</li>
-                <li className="flex items-center gap-2"><History className="w-3.5 h-3.5 text-blue-500" /> View gate pass history</li>
+                <li className="flex items-center gap-2"><History className="w-3.5 h-3.5 text-primary" /> View gate pass history</li>
               </ul>
             </div>
             <div className="py-3">

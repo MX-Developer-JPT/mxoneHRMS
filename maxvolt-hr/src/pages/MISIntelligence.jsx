@@ -86,7 +86,7 @@ export default function MISIntelligence() {
     <div className="p-4 md:p-6 max-w-[1500px] mx-auto space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><BarChart3 className="w-6 h-6 text-blue-600" />Intelligent MIS</h1>
+          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><BarChart3 className="w-6 h-6 text-primary" />Intelligent MIS</h1>
           <p className="text-sm text-gray-500">Attendance, leave, workforce, recruitment, gate pass, visitors and reimbursements — one calculation engine for the screen and the exports.</p>
         </div>
         {!isPayroll && <div className="flex items-center gap-2">
@@ -119,7 +119,7 @@ export default function MISIntelligence() {
             <Lbl key={k} t={l}><select className={`${cls} max-w-[200px]`} value={params.filters[k] || 'all'} onChange={e => setFilter(k, e.target.value)}><option value="all">All</option>{(list || []).map(v => <option key={v} value={v}>{v}</option>)}</select></Lbl>
           ))}
           <Lbl t="Reporting manager"><select className={`${cls} max-w-[220px]`} value={params.filters.manager || 'all'} onChange={e => setFilter('manager', e.target.value)}><option value="all">All</option>{(opts?.managers || []).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Lbl>
-          {!!activeFilters.length && <button className="h-9 text-sm text-blue-700 hover:underline" onClick={() => set({ filters: {} })}>Clear filters</button>}
+          {!!activeFilters.length && <button className="h-9 text-sm text-primary hover:underline" onClick={() => set({ filters: {} })}>Clear filters</button>}
         </div>
       )}
       {!showFilters && !isPayroll && !!activeFilters.length && (
@@ -130,7 +130,7 @@ export default function MISIntelligence() {
         <div className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800 flex items-start gap-2"><AlertTriangle className="w-5 h-5 shrink-0" /><div><b>MIS data could not be retrieved.</b> {error}<div className="text-xs mt-1">No figures are shown for this request — a failed retrieval is never displayed as zeros.{data ? ' The figures below are from the previous successful request, not the one you asked for.' : ''}</div><button className="underline mt-1" onClick={() => load(true)}>Try again</button></div></div>
       )}
 
-      <div className="border-b border-gray-200 overflow-x-auto"><div className="flex gap-1 min-w-max">{visibleTabs.map(([id, label]) => <button key={id} onClick={() => setTab(id)} className={`px-3 py-2 text-sm whitespace-nowrap border-b-2 -mb-px ${tab === id ? 'border-blue-600 text-blue-700 font-medium' : 'border-transparent text-gray-600 hover:text-gray-900'}`}>{label}{id === 'insights' && data ? ` (${data.insights.filter(i => !['Resolved', 'Dismissed'].includes(i.status)).length})` : ''}{id === 'abnormalities' && data ? ` (${data.abnormalities.total})` : ''}</button>)}</div></div>
+      <div className="border-b border-gray-200 overflow-x-auto"><div className="flex gap-1 min-w-max">{visibleTabs.map(([id, label]) => <button key={id} onClick={() => setTab(id)} className={`px-3 py-2 text-sm whitespace-nowrap border-b-2 -mb-px ${tab === id ? 'border-primary text-primary font-medium' : 'border-transparent text-gray-600 hover:text-gray-900'}`}>{label}{id === 'insights' && data ? ` (${data.insights.filter(i => !['Resolved', 'Dismissed'].includes(i.status)).length})` : ''}{id === 'abnormalities' && data ? ` (${data.abnormalities.total})` : ''}</button>)}</div></div>
 
       {isPayroll ? <PayrollTab canCorrect={['hr', 'admin'].includes(role)} /> : (
       <div className={loading && data ? 'opacity-60 pointer-events-none transition-opacity' : ''}>
@@ -172,7 +172,7 @@ function ExportDialog({ data, params, onClose }) {
         </div>
         <div className="flex gap-2">
           {[['xlsx', 'Excel workbook', FileSpreadsheet, '11 analysis sheets + registers + definitions'], ['pdf', 'PDF report', FileText, 'Management-ready, with charts & methodology']].map(([id, l, Icon, sub]) => (
-            <button key={id} onClick={() => setFmt(id)} className={`flex-1 text-left rounded-lg border p-3 ${fmt === id ? 'border-blue-600 bg-blue-50' : 'bg-white'}`}><Icon className="w-5 h-5 text-blue-600 mb-1" /><div className="text-sm font-medium">{l}</div><div className="text-[11px] text-gray-500">{sub}</div></button>
+            <button key={id} onClick={() => setFmt(id)} className={`flex-1 text-left rounded-lg border p-3 ${fmt === id ? 'border-primary bg-blue-50' : 'bg-white'}`}><Icon className="w-5 h-5 text-primary mb-1" /><div className="text-sm font-medium">{l}</div><div className="text-[11px] text-gray-500">{sub}</div></button>
           ))}
         </div>
         <div className="grid grid-cols-2 gap-2 text-sm">

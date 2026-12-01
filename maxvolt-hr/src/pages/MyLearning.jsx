@@ -43,7 +43,7 @@ export default function MyLearning() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  if (loading) return <div className="flex items-center justify-center h-64"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>;
+  if (loading) return <div className="flex items-center justify-center h-64"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
   if (!data) return null;
   const ind = data.induction;
   const next = data.next;
@@ -65,7 +65,7 @@ export default function MyLearning() {
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><GraduationCap className="w-6 h-6 text-blue-600" /> My Learning</h1>
+        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><GraduationCap className="w-6 h-6 text-primary" /> My Learning</h1>
         <p className="text-sm text-gray-500">Your induction, assigned training, certificates and what to do next.</p>
       </div>
 
@@ -75,7 +75,7 @@ export default function MyLearning() {
       {ind && (
         <Card className={`border-2 ${next?.overdue ? 'border-red-300 bg-red-50/40' : 'border-blue-200 bg-blue-50/40'}`}>
           <CardContent className="p-5">
-            <div className="text-xs font-semibold uppercase tracking-wide text-blue-700 mb-1">What do I need to do next?</div>
+            <div className="text-xs font-semibold uppercase tracking-wide text-primary mb-1">What do I need to do next?</div>
             {ind.status === 'COMPLETED' ? (
               <div className="flex items-center gap-3"><CheckCircle2 className="w-8 h-8 text-green-600" /><div><div className="text-lg font-bold">Induction complete 🎉</div><div className="text-sm text-gray-600">All mandatory steps are done. Your certificate is below.</div></div></div>
             ) : next ? (
@@ -188,7 +188,7 @@ export default function MyLearning() {
         <TabsContent value="buddy" className="space-y-2">
           {data.buddy_for.map(b => (
             <Card key={b.id}><CardContent className="p-4 flex flex-wrap items-center justify-between gap-3">
-              <div><div className="font-semibold flex items-center gap-2"><Users className="w-4 h-4 text-blue-600" />{b.name}</div>
+              <div><div className="font-semibold flex items-center gap-2"><Users className="w-4 h-4 text-primary" />{b.name}</div>
                 <div className="text-xs text-gray-500">{b.department} · joined {fmtDate(b.doj)} · {b.progress?.percent}% through induction · {b.checkins} check-in(s){b.last_checkin ? `, last ${fmtDate(b.last_checkin)}` : ''}</div></div>
               <div className="flex items-center gap-2"><Button size="sm" variant="outline" onClick={() => setCheckin(b)}>Log a check-in</Button></div>
             </CardContent></Card>

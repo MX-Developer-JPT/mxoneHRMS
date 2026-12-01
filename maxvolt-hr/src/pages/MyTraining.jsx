@@ -114,7 +114,7 @@ export default function MyTraining() {
     pending: myEnrollments.filter(e => e.status === 'pending').length,
   };
 
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin" /></div>;
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-4 border-blue-200 border-t-primary rounded-full animate-spin" /></div>;
 
   return (
     <div className="p-4 md:p-6 max-w-5xl mx-auto">
@@ -125,14 +125,14 @@ export default function MyTraining() {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => setShowNeedForm(true)}><Plus className="w-4 h-4 mr-2" />Request Training</Button>
-          <Button onClick={() => setSelfEnrollModal(true)} className="bg-blue-600 hover:bg-blue-700"><BookOpen className="w-4 h-4 mr-2" />Self Enroll</Button>
+          <Button onClick={() => setSelfEnrollModal(true)} className="bg-primary hover:bg-primary/90"><BookOpen className="w-4 h-4 mr-2" />Self Enroll</Button>
         </div>
       </div>
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         {[
-          { label: 'Enrolled', value: stats.enrolled, color: 'text-blue-600' },
+          { label: 'Enrolled', value: stats.enrolled, color: 'text-primary' },
           { label: 'Completed', value: stats.completed, color: 'text-purple-600' },
           { label: 'Attended', value: stats.attended, color: 'text-green-600' },
           { label: 'Pending Approval', value: stats.pending, color: 'text-yellow-600' },
@@ -174,7 +174,7 @@ export default function MyTraining() {
                         {mats.length > 0 && (
                           <div className="flex gap-2 mt-2 flex-wrap">
                             {mats.slice(0, 3).map(m => (
-                              <a key={m.id} href={m.file_url || m.link_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-blue-600 hover:underline">
+                              <a key={m.id} href={m.file_url || m.link_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-primary hover:underline">
                                 <FileText className="w-3 h-3" />{m.title}
                               </a>
                             ))}
@@ -228,7 +228,7 @@ export default function MyTraining() {
                     {alreadyEnrolled ? (
                       <Badge className="bg-green-100 text-green-700">Already Enrolled</Badge>
                     ) : progSessions.length > 0 ? (
-                      <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-xs" onClick={() => { setSelfEnrollModal(true); }}>
+                      <Button size="sm" className="bg-primary hover:bg-primary/90 text-xs" onClick={() => { setSelfEnrollModal(true); }}>
                         <BookOpen className="w-3 h-3 mr-1" />Enroll
                       </Button>
                     ) : (
@@ -311,7 +311,7 @@ export default function MyTraining() {
             </div>
             <div className="flex justify-end gap-3">
               <Button variant="outline" onClick={() => setSelfEnrollModal(null)}>Cancel</Button>
-              <Button onClick={selfEnroll} disabled={savingSelfEnroll || !selfEnrollSessionId} className="bg-blue-600 hover:bg-blue-700">{savingSelfEnroll ? 'Enrolling...' : 'Enroll'}</Button>
+              <Button onClick={selfEnroll} disabled={savingSelfEnroll || !selfEnrollSessionId} className="bg-primary hover:bg-primary/90">{savingSelfEnroll ? 'Enrolling...' : 'Enroll'}</Button>
             </div>
           </div>
         </DialogContent>
@@ -335,7 +335,7 @@ export default function MyTraining() {
             </div>
             <div>
               <label className="text-sm font-medium">Comments</label>
-              <textarea value={feedbackForm.feedback_comments} onChange={e => setFeedbackForm({ ...feedbackForm, feedback_comments: e.target.value })} rows={3} placeholder="Share your experience..." className="mt-1 w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <textarea value={feedbackForm.feedback_comments} onChange={e => setFeedbackForm({ ...feedbackForm, feedback_comments: e.target.value })} rows={3} placeholder="Share your experience..." className="mt-1 w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -362,7 +362,7 @@ export default function MyTraining() {
           <div className="space-y-3 mt-2">
             <div>
               <label className="text-sm font-medium">What training do you need? *</label>
-              <textarea value={needForm.description} onChange={e => setNeedForm({ ...needForm, description: e.target.value })} rows={3} placeholder="Describe the training you'd like..." className="mt-1 w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <textarea value={needForm.description} onChange={e => setNeedForm({ ...needForm, description: e.target.value })} rows={3} placeholder="Describe the training you'd like..." className="mt-1 w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring" />
             </div>
             <div>
               <label className="text-sm font-medium">Skill Gap</label>
@@ -381,7 +381,7 @@ export default function MyTraining() {
             </div>
             <div className="flex justify-end gap-3">
               <Button variant="outline" onClick={() => setShowNeedForm(false)}>Cancel</Button>
-              <Button onClick={submitNeed} disabled={savingNeed || !needForm.description} className="bg-blue-600 hover:bg-blue-700">{savingNeed ? 'Submitting...' : 'Submit Request'}</Button>
+              <Button onClick={submitNeed} disabled={savingNeed || !needForm.description} className="bg-primary hover:bg-primary/90">{savingNeed ? 'Submitting...' : 'Submit Request'}</Button>
             </div>
           </div>
         </DialogContent>

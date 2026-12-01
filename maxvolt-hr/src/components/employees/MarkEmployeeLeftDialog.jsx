@@ -73,7 +73,7 @@ export default function MarkEmployeeLeftDialog({ employee, onClose, onSaved }) {
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
-            <Button className="bg-red-600 hover:bg-red-700" onClick={handleSubmit} disabled={saving}>
+            <Button className="bg-red-600 hover:bg-red-600 hover:brightness-95" onClick={handleSubmit} disabled={saving}>
               {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <UserX className="w-4 h-4 mr-2" />}Mark as Left
             </Button>
           </div>

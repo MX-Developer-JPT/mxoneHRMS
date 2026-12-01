@@ -273,7 +273,7 @@ export default function MyAssets() {
                           <Download className="w-4 h-4 mr-1" /> Letter
                         </Button>
                         {asset.status === 'assigned' && (
-                          <Button size="sm" variant="default" className="bg-green-600 hover:bg-green-700" onClick={() => { setCheckoutAsset(asset); setShowCheckout(true); }}>
+                          <Button size="sm" variant="default" className="bg-green-600 hover:bg-green-600 hover:brightness-95" onClick={() => { setCheckoutAsset(asset); setShowCheckout(true); }}>
                             <PenLine className="w-4 h-4 mr-1" /> Sign & Acknowledge
                           </Button>
                         )}

@@ -54,7 +54,7 @@ const Spinner = ({ className = '' }) => <Loader2 className={`animate-spin ${clas
 
 function BigButton({ children, onClick, disabled, tone = 'dark', className = '', type = 'button' }) {
   const tones = {
-    dark: 'bg-slate-900 text-white active:bg-slate-700',
+    dark: 'bg-primary text-primary-foreground active:bg-slate-700',
     amber: 'bg-amber-400 text-slate-900 active:bg-amber-500',
     green: 'bg-emerald-600 text-white active:bg-emerald-700',
     light: 'bg-white text-slate-800 border-2 border-slate-300 active:bg-slate-100',
@@ -247,7 +247,7 @@ export function HomeScreen({ kiosk, now, go }) {
         <div className="inline-flex items-center gap-2 mt-[1.8vh] px-6 py-[1vh] rounded-full bg-amber-100 text-amber-900 text-[3vh] font-semibold"><MapPin className="w-[3.4vh] h-[3.4vh]" />{kiosk.location_name}</div>
       </div>
       <div className="grid md:grid-cols-2 gap-[2.5vh] md:gap-[2.5vw] mt-[3vh] flex-1 min-h-0">
-        <button onClick={() => go('invite')} className="text-left rounded-[3vh] bg-slate-900 text-white p-[3.2vh] min-h-0 flex flex-col justify-between active:scale-[0.98] transition-transform shadow-xl">
+        <button onClick={() => go('invite')} className="text-left rounded-[3vh] bg-primary text-primary-foreground p-[3.2vh] min-h-0 flex flex-col justify-between active:scale-[0.98] transition-transform shadow-xl">
           <QrCode className="w-[9vh] h-[9vh] text-amber-400 shrink-0" />
           <div><div className="text-[min(4.6vh,5vw)] leading-tight font-bold">I Have an Invitation</div><p className="text-[2.5vh] text-slate-300 mt-[1vh] leading-snug">Already have a visitor invitation? Check in using your invitation pass.</p></div>
         </button>
@@ -286,8 +286,8 @@ function CodeScreen({ intent, go, setFlow, goHome }) {
       <p className="text-2xl text-slate-600 mb-6">{intent === 'checkout' ? 'Scan the QR code on your visitor pass, or type your Pass ID.' : 'Hold the QR code on your invitation pass in front of the camera.'}</p>
       {err && <div className="mb-6"><Banner>{err}</Banner></div>}
       <div className="flex gap-3 mb-6">
-        <button onClick={() => setMode('scan')} className={`flex-1 h-16 rounded-2xl text-xl font-semibold flex items-center justify-center gap-3 ${mode === 'scan' ? 'bg-slate-900 text-white' : 'bg-white border-2 border-slate-300 text-slate-700'}`}><QrCode className="w-6 h-6" />Scan QR code</button>
-        <button onClick={() => setMode('type')} className={`flex-1 h-16 rounded-2xl text-xl font-semibold flex items-center justify-center gap-3 ${mode === 'type' ? 'bg-slate-900 text-white' : 'bg-white border-2 border-slate-300 text-slate-700'}`}><Keyboard className="w-6 h-6" />Type my code</button>
+        <button onClick={() => setMode('scan')} className={`flex-1 h-16 rounded-2xl text-xl font-semibold flex items-center justify-center gap-3 ${mode === 'scan' ? 'bg-primary text-primary-foreground' : 'bg-white border-2 border-slate-300 text-slate-700'}`}><QrCode className="w-6 h-6" />Scan QR code</button>
+        <button onClick={() => setMode('type')} className={`flex-1 h-16 rounded-2xl text-xl font-semibold flex items-center justify-center gap-3 ${mode === 'type' ? 'bg-primary text-primary-foreground' : 'bg-white border-2 border-slate-300 text-slate-700'}`}><Keyboard className="w-6 h-6" />Type my code</button>
       </div>
       {mode === 'scan' ? (
         <div className="space-y-4">
@@ -459,7 +459,7 @@ function WalkInScreen({ goHome, setFlow, go }) {
               <Field key={i} label={`Visitor ${i + 2} — full name`} required><input className={inputCls} value={f.companion_names[i] || ''} maxLength={80} autoComplete="off" onChange={e => setF(p => { const c = [...p.companion_names]; c[i] = e.target.value; return { ...p, companion_names: c }; })} /></Field>))}</div>}
           </div>
           <div className="sm:col-span-2"><div className="text-base font-medium text-slate-600 mb-2">I am a</div>
-            <div className="flex flex-wrap gap-3">{CATEGORIES.map(([k, l]) => <button key={k} onClick={() => setF(p => ({ ...p, visitor_category: k }))} className={`h-14 px-6 rounded-full text-lg font-medium border-2 ${f.visitor_category === k ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-300 text-slate-700'}`}>{l}</button>)}</div></div>
+            <div className="flex flex-wrap gap-3">{CATEGORIES.map(([k, l]) => <button key={k} onClick={() => setF(p => ({ ...p, visitor_category: k }))} className={`h-14 px-6 rounded-full text-lg font-medium border-2 ${f.visitor_category === k ? 'chip-on  ' : 'bg-white border-slate-300 text-slate-700'}`}>{l}</button>)}</div></div>
         </div>
       )}
       {step === 2 && (
@@ -467,9 +467,9 @@ function WalkInScreen({ goHome, setFlow, go }) {
           <Field label="Who are you here to meet?" required><HostPicker value={host} onChange={setHost} /></Field>
           <Field label="Purpose of visit" required><input className={inputCls} value={f.purpose} onChange={set('purpose')} autoComplete="off" maxLength={200} placeholder="e.g. Product demo, interview, delivery" /></Field>
           <div><div className="text-base font-medium text-slate-600 mb-2">Expected duration</div>
-            <div className="flex flex-wrap gap-3">{DURATIONS.map(([m, l]) => <button key={m} onClick={() => setF(p => ({ ...p, duration_minutes: m }))} className={`h-14 px-6 rounded-full text-lg font-medium border-2 ${f.duration_minutes === m ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-300 text-slate-700'}`}>{l}</button>)}</div></div>
+            <div className="flex flex-wrap gap-3">{DURATIONS.map(([m, l]) => <button key={m} onClick={() => setF(p => ({ ...p, duration_minutes: m }))} className={`h-14 px-6 rounded-full text-lg font-medium border-2 ${f.duration_minutes === m ? 'chip-on  ' : 'bg-white border-slate-300 text-slate-700'}`}>{l}</button>)}</div></div>
           <div><div className="text-base font-medium text-slate-600 mb-2">Are you coming with a vehicle?</div>
-            <div className="flex gap-3">{[[false, 'No vehicle'], [true, 'Yes, I have a vehicle']].map(([k, l]) => <button key={String(k)} onClick={() => setF(p => ({ ...p, has_vehicle: k, vehicle_number: k ? p.vehicle_number : '' }))} className={`h-14 px-6 rounded-full text-lg font-medium border-2 ${f.has_vehicle === k ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-300 text-slate-700'}`}>{l}</button>)}</div>
+            <div className="flex gap-3">{[[false, 'No vehicle'], [true, 'Yes, I have a vehicle']].map(([k, l]) => <button key={String(k)} onClick={() => setF(p => ({ ...p, has_vehicle: k, vehicle_number: k ? p.vehicle_number : '' }))} className={`h-14 px-6 rounded-full text-lg font-medium border-2 ${f.has_vehicle === k ? 'chip-on  ' : 'bg-white border-slate-300 text-slate-700'}`}>{l}</button>)}</div>
             {f.has_vehicle && <div className="mt-4"><Field label="Vehicle number" required><input className={`${inputCls} uppercase`} value={f.vehicle_number} onChange={set('vehicle_number')} autoComplete="off" maxLength={20} placeholder="e.g. MP09AB1234" /></Field></div>}</div>
         </div>
       )}
@@ -637,7 +637,7 @@ export default function KioskApp() {
       {screen === 'walkin' && <WalkInScreen {...props} />}
       {screen === 'done' && <DoneScreen {...props} />}
       {warn && (
-        <div className="fixed inset-0 bg-slate-900/70 flex items-center justify-center z-50 p-8" onClick={() => { lastTouch.current = Date.now(); }}>
+        <div className="fixed inset-0 bg-slate-900/45 flex items-center justify-center z-50 p-8" onClick={() => { lastTouch.current = Date.now(); }}>
           <div className="bg-white rounded-3xl p-10 max-w-lg text-center space-y-5">
             <Clock className="w-16 h-16 mx-auto text-amber-500" />
             <h2 className="text-3xl font-bold">Are you still there?</h2>

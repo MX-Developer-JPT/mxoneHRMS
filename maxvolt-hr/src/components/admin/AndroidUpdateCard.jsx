@@ -41,7 +41,7 @@ export default function AndroidUpdateCard() {
           <div><Label className="text-xs">Build number (versionCode)</Label><Input type="number" min="1" value={build} onChange={e => setBuild(e.target.value)} /></div>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <Button size="sm" className="bg-orange-600 hover:bg-orange-700 text-white" disabled={busy || !(Number(build) > 0)} onClick={() => save(true)}>{on ? 'Save new minimum' : 'Require update now'}</Button>
+          <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" disabled={busy || !(Number(build) > 0)} onClick={() => save(true)}>{on ? 'Save new minimum' : 'Require update now'}</Button>
           {on && <Button size="sm" variant="outline" disabled={busy} onClick={() => save(false)}>Switch off</Button>}
         </div>
         <p className="text-xs text-gray-500">Switch this on only after the version is available in the Play Store (approved and rolled out to everyone). The website and iPhones are not affected.{data.phones?.length ? ` Phones last reported: ${data.phones.map(x => `${x.version || 'older app'} (${x.count})`).join(', ')}.` : ''}</p>

@@ -44,7 +44,7 @@ export default function HRDashboard() {
 
   if (loading) return (
     <div className="flex items-center justify-center h-64">
-      <div className="w-8 h-8 border-[3px] border-indigo-200 dark:border-indigo-900 border-t-indigo-600 rounded-full animate-spin" />
+      <div className="w-8 h-8 border-[3px] border-indigo-200 dark:border-indigo-900 border-t-primary rounded-full animate-spin" />
     </div>
   );
   if (!data) return <div className="p-8 text-center text-gray-400">Could not load dashboard. Please refresh the page.</div>;
@@ -63,7 +63,7 @@ export default function HRDashboard() {
                 {data.deptBreakdown.map(([dept, count]) => (
                   <div key={dept} className="flex justify-between items-center p-3 bg-muted/50 rounded-lg">
                     <span className="text-sm capitalize font-medium text-foreground">{dept}</span>
-                    <span className="text-sm font-bold text-indigo-600 dark:text-indigo-400">{count} employees</span>
+                    <span className="text-sm font-bold text-primary">{count} employees</span>
                   </div>
                 ))}
               </div>
@@ -71,7 +71,7 @@ export default function HRDashboard() {
             <CardContent className="p-5">
               <div className="flex items-start justify-between mb-3">
                 <div className="w-10 h-10 bg-indigo-100 dark:bg-indigo-950/60 rounded-xl flex items-center justify-center">
-                  <Users className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                  <Users className="w-5 h-5 text-primary" />
                 </div>
                 <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
               </div>
@@ -189,9 +189,9 @@ export default function HRDashboard() {
             onClick={() => openModal('Asset Inventory',
               <div className="space-y-3">
                 {[
-                  { label: 'Total Assets', value: data.totalAssets, color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-50 dark:bg-blue-950/40' },
+                  { label: 'Total Assets', value: data.totalAssets, color: 'text-primary', bg: 'bg-blue-50 dark:bg-blue-950/40' },
                   { label: 'Available', value: data.availableAssets, color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-950/40' },
-                  { label: 'Assigned', value: data.assignedAssets, color: 'text-indigo-600 dark:text-indigo-400', bg: 'bg-indigo-50 dark:bg-indigo-950/40' },
+                  { label: 'Assigned', value: data.assignedAssets, color: 'text-primary', bg: 'bg-indigo-50 dark:bg-indigo-950/40' },
                 ].map(({ label, value, color, bg }) => (
                   <div key={label} className={`flex justify-between items-center p-3 ${bg} rounded-lg`}>
                     <span className="text-sm font-medium text-foreground">{label}</span>
@@ -209,7 +209,7 @@ export default function HRDashboard() {
             )}>
             <CardContent className="p-4 flex items-center gap-3">
               <div className="w-10 h-10 bg-blue-100 dark:bg-blue-950/60 rounded-xl flex items-center justify-center shrink-0">
-                <Briefcase className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                <Briefcase className="w-5 h-5 text-primary" />
               </div>
               <div>
                 <p className="text-xl font-bold text-foreground">{data.totalAssets}</p>
@@ -267,7 +267,7 @@ export default function HRDashboard() {
                 </div>
                 <div className="flex justify-between items-center p-3 bg-muted/50 rounded-lg">
                   <span className="text-sm font-medium text-foreground">Active Candidates</span>
-                  <span className="text-sm font-bold text-blue-600 dark:text-blue-400">{data.activeCandidates}</span>
+                  <span className="text-sm font-bold text-primary">{data.activeCandidates}</span>
                 </div>
                 <Link to={createPageUrl('MISDashboard')} className="block text-center text-sm text-primary hover:underline pt-2">MIS Analytics →</Link>
               </div>
@@ -300,7 +300,7 @@ export default function HRDashboard() {
                   {data.deptBreakdown.map(([dept, count]) => (
                     <div key={dept} className="flex items-center gap-3">
                       <div className="w-8 h-8 bg-indigo-100 dark:bg-indigo-950/60 rounded-lg flex items-center justify-center shrink-0">
-                        <Building2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                        <Building2 className="w-4 h-4 text-primary" />
                       </div>
                       <div className="flex-1">
                         <div className="flex justify-between text-sm mb-1">
@@ -308,7 +308,7 @@ export default function HRDashboard() {
                           <span className="text-muted-foreground">{count}</span>
                         </div>
                         <div className="w-full bg-muted rounded-full h-1.5">
-                          <div className="bg-indigo-500 h-1.5 rounded-full" style={{ width: `${(count / data.activeEmployeeCount) * 100}%` }} />
+                          <div className="bg-primary h-1.5 rounded-full" style={{ width: `${(count / data.activeEmployeeCount) * 100}%` }} />
                         </div>
                       </div>
                     </div>
@@ -390,7 +390,7 @@ export default function HRDashboard() {
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2 text-foreground">
-                <Calendar className="w-4 h-4 text-indigo-500" /> Upcoming Events
+                <Calendar className="w-4 h-4 text-primary" /> Upcoming Events
                 <span className="ml-auto text-xs font-normal text-muted-foreground">Next 30 days</span>
               </CardTitle>
             </CardHeader>

@@ -76,7 +76,7 @@ export default function PMSConfiguration() {
           </div>
         </div>
         <div className="flex gap-2">
-          {isHR && <Button onClick={() => setShowForm(true)} className="bg-gray-800 hover:bg-gray-900 text-white gap-2"><Plus className="w-4 h-4" /> New Cycle</Button>}
+          {isHR && <Button onClick={() => setShowForm(true)} className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2"><Plus className="w-4 h-4" /> New Cycle</Button>}
           <Button variant="outline" size="icon" onClick={init}><RefreshCw className="w-4 h-4" /></Button>
         </div>
       </div>
@@ -113,7 +113,7 @@ export default function PMSConfiguration() {
                   </div>
                   {isHR && (
                     <div className="flex items-center gap-2 flex-shrink-0">
-                      <Button size="sm" variant="outline" onClick={() => handleToggleActive(c)} className={c.is_active ? 'text-indigo-600 border-indigo-200' : ''}>
+                      <Button size="sm" variant="outline" onClick={() => handleToggleActive(c)} className={c.is_active ? 'text-primary border-indigo-200' : ''}>
                         {c.is_active ? <ToggleRight className="w-4 h-4 mr-1" /> : <ToggleLeft className="w-4 h-4 mr-1" />}
                         {c.is_active ? 'Deactivate' : 'Set Active'}
                       </Button>
@@ -203,7 +203,7 @@ export default function PMSConfiguration() {
               </div>
 
               <div className="flex gap-3 pt-2">
-                <Button onClick={handleSave} disabled={saving || !form.cycle_name || !form.review_period_start} className="bg-gray-800 hover:bg-gray-900 text-white">
+                <Button onClick={handleSave} disabled={saving || !form.cycle_name || !form.review_period_start} className="bg-primary hover:bg-primary/90 text-primary-foreground">
                   {saving ? 'Saving...' : 'Create Cycle'}
                 </Button>
                 <Button variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>

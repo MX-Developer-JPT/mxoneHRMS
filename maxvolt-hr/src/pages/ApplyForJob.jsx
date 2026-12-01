@@ -161,7 +161,7 @@ export default function ApplyForJob() {
         <h2 className="text-xl font-semibold text-gray-700 mb-2">Job Not Found</h2>
         <p className="text-gray-500 mb-4">This position may no longer be available.</p>
         <a href="/PublicJobBoard">
-          <Button className="bg-orange-500 hover:bg-orange-600">View All Openings</Button>
+          <Button className="bg-primary hover:bg-primary/90">View All Openings</Button>
         </a>
       </div>
     );
@@ -178,7 +178,7 @@ export default function ApplyForJob() {
           {statusLink && (
             <div className="bg-gray-50 border rounded-lg p-3 mb-6 text-left">
               <p className="text-xs text-gray-500 mb-1">Track your application status any time:</p>
-              <a href={statusLink} className="text-sm text-blue-600 hover:underline break-all">{statusLink}</a>
+              <a href={statusLink} className="text-sm text-primary hover:underline break-all">{statusLink}</a>
               <p className="text-xs text-gray-400 mt-1">A copy of this link was also emailed to you.</p>
             </div>
           )}
@@ -391,7 +391,7 @@ export default function ApplyForJob() {
                 <Textarea rows={4} value={form.cover_letter} onChange={e => setForm({ ...form, cover_letter: e.target.value })} placeholder="Tell us why you're a great fit for this role..." />
               </div>
               <div className="pt-2 flex gap-3">
-                <Button type="submit" disabled={submitting} className="bg-orange-500 hover:bg-orange-600 flex-1 sm:flex-none">
+                <Button type="submit" disabled={submitting} className="bg-primary hover:bg-primary/90 flex-1 sm:flex-none">
                   {submitting ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Submitting...</> : 'Submit Application'}
                 </Button>
                 <a href="/PublicJobBoard">

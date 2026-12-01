@@ -103,7 +103,7 @@ export default function ExitInsights({ onOpenCase }) {
             <tbody>
               {(reg?.rows || []).map(r => (
                 <tr key={r.id} className="border-b hover:bg-gray-50 cursor-pointer" onClick={() => onOpenCase?.(r.id)}>
-                  <td className="py-2 pr-3 whitespace-nowrap text-blue-700">{r.reference_no || '—'}</td>
+                  <td className="py-2 pr-3 whitespace-nowrap text-primary">{r.reference_no || '—'}</td>
                   <td className="py-2 pr-3 whitespace-nowrap"><div className="font-medium text-gray-900">{r.employee_name}</div><div className="text-gray-400">{r.employee_code}</div></td>
                   <td className="py-2 pr-3">{r.department}</td><td className="py-2 pr-3">{r.designation}</td><td className="py-2 pr-3">{r.reporting_manager}</td>
                   <td className="py-2 pr-3 whitespace-nowrap">{r.resignation_date}</td><td className="py-2 pr-3 whitespace-nowrap">{r.proposed_lwd}</td><td className="py-2 pr-3 whitespace-nowrap">{r.approved_lwd || '—'}</td>

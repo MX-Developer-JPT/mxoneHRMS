@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 const STYLE = {
   critical: { label: 'Critical', box: 'border-red-300 bg-red-50 text-red-900', icon: AlertOctagon, tone: 'text-red-600' },
   warning: { label: 'Warning', box: 'border-amber-300 bg-amber-50 text-amber-900', icon: AlertTriangle, tone: 'text-amber-600' },
-  information: { label: 'Information', box: 'border-blue-200 bg-blue-50 text-blue-900', icon: Info, tone: 'text-blue-600' },
+  information: { label: 'Information', box: 'border-blue-200 bg-blue-50 text-blue-900', icon: Info, tone: 'text-primary' },
 };
 
 function Flag({ flag, canOverride, onOverride }) {

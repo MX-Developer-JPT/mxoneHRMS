@@ -9,15 +9,15 @@ export const GIVER_ROLES = [
   { value: 'direct_report', label: 'Their direct report (I report to them)' },
 ];
 
-export const scoreColor = (s) => (s == null ? 'bg-gray-200' : s >= 4 ? 'bg-green-500' : s >= 3 ? 'bg-blue-500' : s >= 2 ? 'bg-yellow-500' : 'bg-red-400');
-export const scoreText = (s) => (s == null ? 'text-gray-400' : s >= 4 ? 'text-green-700' : s >= 3 ? 'text-blue-700' : s >= 2 ? 'text-yellow-700' : 'text-red-600');
+export const scoreColor = (s) => (s == null ? 'bg-gray-200' : s >= 4 ? 'bg-green-500' : s >= 3 ? 'bg-primary' : s >= 2 ? 'bg-yellow-500' : 'bg-red-400');
+export const scoreText = (s) => (s == null ? 'text-gray-400' : s >= 4 ? 'text-green-700' : s >= 3 ? 'text-primary' : s >= 2 ? 'text-yellow-700' : 'text-red-600');
 
 export function StarRating({ value, onChange, size = 'w-7 h-7' }) {
   const [hover, setHover] = useState(0);
   return (
     <div className="flex items-center gap-0.5" role="radiogroup">
       {[1, 2, 3, 4, 5].map(n => (
-        <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={`${n} of 5`} onClick={() => onChange(n)} onMouseEnter={() => setHover(n)} onMouseLeave={() => setHover(0)} className="p-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded">
+        <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={`${n} of 5`} onClick={() => onChange(n)} onMouseEnter={() => setHover(n)} onMouseLeave={() => setHover(0)} className="p-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded">
           <Star className={`${size} transition-colors ${n <= (hover || value) ? 'text-yellow-400 fill-yellow-400' : 'text-gray-300'}`} />
         </button>
       ))}

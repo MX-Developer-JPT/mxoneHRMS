@@ -8,15 +8,15 @@
   :root {
     /* ── Obsidian & Gold — light: warm ivory canvas, white surfaces, ink text, gold accents ── */
     --background:              42 27% 96%;
-    --foreground:             226 30% 11%;
+    --foreground:             224 18% 23%;
     --card:                     0 0% 100%;
-    --card-foreground:        226 30% 11%;
+    --card-foreground:        224 18% 23%;
     --popover:                  0 0% 100%;
-    --popover-foreground:     226 30% 11%;
-    --primary:                225 32% 14%;
-    --primary-foreground:      42 60% 96%;
-    --secondary:               40 20% 91%;
-    --secondary-foreground:   226 30% 14%;
+    --popover-foreground:     224 18% 23%;
+    --primary:                 37 76% 36%;
+    --primary-foreground:       0 0% 100%;
+    --secondary:               40 24% 92%;
+    --secondary-foreground:   224 18% 26%;
     --muted:                   40 22% 93%;
     --muted-foreground:       224 10% 42%;
     --accent:                  42 66% 91%;
@@ -28,20 +28,20 @@
     --ring:                    39 66% 48%;
     --gold:                    39 66% 48%;
     --radius:                 0.75rem;
-    --chart-1:  225 45% 30%;
+    --chart-1:  218 55% 52%;
     --chart-2:   39 70% 50%;
     --chart-3:  162 48% 36%;
     --chart-4:    4 66% 52%;
     --chart-5:  250 36% 52%;
 
-    --sidebar-background:     227 28% 8%;
-    --sidebar-foreground:      40 20% 90%;
-    --sidebar-primary:         40 72% 58%;
-    --sidebar-primary-foreground: 227 30% 8%;
-    --sidebar-accent:         227 22% 14%;
-    --sidebar-accent-foreground: 40 72% 70%;
-    --sidebar-border:         227 18% 17%;
-    --sidebar-ring:            40 72% 58%;
+    --sidebar-background:      44 40% 99%;
+    --sidebar-foreground:     224 18% 28%;
+    --sidebar-primary:         37 76% 36%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent:          42 66% 92%;
+    --sidebar-accent-foreground: 32 66% 28%;
+    --sidebar-border:          39 20% 89%;
+    --sidebar-ring:            39 66% 48%;
   }
 
   .dark {
@@ -818,18 +818,29 @@
                       radial-gradient(900px 380px at -10% -12%, hsl(225 45% 40% / 0.07), transparent 60%);
     background-attachment: local;
   }
-  /* obsidian panel with gold light: sidebar, dashboard welcome, sign-in */
-  .obsidian {
+  /* brand panel (sidebar, dashboard welcome, sign-in): soft ivory and champagne by day, obsidian by night */
+  .brand-panel {
+    background-color: #fffdf8;
+    background-image: radial-gradient(520px 260px at 92% -20%, rgba(224,174,69,0.30), transparent 65%),
+                      radial-gradient(420px 320px at -10% 115%, rgba(106,138,201,0.14), transparent 65%),
+                      linear-gradient(165deg, #fffefb 0%, #fdf8ec 60%, #f9f0da 100%);
+    color: hsl(var(--foreground));
+  }
+  .dark .brand-panel {
     background-color: #0d1019;
     background-image: radial-gradient(520px 260px at 92% -20%, rgba(224,174,69,0.22), transparent 65%),
                       radial-gradient(420px 320px at -10% 115%, rgba(68,103,172,0.18), transparent 65%),
                       linear-gradient(165deg, #151a28 0%, #0d1019 55%, #0a0c13 100%);
     color: #f3efe6;
   }
+  /* the chosen item of a row of filters */
+  .chip-on { background-color: #f9efd1; color: #70481f; border-color: #eac76c; font-weight: 600; }
+  .dark .chip-on { background-color: rgba(224,174,69,0.18); color: #f2dd9f; border-color: rgba(224,174,69,0.4); }
   .gold-text {
-    background: linear-gradient(100deg, #f6dc9a 0%, #e0ae45 45%, #c9922b 100%);
+    background: linear-gradient(100deg, #b98324 0%, #a97420 50%, #87581d 100%);
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
+  .dark .gold-text { background-image: linear-gradient(100deg, #f6dc9a 0%, #e0ae45 45%, #c9922b 100%); }
   .gold-fill {
     background-image: linear-gradient(135deg, #f1cf7e 0%, #e0ae45 42%, #c08a27 100%);
     color: #17120a;
@@ -852,9 +863,9 @@
 .dark .hover\:bg-gray-50:hover, .dark .hover\:bg-slate-50:hover, .dark .hover\:bg-white:hover { background-color: hsl(224 16% 15%) !important; }
 .dark .min-h-screen.bg-gradient-to-br { background: transparent !important; }
 
-/* scrollbars on the obsidian panels stay quiet */
-.obsidian ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border: 2px solid transparent; background-clip: padding-box; border-radius: 99px; }
-.obsidian { scrollbar-color: rgba(255,255,255,0.16) transparent; }
+/* scrollbars on the dark brand panels stay quiet */
+.dark .brand-panel ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border: 2px solid transparent; background-clip: padding-box; border-radius: 99px; }
+.dark .brand-panel { scrollbar-color: rgba(255,255,255,0.16) transparent; }
 
 /* native tick boxes and radios follow the theme */
 input[type="checkbox"], input[type="radio"], progress { accent-color: hsl(var(--primary)); }

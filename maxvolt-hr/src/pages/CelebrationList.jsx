@@ -64,7 +64,7 @@ export default function CelebrationList() {
       <div className="flex gap-2 flex-wrap items-center">
         <select aria-label="Month" className="h-9 rounded-md border bg-white px-2 text-sm" value={month} onChange={(e) => setMonth(Number(e.target.value))}>{MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select>
         <select aria-label="Year" className="h-9 rounded-md border bg-white px-2 text-sm" value={year} onChange={(e) => setYear(Number(e.target.value))}>{years.map((y) => <option key={y}>{y}</option>)}</select>
-        {KINDS.map(([k, label]) => <button key={k} onClick={() => setKind(k)} className={`px-3 py-1.5 rounded-full border text-xs ${kind === k ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>{label}</button>)}
+        {KINDS.map(([k, label]) => <button key={k} onClick={() => setKind(k)} className={`px-3 py-1.5 rounded-full border text-xs ${kind === k ? 'chip-on  ' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>{label}</button>)}
       </div>
 
       {error && <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3 flex items-center justify-between gap-3"><span>{error}</span><Button size="sm" variant="outline" onClick={() => setRetry((x) => x + 1)}>Try again</Button></div>}
@@ -86,7 +86,7 @@ export default function CelebrationList() {
                     <td className="px-4 py-2.5 text-gray-600 whitespace-nowrap">{r.phone || r.official_phone ? <>{r.phone && <a className="block hover:underline" href={`tel:${r.phone}`}>{r.phone}</a>}{r.official_phone && <span className="block text-xs text-gray-400">Official: {r.official_phone}</span>}</> : '—'}</td>
                     <td className="px-4 py-2.5 text-gray-600 break-all">{r.email || r.personal_email ? <>{r.email && <a className="block hover:underline" href={`mailto:${r.email}`}>{r.email}</a>}{r.personal_email && <span className="block text-xs text-gray-400">Personal: {r.personal_email}</span>}</> : '—'}</td>
                     <td className="px-4 py-2.5">{r.birthday ? <span className="inline-flex items-center gap-1.5 text-pink-700"><Cake className="w-3.5 h-3.5" />{r.birthday}</span> : '—'}</td>
-                    <td className="px-4 py-2.5">{r.anniversary ? <span className="inline-flex items-center gap-1.5 text-blue-700"><Award className="w-3.5 h-3.5" />{r.anniversary} · {r.years} yr{r.years > 1 ? 's' : ''}</span> : '—'}</td>
+                    <td className="px-4 py-2.5">{r.anniversary ? <span className="inline-flex items-center gap-1.5 text-primary"><Award className="w-3.5 h-3.5" />{r.anniversary} · {r.years} yr{r.years > 1 ? 's' : ''}</span> : '—'}</td>
                   </tr>
                 ))}
                 {!rows.length && <tr><td colSpan={7} className="py-10 text-center text-gray-400">Nobody in {MONTHS[month - 1]}</td></tr>}

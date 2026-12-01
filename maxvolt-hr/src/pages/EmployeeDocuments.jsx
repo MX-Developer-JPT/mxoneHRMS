@@ -246,12 +246,12 @@ export default function EmployeeDocuments() {
 
                 <div className="flex items-end gap-2">
                   <div className="text-sm text-gray-600 pb-1">
-                    <span className="font-semibold text-blue-700">{bulkMatchCount}</span> doc{bulkMatchCount !== 1 ? 's' : ''} match
+                    <span className="font-semibold text-primary">{bulkMatchCount}</span> doc{bulkMatchCount !== 1 ? 's' : ''} match
                   </div>
                   <Button
                     onClick={handleBulkDownload}
                     disabled={downloading || !bulkMatchCount}
-                    className="gap-2 bg-blue-600 hover:bg-blue-700"
+                    className="gap-2 bg-primary hover:bg-primary/90"
                   >
                     <Download className="w-4 h-4" />
                     {downloading ? 'Preparing ZIP…' : 'Download ZIP'}
@@ -293,7 +293,7 @@ export default function EmployeeDocuments() {
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
-                      <User className="w-5 h-5 text-blue-600" />
+                      <User className="w-5 h-5 text-primary" />
                     </div>
                     <div>
                       <p className="font-semibold">{name}</p>
@@ -357,7 +357,7 @@ export default function EmployeeDocuments() {
                                   </a>
                                 )}
                                 {doc.status !== 'verified' && (
-                                  <Button size="sm" className="flex-1 bg-green-600 hover:bg-green-700 text-white" onClick={() => handleVerifyStatus(doc.id, 'verified')}>
+                                  <Button size="sm" className="flex-1 bg-green-600 hover:bg-green-600 hover:brightness-95 text-white" onClick={() => handleVerifyStatus(doc.id, 'verified')}>
                                     Verify
                                   </Button>
                                 )}

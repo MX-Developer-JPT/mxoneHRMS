@@ -118,7 +118,7 @@ export default function CandidateDetailDialog({ candidate, open, onClose, onCand
           <div className="space-y-4">
             {/* Applied position — most important context, shown up top */}
             <div className="flex items-center gap-3 flex-wrap bg-blue-50 rounded-lg px-3 py-2">
-              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700">
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
                 <Briefcase className="w-4 h-4" /> {localCandidate.position_applied || 'Position not specified'}
               </span>
               {localCandidate.department && (
@@ -152,7 +152,7 @@ export default function CandidateDetailDialog({ candidate, open, onClose, onCand
                 <span className="text-sm text-gray-400 italic">No CV uploaded</span>
               )}
               {localCandidate.resume_url && (
-                <Button size="sm" onClick={handleAIScore} disabled={scoring} className="bg-purple-600 hover:bg-purple-700">
+                <Button size="sm" onClick={handleAIScore} disabled={scoring} className="bg-primary hover:bg-primary/90">
                   {scoring ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Analysing...</> : <><Sparkles className="w-4 h-4 mr-2" />AI Score CV</>}
                 </Button>
               )}

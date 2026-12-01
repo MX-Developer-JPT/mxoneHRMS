@@ -358,12 +358,12 @@ export default function VisitorManagement() {
         {canOperate && (
           <div className="flex gap-2 shrink-0">
             {v.status === 'approved' && (
-              <Button size="sm" onClick={() => handleResolvedVisitor(v)} className="bg-green-600 hover:bg-green-700">
+              <Button size="sm" onClick={() => handleResolvedVisitor(v)} className="bg-green-600 hover:bg-green-600 hover:brightness-95">
                 <LogIn className="w-3.5 h-3.5 mr-1" /> Check In
               </Button>
             )}
             {v.status === 'checked_in' && (
-              <Button size="sm" disabled={actioningId === v.id} onClick={() => doCheckOut(v)} className="bg-orange-600 hover:bg-orange-700">
+              <Button size="sm" disabled={actioningId === v.id} onClick={() => doCheckOut(v)} className="bg-primary hover:bg-primary/90">
                 <LogOut className="w-3.5 h-3.5 mr-1" /> Check Out
               </Button>
             )}
@@ -381,7 +381,7 @@ export default function VisitorManagement() {
       <div className="max-w-6xl mx-auto space-y-5">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3">
-            <div className="p-3 bg-blue-600 rounded-xl"><Users className="w-6 h-6 text-white" /></div>
+            <div className="p-3 bg-primary rounded-xl"><Users className="w-6 h-6 text-white" /></div>
             <div>
               <h1 className="text-2xl font-bold text-gray-900">Visitor Management</h1>
               <p className="text-gray-500 text-sm">
@@ -400,7 +400,7 @@ export default function VisitorManagement() {
             {canOperate && (
               <>
                 <Button variant="outline" size="sm" onClick={() => setShowScanner(true)}><QrCode className="w-3.5 h-3.5 mr-1.5" />Scan QR</Button>
-                <Button size="sm" onClick={() => { resetWalkIn(); setShowWalkIn(true); }} className="bg-blue-600 hover:bg-blue-700">
+                <Button size="sm" onClick={() => { resetWalkIn(); setShowWalkIn(true); }} className="bg-primary hover:bg-primary/90">
                   <UserPlus className="w-3.5 h-3.5 mr-1.5" />Walk-in Registration
                 </Button>
               </>
@@ -410,13 +410,13 @@ export default function VisitorManagement() {
 
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           {[
-            { key: 'today', label: "Today's Visitors", count: todaysVisitors.length, textClass: 'text-blue-600' },
-            { key: 'expected', label: 'Expected', count: expectedVisitors.length, textClass: 'text-indigo-600' },
+            { key: 'today', label: "Today's Visitors", count: todaysVisitors.length, textClass: 'text-primary' },
+            { key: 'expected', label: 'Expected', count: expectedVisitors.length, textClass: 'text-primary' },
             { key: 'pending', label: 'Pending Approvals', count: pendingApprovals.length, textClass: 'text-yellow-600' },
             { key: 'inside', label: 'Currently Inside', count: currentlyInside.length, textClass: 'text-green-600' },
             { key: 'overdue', label: 'Overdue', count: overdueVisitors.length, textClass: 'text-red-600' },
           ].map(c => (
-            <Card key={c.key} className={`cursor-pointer hover:shadow-md transition-all ${dashFilter === c.key && tab === 'dashboard' ? 'ring-2 ring-blue-400' : ''}`}
+            <Card key={c.key} className={`cursor-pointer hover:shadow-md transition-all ${dashFilter === c.key && tab === 'dashboard' ? 'ring-2 ring-ring' : ''}`}
               onClick={() => { setTab('dashboard'); setDashFilter(prev => prev === c.key ? 'all' : c.key); }}>
               <CardContent className="p-3 text-center">
                 <p className={`text-2xl font-bold ${c.textClass}`}>{c.count}</p>
@@ -428,7 +428,7 @@ export default function VisitorManagement() {
 
         <div className="flex gap-2 border-b">
           {[['dashboard', 'Dashboard'], ['currently_inside', 'Currently Inside'], ['history', 'History']].map(([k, label]) => (
-            <button key={k} onClick={() => setTab(k)} className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${tab === k ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+            <button key={k} onClick={() => setTab(k)} className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${tab === k ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
               {label}
             </button>
           ))}
@@ -559,7 +559,7 @@ export default function VisitorManagement() {
               </div>
             </div>
             <div className="flex gap-3 pt-2">
-              <Button type="submit" disabled={submitting} className="bg-blue-600 hover:bg-blue-700">{submitting ? 'Submitting...' : 'Send Approval Request'}</Button>
+              <Button type="submit" disabled={submitting} className="bg-primary hover:bg-primary/90">{submitting ? 'Submitting...' : 'Send Approval Request'}</Button>
               <Button type="button" variant="outline" onClick={() => setShowWalkIn(false)}>Cancel</Button>
             </div>
           </form>
@@ -593,7 +593,7 @@ export default function VisitorManagement() {
                 </div>
               </div>
               <div className="flex gap-3 pt-1">
-                <Button disabled={actioningId === checkInTarget.id} onClick={doCheckIn} className="bg-green-600 hover:bg-green-700">
+                <Button disabled={actioningId === checkInTarget.id} onClick={doCheckIn} className="bg-green-600 hover:bg-green-600 hover:brightness-95">
                   <LogIn className="w-4 h-4 mr-1.5" /> Check In
                 </Button>
                 <Button variant="outline" onClick={() => setCheckInTarget(null)}>Cancel</Button>
@@ -620,7 +620,7 @@ export default function VisitorManagement() {
               )}
             </div>
             <div className="flex gap-2 justify-center">
-              <Button size="sm" disabled={!passBlob || passBusy} onClick={handleDownloadPass} className="bg-blue-600 hover:bg-blue-700">
+              <Button size="sm" disabled={!passBlob || passBusy} onClick={handleDownloadPass} className="bg-primary hover:bg-primary/90">
                 <Download className="w-3.5 h-3.5 mr-1.5" /> Download
               </Button>
               <Button size="sm" variant="outline" disabled={!passBlob || passBusy} onClick={handleSharePass}>
@@ -638,8 +638,8 @@ export default function VisitorManagement() {
           <DialogHeader><DialogTitle>Emergency Headcount</DialogTitle></DialogHeader>
           <div className="space-y-2">
             <div className="bg-blue-50 rounded-lg p-4 text-center">
-              <p className="text-3xl font-bold text-blue-700">{currentlyInside.length}</p>
-              <p className="text-sm text-blue-600">Visitors currently inside the premises</p>
+              <p className="text-3xl font-bold text-primary">{currentlyInside.length}</p>
+              <p className="text-sm text-primary">Visitors currently inside the premises</p>
             </div>
             <div className="space-y-1.5">
               {headcountByCategory.filter(c => c.count > 0).map(c => (

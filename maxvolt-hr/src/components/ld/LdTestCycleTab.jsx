@@ -80,7 +80,7 @@ export default function LdTestCycleTab() {
                 <span className="text-sm text-gray-500">{ind.progress.done} of {ind.progress.total} steps done · {ind.progress.percent}%</span>
                 <Link to={link('LdInductionDetail')} className="sm:ml-auto"><Button size="sm"><ExternalLink className="w-4 h-4 mr-1.5" />Open the test induction</Button></Link>
               </div>
-              <div className="h-2.5 rounded-full bg-gray-200 overflow-hidden"><div className="h-full bg-blue-600 transition-all" style={{ width: `${ind.progress.percent}%` }} /></div>
+              <div className="h-2.5 rounded-full bg-gray-200 overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${ind.progress.percent}%` }} /></div>
               {ind.status === 'COMPLETED' && <div className="text-sm bg-green-50 border border-green-200 text-green-800 rounded p-2 flex items-center gap-2"><CheckCircle2 className="w-4 h-4" />The test induction is complete.</div>}
               <div>
                 <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Jump straight to a learner step</div>

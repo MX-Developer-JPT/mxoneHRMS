@@ -509,7 +509,7 @@ function Avatar({ name, size = 'md' }) {
 function NavSectionLabel({ label }) {
   if (!label) return null;
   return (
-    <p className="px-3 pt-5 pb-1.5 text-[10px] font-bold tracking-[0.18em] uppercase text-gold-300/60 select-none">
+    <p className="px-3 pt-5 pb-1.5 text-[10px] font-bold tracking-[0.18em] uppercase text-gold-700/80 dark:text-gold-300/60 select-none">
       {label}
     </p>
   );
@@ -528,13 +528,13 @@ function NavItem({ item, isActive, onClick }) {
         relative flex items-center gap-3 px-3 py-[9px] rounded-xl text-[13px] font-medium
         transition-all duration-150 select-none group
         ${isActive
-          ? 'bg-gradient-to-r from-gold-400/20 via-gold-400/8 to-transparent text-gold-200 ring-1 ring-inset ring-gold-400/20'
-          : 'text-white/60 hover:bg-white/[0.06] hover:text-white'
+          ? 'bg-gradient-to-r from-gold-400/25 via-gold-300/10 to-transparent text-gold-800 dark:text-gold-200 ring-1 ring-inset ring-gold-400/40 dark:ring-gold-400/20'
+          : 'text-muted-foreground hover:bg-gold-400/10 hover:text-foreground dark:text-white/60 dark:hover:bg-white/[0.06] dark:hover:text-white'
         }
       `}
     >
       {isActive && <span aria-hidden className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-gradient-to-b from-gold-200 to-gold-500" />}
-      <Icon className={`w-4 h-4 flex-shrink-0 transition-colors ${isActive ? 'text-gold-300' : 'text-white/40 group-hover:text-gold-300'}`} />
+      <Icon className={`w-4 h-4 flex-shrink-0 transition-colors ${isActive ? 'text-gold-700 dark:text-gold-300' : 'text-muted-foreground/70 group-hover:text-gold-700 dark:text-white/40 dark:group-hover:text-gold-300'}`} />
       <span className="flex-1 truncate">{item.name}</span>
     </Link>
   );
@@ -1058,7 +1058,7 @@ function LayoutInner({ children, currentPageName }) {
 
       {/* ── Desktop Sidebar — Apple macOS style ─────────────── */}
       <aside
-        className="obsidian hidden lg:flex flex-col flex-shrink-0 w-64 border-r border-white/[0.06]"
+        className="brand-panel hidden lg:flex flex-col flex-shrink-0 w-64 border-r border-border dark:border-white/[0.06]"
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
         {/* Brand */}
@@ -1067,18 +1067,18 @@ function LayoutInner({ children, currentPageName }) {
             <img src="/favicon.svg?v=7" alt="MaxVolt" className="w-full h-full object-contain" />
           </div>
           <div className="min-w-0">
-            <p className="font-display font-extrabold text-[17px] text-white truncate leading-none">Maxvolt <span className="gold-text">One</span></p>
-            <p className="text-[10px] text-white/45 mt-1.5 leading-tight">{TAGLINE}</p>
+            <p className="font-display font-extrabold text-[17px] text-foreground dark:text-white truncate leading-none">Maxvolt <span className="gold-text">One</span></p>
+            <p className="text-[10px] text-muted-foreground dark:text-white/45 mt-1.5 leading-tight">{TAGLINE}</p>
           </div>
         </div>
 
         {/* User card */}
         <div className="px-3 pb-2">
-          <div className="flex items-center gap-3 px-3 py-2.5 rounded-2xl bg-white/[0.05] ring-1 ring-inset ring-white/10">
+          <div className="flex items-center gap-3 px-3 py-2.5 rounded-2xl bg-card/80 ring-1 ring-inset ring-gold-400/30 shadow-sm dark:bg-white/[0.05] dark:ring-white/10">
             <Avatar name={displayName} role={userRole} />
             <div className="flex-1 min-w-0">
-              <p className="font-semibold text-[13px] text-white truncate leading-tight">{displayName}</p>
-              <p className="text-[11px] text-gold-300/80 capitalize mt-1 leading-none">
+              <p className="font-semibold text-[13px] text-foreground dark:text-white truncate leading-tight">{displayName}</p>
+              <p className="text-[11px] text-gold-700 dark:text-gold-300/80 capitalize mt-1 leading-none">
                 {userRole?.replace(/_/g, ' ')}
               </p>
             </div>
@@ -1086,15 +1086,15 @@ function LayoutInner({ children, currentPageName }) {
         </div>
 
         {/* Search */}
-        <div className="px-3 py-2 border-b border-white/[0.07]">
+        <div className="px-3 py-2 border-b border-border dark:border-white/[0.07]">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-white/35" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground dark:text-white/35" />
             <input
               type="text"
               value={menuSearch}
               onChange={e => setMenuSearch(e.target.value)}
               placeholder="Search menu…"
-              className="w-full pl-9 pr-3 py-2 text-[12.5px] rounded-xl bg-white/[0.06] border-none outline-none text-white placeholder-white/35 focus:ring-2 focus:ring-gold-400/40"
+              className="w-full pl-9 pr-3 py-2 text-[12.5px] rounded-xl bg-card border border-border outline-none text-foreground placeholder:text-muted-foreground dark:bg-white/[0.06] dark:border-transparent dark:text-white dark:placeholder:text-white/35 focus:ring-2 focus:ring-gold-400/40"
             />
           </div>
         </div>
@@ -1117,13 +1117,13 @@ function LayoutInner({ children, currentPageName }) {
             </div>
           ))}
           {menuSearch && filteredMenuGroups(menuSearch).length === 0 && (
-            <p className="px-3 py-4 text-xs text-white/40 text-center">No results for "{menuSearch}"</p>
+            <p className="px-3 py-4 text-xs text-muted-foreground dark:text-white/40 text-center">No results for "{menuSearch}"</p>
           )}
         </nav>
 
         {/* Footer */}
         <div
-          className="px-3 py-2 border-t border-white/[0.07] space-y-0.5"
+          className="px-3 py-2 border-t border-border dark:border-white/[0.07] space-y-0.5"
           style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 0.5rem)' }}
         >
           <div className="px-1 flex justify-end mb-1" data-tour="notif-bell">
@@ -1132,21 +1132,21 @@ function LayoutInner({ children, currentPageName }) {
           <button
             data-tour="theme-toggle"
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            className="w-full flex items-center gap-3 px-3 py-[9px] rounded-xl text-[13px] font-medium text-white/60 hover:bg-white/[0.06] hover:text-white transition-colors"
+            className="w-full flex items-center gap-3 px-3 py-[9px] rounded-xl text-[13px] font-medium text-muted-foreground hover:bg-gold-400/10 hover:text-foreground dark:text-white/60 dark:hover:bg-white/[0.06] dark:hover:text-white transition-colors"
           >
             {theme === 'dark'
-              ? <><Sun  className="w-4 h-4 flex-shrink-0 text-gold-300" /><span>Light Mode</span></>
-              : <><Moon className="w-4 h-4 flex-shrink-0 text-gold-300" /><span>Dark Mode</span></>
+              ? <><Sun  className="w-4 h-4 flex-shrink-0 text-gold-600 dark:text-gold-300" /><span>Light Mode</span></>
+              : <><Moon className="w-4 h-4 flex-shrink-0 text-gold-600 dark:text-gold-300" /><span>Dark Mode</span></>
             }
           </button>
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-3 py-[9px] rounded-xl text-[13px] font-medium text-red-300 hover:bg-red-500/10 transition-colors"
+            className="w-full flex items-center gap-3 px-3 py-[9px] rounded-xl text-[13px] font-medium text-red-600 dark:text-red-300 hover:bg-red-500/10 transition-colors"
           >
             <LogOut className="w-4 h-4 flex-shrink-0" />
             <span>Sign out</span>
           </button>
-          <div className="px-3 pt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-white/35">
+          <div className="px-3 pt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-muted-foreground dark:text-white/35">
             <a href="/PrivacyPolicy" target="_blank" rel="noreferrer" className="hover:underline">Privacy</a>
             <span>·</span>
             <a href="/TermsOfService" target="_blank" rel="noreferrer" className="hover:underline">Terms</a>

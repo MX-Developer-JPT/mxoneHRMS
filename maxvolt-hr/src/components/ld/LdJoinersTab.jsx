@@ -74,7 +74,7 @@ export default function LdJoinersTab() {
     setBusy(false);
   };
 
-  if (!rows) return <div className="flex justify-center p-10"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>;
+  if (!rows) return <div className="flex justify-center p-10"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2 items-center">
@@ -99,7 +99,7 @@ export default function LdJoinersTab() {
             {shown.map(r => (
               <tr key={r.id} className="border-b last:border-0 hover:bg-gray-50">
                 <td className="p-2 w-8">{r.status === 'IN_PROGRESS' && <input type="checkbox" aria-label={`Select ${r.name}`} checked={sel.includes(r.id)} onChange={() => setSel(x => (x.includes(r.id) ? x.filter(i => i !== r.id) : [...x, r.id]))} />}</td>
-                <td className="p-2"><Link className="text-blue-700 hover:underline font-medium" to={`/LdInductionDetail?id=${r.id}`}>{r.name}</Link><div className="text-[11px] text-gray-400">{r.code} · {r.designation}</div></td>
+                <td className="p-2"><Link className="text-primary hover:underline font-medium" to={`/LdInductionDetail?id=${r.id}`}>{r.name}</Link><div className="text-[11px] text-gray-400">{r.code} · {r.designation}</div></td>
                 <td>{r.department}</td><td>{fmtDate(r.doj)}</td><td>{r.manager || '—'}</td><td>{r.buddy || <span className="text-amber-600">none</span>}</td>
                 <td className="w-32"><Progress value={r.progress.percent} className="h-1.5" /><div className="text-[10px] text-gray-500">{r.progress.done}/{r.progress.total}</div></td>
                 <td className="text-xs">{r.current_gate}</td><td className={r.overdue_gates ? 'text-red-600 text-xs' : 'text-xs'}>{fmtDate(r.due_date)}</td>

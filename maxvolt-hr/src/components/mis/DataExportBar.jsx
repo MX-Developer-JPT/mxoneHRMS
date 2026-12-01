@@ -37,7 +37,7 @@ export default function DataExportBar({ fn, label = 'Export to Excel', initialFr
       {statuses && <label className="text-xs text-gray-500 flex flex-col gap-1">Status
         <select className={cls} value={status} onChange={e => setStatus(e.target.value)}><option value="all">All</option>{statuses.map(s => <option key={s[0]} value={s[0]}>{s[1]}</option>)}</select>
       </label>}
-      <button onClick={run} disabled={busy} className="h-9 inline-flex items-center gap-2 rounded-md bg-green-600 px-3 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-60">
+      <button onClick={run} disabled={busy} className="h-9 inline-flex items-center gap-2 rounded-md bg-green-600 px-3 text-sm font-medium text-white hover:bg-green-600 hover:brightness-95 disabled:opacity-60">
         {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} {label}
       </button>
     </div>

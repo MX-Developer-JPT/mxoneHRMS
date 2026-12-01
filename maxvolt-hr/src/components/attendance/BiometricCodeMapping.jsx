@@ -170,7 +170,7 @@ export default function BiometricCodeMapping() {
                             size="sm"
                             disabled={!selectedEmpId || saving[code]}
                             onClick={() => handleAssign(code, selectedEmpId)}
-                            className="bg-blue-600 hover:bg-blue-700 text-white"
+                            className="bg-primary hover:bg-primary/90 text-primary-foreground"
                           >
                             {saving[code]
                               ? <RefreshCw className="w-3 h-3 animate-spin" />

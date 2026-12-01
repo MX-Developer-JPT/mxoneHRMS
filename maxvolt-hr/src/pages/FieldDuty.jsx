@@ -300,13 +300,13 @@ export default function FieldDuty() {
             </>
           )}
           {scope === 'mine' && (
-            <Button size="sm" className="bg-orange-600 hover:bg-orange-700 text-white" onClick={() => openFormFor(null)}>
+            <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => openFormFor(null)}>
               <FileText className="w-4 h-4 mr-1" /> Reimbursement Form
               {unclaimedCompletedCount > 0 && <Badge className="ml-1.5 bg-white/20 text-white">{unclaimedCompletedCount}</Badge>}
             </Button>
           )}
           {scope === 'all' && canManage && distinctEmployees.length > 0 && (
-            <Button size="sm" className="bg-orange-600 hover:bg-orange-700 text-white" onClick={() => setPickEmployeeOpen(true)}>
+            <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => setPickEmployeeOpen(true)}>
               <FileText className="w-4 h-4 mr-1" /> Generate Form for Employee
             </Button>
           )}
@@ -361,9 +361,9 @@ export default function FieldDuty() {
             )}
             <p className="text-xs text-gray-400">Keep the app open (screen stays awake). Points sync every 20 seconds.</p>
             {activeTrip.source === 'od_attendance' && (
-              <p className="text-xs text-indigo-600 font-medium">Started automatically for your Outduty attendance — it'll stop automatically when you check out.</p>
+              <p className="text-xs text-primary font-medium">Started automatically for your Outduty attendance — it'll stop automatically when you check out.</p>
             )}
-            <Button className="bg-red-600 hover:bg-red-700 text-white" onClick={openEndDialog} disabled={busy}>
+            <Button className="bg-red-600 hover:bg-red-600 hover:brightness-95 text-white" onClick={openEndDialog} disabled={busy}>
               <Square className="w-4 h-4 mr-2" /> End Trip
             </Button>
           </CardContent>
@@ -374,7 +374,7 @@ export default function FieldDuty() {
             <MapPin className="w-10 h-10 mx-auto text-orange-400" />
             {myTracking.eligible ? (<>
               <p className="text-gray-600 text-sm">Start a trip when you leave for field work. Your route distance is measured by GPS.</p>
-              <Button className="bg-orange-600 hover:bg-orange-700 text-white" onClick={() => setStartDialog(true)}>
+              <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => setStartDialog(true)}>
                 <Play className="w-4 h-4 mr-2" /> Start Field Trip
               </Button>
             </>) : (
@@ -494,7 +494,7 @@ export default function FieldDuty() {
             <p className="text-xs text-gray-400">Location permission is required. Keep the app open while travelling — the screen will stay awake and distance is recorded from GPS.</p>
             <div className="flex justify-end gap-2">
               <Button variant="outline" size="sm" onClick={() => setStartDialog(false)}>Cancel</Button>
-              <Button size="sm" className="bg-orange-600 hover:bg-orange-700 text-white" onClick={startTrip} disabled={busy}>
+              <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={startTrip} disabled={busy}>
                 {busy ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Play className="w-4 h-4 mr-2" />} Start
               </Button>
             </div>
@@ -518,7 +518,7 @@ export default function FieldDuty() {
             </div>
             <div className="flex justify-end gap-2">
               <Button variant="outline" size="sm" onClick={() => setEndDialog(false)}>Cancel</Button>
-              <Button size="sm" className="bg-red-600 hover:bg-red-700 text-white" onClick={endTrip} disabled={busy}>
+              <Button size="sm" className="bg-red-600 hover:bg-red-600 hover:brightness-95 text-white" onClick={endTrip} disabled={busy}>
                 {busy ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Square className="w-4 h-4 mr-2" />} End Trip
               </Button>
             </div>
@@ -542,7 +542,7 @@ export default function FieldDuty() {
             <p className="text-xs text-gray-400">Per Maxvolt Travel Policy (Annexure 2): ₹9/km for 4-Wheeler, ₹5/km for 2-Wheeler, petrol/diesel/CNG.</p>
             <div className="flex justify-end gap-2">
               <Button variant="outline" size="sm" onClick={() => setRateDialog(false)}>Cancel</Button>
-              <Button size="sm" className="bg-orange-600 hover:bg-orange-700 text-white" onClick={saveRates}>Save</Button>
+              <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={saveRates}>Save</Button>
             </div>
           </div>
         </DialogContent>
@@ -638,7 +638,7 @@ export default function FieldDuty() {
                 </div>
                 <div className="flex justify-end gap-2 pt-2 border-t flex-wrap">
                   <Button variant="outline" size="sm" onClick={downloadPreview}><Printer className="w-4 h-4 mr-1" /> Download / Print</Button>
-                  <Button size="sm" className="bg-orange-600 hover:bg-orange-700 text-white" onClick={submitForm} disabled={submitting}>
+                  <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={submitForm} disabled={submitting}>
                     {submitting ? <RefreshCw className="w-4 h-4 mr-1 animate-spin" /> : <CheckCircle2 className="w-4 h-4 mr-1" />} Submit for Approval
                   </Button>
                 </div>

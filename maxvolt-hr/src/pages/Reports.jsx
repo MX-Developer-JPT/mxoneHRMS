@@ -80,10 +80,10 @@ const REPORTS = [
 ];
 
 const COLOR = {
-  blue:    { card: 'bg-blue-50 border-blue-200',    icon: 'bg-blue-100 text-blue-600',    badge: 'bg-blue-600' },
+  blue:    { card: 'bg-blue-50 border-blue-200',    icon: 'bg-blue-100 text-blue-600',    badge: 'bg-primary' },
   green:   { card: 'bg-green-50 border-green-200',  icon: 'bg-green-100 text-green-600',  badge: 'bg-green-600' },
-  purple:  { card: 'bg-purple-50 border-purple-200',icon: 'bg-purple-100 text-purple-600',badge: 'bg-purple-600' },
-  indigo:  { card: 'bg-indigo-50 border-indigo-200',icon: 'bg-indigo-100 text-indigo-600',badge: 'bg-indigo-600' },
+  purple:  { card: 'bg-purple-50 border-purple-200',icon: 'bg-purple-100 text-purple-600',badge: 'bg-primary' },
+  indigo:  { card: 'bg-indigo-50 border-indigo-200',icon: 'bg-indigo-100 text-indigo-600',badge: 'bg-primary' },
   emerald: { card: 'bg-emerald-50 border-emerald-200',icon:'bg-emerald-100 text-emerald-600',badge:'bg-emerald-600' },
   red:     { card: 'bg-red-50 border-red-200',      icon: 'bg-red-100 text-red-600',      badge: 'bg-red-600' },
   amber:   { card: 'bg-amber-50 border-amber-200',  icon: 'bg-amber-100 text-amber-600',  badge: 'bg-amber-600' },
@@ -122,7 +122,7 @@ function StatsStrip() {
     base44.functions.invoke('getMISData', {}).then(r => setStats(r.data?.metrics)).catch(() => {});
   }, []);
   const items = [
-    { label: 'Active Employees', value: stats?.totalActive ?? '—', icon: Users, color: 'text-blue-600' },
+    { label: 'Active Employees', value: stats?.totalActive ?? '—', icon: Users, color: 'text-primary' },
     { label: 'Present Today',    value: stats?.presentToday ?? '—', icon: TrendingUp, color: 'text-green-600' },
     { label: 'Pending Leaves',   value: stats?.pendingLeaveRequests ?? '—', icon: FileText, color: 'text-amber-600' },
     { label: 'Attrition Rate',   value: stats ? `${stats.attritionRate}%` : '—', icon: TrendingDown, color: 'text-red-600' },
@@ -209,7 +209,7 @@ function ReportPanel({ report, departments, onClose, onData }) {
           />
         </div>
         <div className="flex items-end">
-          <Button onClick={run} disabled={loading} className="h-9 gap-2 bg-blue-600 hover:bg-blue-700">
+          <Button onClick={run} disabled={loading} className="h-9 gap-2 bg-primary hover:bg-primary/90">
             {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <BarChart3 className="w-4 h-4" />}
             {loading ? 'Generating…' : 'Generate'}
           </Button>
@@ -249,7 +249,7 @@ function PreviewTable({ data, report }) {
               value={search} onChange={e => setSearch(e.target.value)}
               placeholder="Search…" className="pl-8 h-8 w-44 text-sm" />
           </div>
-          <Button onClick={handleDownload} size="sm" className="gap-1.5 bg-green-600 hover:bg-green-700 h-8">
+          <Button onClick={handleDownload} size="sm" className="gap-1.5 bg-green-600 hover:bg-green-600 hover:brightness-95 h-8">
             <Download className="w-3.5 h-3.5" /> CSV
           </Button>
         </div>
@@ -318,7 +318,7 @@ export default function Reports() {
     <div className="min-h-screen bg-gray-50 p-4 md:p-6 space-y-6">
       {/* Page header */}
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center">
+        <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center">
           <BarChart3 className="w-5 h-5 text-white" />
         </div>
         <div>

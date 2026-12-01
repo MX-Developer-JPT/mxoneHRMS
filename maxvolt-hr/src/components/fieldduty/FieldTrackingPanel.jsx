@@ -86,7 +86,7 @@ function RulesEditor({ onClose }) {
         <label className="flex items-center gap-2 text-sm"><Switch checked={!!cfg.snap_to_roads} onCheckedChange={v => setCfg({ ...cfg, snap_to_roads: v })} /> Draw routes along roads (needs the road-matching service)</label>
         <label className="flex items-center gap-2 text-sm"><Switch checked={!!cfg.require_duty_day} onCheckedChange={v => setCfg({ ...cfg, require_duty_day: v })} /> Track only on an approved field-duty day (OD attendance or official gate pass)</label>
       </div>
-      <div className="flex gap-2"><Button size="sm" className="bg-orange-600 hover:bg-orange-700 text-white" disabled={saving} onClick={save}>Save rules</Button><Button size="sm" variant="outline" onClick={onClose}>Cancel</Button></div>
+      <div className="flex gap-2"><Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" disabled={saving} onClick={save}>Save rules</Button><Button size="sm" variant="outline" onClick={onClose}>Cancel</Button></div>
     </div>
   );
 }
@@ -167,8 +167,8 @@ export default function FieldTrackingPanel({ isHR }) {
             <p className="text-xs text-gray-500">Only employees enabled under Field Duty Eligibility are tracked or listed. Location is recorded only during an active field-duty session. {isHR ? 'You see everyone; managers see only their own team.' : 'You see your reporting team.'}</p>
           </div>
           <div className="flex gap-2">
-            <Button size="sm" variant={mode === 'employee' ? 'default' : 'outline'} className={mode === 'employee' ? 'bg-orange-600 hover:bg-orange-700 text-white' : ''} onClick={() => setMode('employee')}><Route className="w-4 h-4 mr-1" />Employee & date</Button>
-            <Button size="sm" variant={mode === 'live' ? 'default' : 'outline'} className={mode === 'live' ? 'bg-orange-600 hover:bg-orange-700 text-white' : ''} onClick={() => setMode('live')}><Navigation className="w-4 h-4 mr-1" />All on duty now ({onDuty})</Button>
+            <Button size="sm" variant={mode === 'employee' ? 'default' : 'outline'} className={mode === 'employee' ? 'bg-primary hover:bg-primary/90 text-primary-foreground' : ''} onClick={() => setMode('employee')}><Route className="w-4 h-4 mr-1" />Employee & date</Button>
+            <Button size="sm" variant={mode === 'live' ? 'default' : 'outline'} className={mode === 'live' ? 'bg-primary hover:bg-primary/90 text-primary-foreground' : ''} onClick={() => setMode('live')}><Navigation className="w-4 h-4 mr-1" />All on duty now ({onDuty})</Button>
             {isHR && <Button size="sm" variant="outline" onClick={() => setRulesOpen(o => !o)}><Settings2 className="w-4 h-4 mr-1" />Rules</Button>}
           </div>
         </div>
@@ -261,7 +261,7 @@ export default function FieldTrackingPanel({ isHR }) {
                           <p className="text-sm font-medium text-gray-700">Stays {route.longest_stop_min > 0 && <span className="text-xs font-normal text-gray-500">· longest away from an office {fmtDur(route.longest_stop_min)}</span>}</p>
                           {route.stops.map((s, i) => (
                             <p key={i} className={`text-xs flex flex-wrap items-center gap-x-2 ${s.long ? 'text-red-700 font-medium' : 'text-gray-600'}`}>
-                              <span className={`inline-block w-2.5 h-2.5 rounded-full ${s.long ? 'bg-red-600' : s.at_office ? 'bg-blue-600' : 'bg-amber-500'}`} />
+                              <span className={`inline-block w-2.5 h-2.5 rounded-full ${s.long ? 'bg-red-600' : s.at_office ? 'bg-primary' : 'bg-amber-500'}`} />
                               {fmtTime(s.from)} – {fmtTime(s.to)} · {fmtDur(s.minutes)}{s.place ? ` · ${s.place}` : ''}
                               {s.long && <Badge className="bg-red-100 text-red-700">too long in one place</Badge>}
                               {s.silent_minutes > 0 && <span className="text-amber-700">(phone silent {s.silent_minutes} min of this)</span>}

@@ -25,8 +25,8 @@ export default function ImportResultsDashboard({ results }) {
           <p className="text-xs text-green-600 mt-0.5">Accounts Created</p>
         </div>
         <div className="bg-blue-50 rounded-lg p-3 text-center border border-blue-100">
-          <p className="text-2xl font-bold text-blue-700">{alreadyExists}</p>
-          <p className="text-xs text-blue-600 mt-0.5">Already Existed</p>
+          <p className="text-2xl font-bold text-primary">{alreadyExists}</p>
+          <p className="text-xs text-primary mt-0.5">Already Existed</p>
         </div>
         <div className="bg-yellow-50 rounded-lg p-3 text-center border border-yellow-100">
           <p className="text-2xl font-bold text-yellow-700">{warnings}</p>
@@ -40,10 +40,10 @@ export default function ImportResultsDashboard({ results }) {
 
       <div className="bg-blue-50 border border-blue-100 rounded-lg p-3">
         <div className="flex items-start gap-2">
-          <Key className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" />
+          <Key className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
           <div>
             <p className="text-sm font-medium text-blue-800">Accounts created — employees will set passwords via invite email</p>
-            <p className="text-xs text-blue-600 mt-0.5">
+            <p className="text-xs text-primary mt-0.5">
               All records (Employee profile, Salary Structure, Leave Balances) are linked to user accounts immediately. Employees will receive an email to set their password and can log in right away.
             </p>
           </div>

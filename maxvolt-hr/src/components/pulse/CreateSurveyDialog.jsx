@@ -37,7 +37,7 @@ function ImportPanel({ onUse }) {
         <FileSpreadsheet className="w-5 h-5 text-violet-600" />
         <div className="flex-1 min-w-[180px]"><div className="text-sm font-semibold text-gray-800">Import questions from Excel</div><div className="text-xs text-gray-500">Questions, types and options in one file. Every problem is listed by row.</div></div>
         <Button type="button" size="sm" variant="outline" onClick={template}><Download className="w-4 h-4 mr-1" />Template</Button>
-        <Button type="button" size="sm" className="bg-violet-600 hover:bg-violet-700 text-white" disabled={busy} onClick={() => ref.current?.click()}>{busy ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Upload className="w-4 h-4 mr-1" />}Upload file</Button>
+        <Button type="button" size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" disabled={busy} onClick={() => ref.current?.click()}>{busy ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Upload className="w-4 h-4 mr-1" />}Upload file</Button>
         <input ref={ref} type="file" accept=".xlsx" className="hidden" onChange={pick} />
       </div>
 
@@ -57,7 +57,7 @@ function ImportPanel({ onUse }) {
           </ol>
           {res.warnings.length > 0 && <div className="text-[11px] text-amber-700">{res.warnings.map((w, i) => <div key={i}>Row {w.row}: {w.message}</div>)}</div>}
           <div className="flex gap-2">
-            <Button type="button" size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => { onUse(res.questions, 'replace'); setRes(null); toast.success('Questions loaded — review them below'); }}>Use these questions</Button>
+            <Button type="button" size="sm" className="bg-green-600 hover:bg-green-600 hover:brightness-95 text-white" onClick={() => { onUse(res.questions, 'replace'); setRes(null); toast.success('Questions loaded — review them below'); }}>Use these questions</Button>
             <Button type="button" size="sm" variant="outline" onClick={() => { onUse(res.questions, 'append'); setRes(null); toast.success('Questions added'); }}>Add to my questions</Button>
           </div>
         </div>
@@ -102,7 +102,7 @@ export default function CreateSurveyDialog({ onClose, onCreated }) {
         <DialogHeader><DialogTitle>New survey</DialogTitle></DialogHeader>
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => setType('pulse')} className={`rounded-lg border px-3 py-2 text-sm ${type === 'pulse' ? 'bg-violet-600 text-white border-transparent' : 'bg-white text-gray-700'}`}>Pulse survey</button>
+            <button type="button" onClick={() => setType('pulse')} className={`rounded-lg border px-3 py-2 text-sm ${type === 'pulse' ? 'bg-primary text-primary-foreground border-transparent' : 'bg-white text-gray-700'}`}>Pulse survey</button>
             <button type="button" onClick={() => setType('enps')} className={`rounded-lg border px-3 py-2 text-sm ${type === 'enps' ? 'bg-teal-600 text-white border-transparent' : 'bg-white text-gray-700'}`}>eNPS (0–10 + more)</button>
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
@@ -151,7 +151,7 @@ export default function CreateSurveyDialog({ onClose, onCreated }) {
 
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button onClick={save} disabled={saving} className="bg-violet-600 hover:bg-violet-700 text-white">{saving ? 'Launching…' : 'Launch survey'}</Button>
+            <Button onClick={save} disabled={saving} className="bg-primary hover:bg-primary/90 text-primary-foreground">{saving ? 'Launching…' : 'Launch survey'}</Button>
           </div>
         </div>
       </DialogContent>

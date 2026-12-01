@@ -58,7 +58,7 @@ export default function FnFSummary({ exitRecord, currentUser, isHR, onRefresh })
           <Calculator className="w-16 h-16 mx-auto text-gray-300 mb-4" />
           <p className="text-gray-600 mb-4">F&F settlement has not been calculated yet.</p>
           {isHR && (
-            <Button className="bg-indigo-600 hover:bg-indigo-700" onClick={handleCalculate} disabled={calculating}>
+            <Button className="bg-primary hover:bg-primary/90" onClick={handleCalculate} disabled={calculating}>
               {calculating ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Calculator className="w-4 h-4 mr-2" />}
               Calculate F&F Settlement
             </Button>
@@ -105,7 +105,7 @@ export default function FnFSummary({ exitRecord, currentUser, isHR, onRefresh })
           </Card>
 
           {/* Net Payable */}
-          <div className="bg-blue-600 text-white rounded-xl p-5 flex items-center justify-between">
+          <div className="bg-primary text-primary-foreground rounded-xl p-5 flex items-center justify-between">
             <div>
               <p className="text-sm opacity-80">Net Amount Payable</p>
               <p className="text-3xl font-bold mt-1">₹{Math.round(fnfData.net_payable || exitRecord.final_settlement_amount || 0).toLocaleString()}</p>
@@ -116,12 +116,12 @@ export default function FnFSummary({ exitRecord, currentUser, isHR, onRefresh })
           {isHR && exitRecord.full_and_final_status !== 'completed' && (
             <div className="flex gap-3">
               {isHR && (
-                <Button className="flex-1 bg-indigo-600 hover:bg-indigo-700" onClick={handleCalculate} disabled={calculating} variant="outline">
+                <Button className="flex-1 bg-primary hover:bg-primary/90" onClick={handleCalculate} disabled={calculating} variant="outline">
                   {calculating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Calculator className="w-4 h-4 mr-2" />}
                   Recalculate
                 </Button>
               )}
-              <Button className="flex-1 bg-green-600 hover:bg-green-700" onClick={handleMarkPaid}>
+              <Button className="flex-1 bg-green-600 hover:bg-green-600 hover:brightness-95" onClick={handleMarkPaid}>
                 <CheckCircle2 className="w-4 h-4 mr-2" /> Mark as Paid
               </Button>
             </div>

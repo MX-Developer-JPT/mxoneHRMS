@@ -14,7 +14,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
 
 const VALUES = [
-  { key: 'Teamwork',        icon: Users,     color: 'bg-blue-100 text-blue-700 border-blue-200',       grad: 'from-blue-500 to-indigo-500' },
+  { key: 'Teamwork',        icon: Users,     color: 'bg-blue-100 text-blue-700 border-blue-200',       grad: 'from-gold-200 to-blue-100' },
   { key: 'Innovation',      icon: Lightbulb, color: 'bg-amber-100 text-amber-700 border-amber-200',    grad: 'from-amber-500 to-orange-500' },
   { key: 'Ownership',       icon: Shield,    color: 'bg-emerald-100 text-emerald-700 border-emerald-200', grad: 'from-emerald-500 to-teal-500' },
   { key: 'Customer First',  icon: Heart,     color: 'bg-rose-100 text-rose-700 border-rose-200',       grad: 'from-rose-500 to-pink-500' },
@@ -174,7 +174,7 @@ export default function Recognition() {
                         <span className={`w-6 text-center font-bold ${i === 0 ? 'text-amber-500' : i === 1 ? 'text-gray-400' : i === 2 ? 'text-orange-400' : 'text-gray-300'}`}>
                           {i + 1}
                         </span>
-                        <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+                        <div className="w-9 h-9 rounded-full gold-fill flex items-center justify-center  text-xs font-bold flex-shrink-0">
                           {initials(l.name)}
                         </div>
                         <div className="flex-1 min-w-0">
@@ -258,7 +258,7 @@ export default function Recognition() {
               <label className="text-sm font-medium text-gray-700">Colleague</label>
               {selectedEmp ? (
                 <div className="mt-1 flex items-center gap-3 border rounded-lg p-2.5 bg-gray-50">
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-xs font-bold">
+                  <div className="w-9 h-9 rounded-full gold-fill flex items-center justify-center  text-xs font-bold">
                     {initials(selectedEmp.display_name)}
                   </div>
                   <div className="flex-1">
@@ -279,7 +279,7 @@ export default function Recognition() {
                     ) : filteredEmps.map(e => (
                       <button key={e.user_id} onClick={() => { setSelectedEmp(e); setEmpSearch(''); }}
                         className="w-full flex items-center gap-3 p-2.5 hover:bg-orange-50 text-left transition-colors">
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+                        <div className="w-8 h-8 rounded-full gold-fill flex items-center justify-center  text-xs font-bold flex-shrink-0">
                           {initials(e.display_name)}
                         </div>
                         <div className="min-w-0">

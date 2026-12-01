@@ -22,7 +22,7 @@ const NetworkErrorFallback = ({ message, onRetry }) => (
       <p className="text-slate-500 text-sm mb-5">{message || 'Could not reach the server.'}</p>
       <button
         onClick={() => { onRetry?.(); window.location.reload(); }}
-        className="px-5 py-2.5 rounded-md bg-slate-900 text-white text-sm font-medium hover:bg-slate-800"
+        className="px-5 py-2.5 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90"
       >
         Reload
       </button>

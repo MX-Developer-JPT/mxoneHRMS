@@ -131,15 +131,15 @@ export default function EmployeeAttendanceCalendar({ emp, year, month, records, 
                   return (
                     <div
                       key={di}
-                      className={`relative border rounded text-center py-1 px-0.5 text-[10px] font-medium leading-tight ${isFuture ? 'bg-gray-50 border-gray-100 text-gray-300' : colorClass} ${isToday ? 'ring-1 ring-blue-500' : ''} ${(isLate || isEarlyOut) ? 'ring-1 ring-amber-400' : ''} ${rec && onDayClick ? 'cursor-pointer hover:ring-1 hover:ring-blue-400' : ''}`}
+                      className={`relative border rounded text-center py-1 px-0.5 text-[10px] font-medium leading-tight ${isFuture ? 'bg-gray-50 border-gray-100 text-gray-300' : colorClass} ${isToday ? 'ring-1 ring-ring' : ''} ${(isLate || isEarlyOut) ? 'ring-1 ring-amber-400' : ''} ${rec && onDayClick ? 'cursor-pointer hover:ring-1 hover:ring-ring' : ''}`}
                       title={rec ? `${statusLabel}${rec.regularised ? ' (Regularised)' : ''}${isLate ? ' · Late arrival' : ''}${isEarlyOut ? ' · Early departure' : ''}${checkIn ? ` · In: ${safeTime(checkIn)}` : ''}${checkOut ? ` · Out: ${safeTime(checkOut)}` : ''}${hours ? ` · ${hours.toFixed(1)}h` : ''}${onDayClick ? ' — click for full details' : ''}` : (isFuture ? '' : `${status?.replace(/_/g, ' ') || 'Absent'}${inferred && status === 'absent' ? ' — no attendance record' : ''}`)}
                       onClick={() => rec && onDayClick?.(rec)}
                     >
                       {rec?.regularised && <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-violet-500" />}
                       {isLate && <span className="absolute top-0.5 left-0.5 w-1.5 h-1.5 rounded-full bg-amber-500" title="Late arrival" />}
                       {isEarlyOut && <span className="absolute bottom-0.5 left-0.5 w-1.5 h-1.5 rounded-full bg-orange-500" title="Early departure" />}
-                      {isHDLeave && <span className="absolute bottom-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-indigo-500" title="Half Day Leave" />}
-                      <div className={`font-bold text-[11px] ${isToday ? 'text-blue-600' : di === 0 ? 'text-red-400' : ''}`}>{d}</div>
+                      {isHDLeave && <span className="absolute bottom-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-primary" title="Half Day Leave" />}
+                      <div className={`font-bold text-[11px] ${isToday ? 'text-primary' : di === 0 ? 'text-red-400' : ''}`}>{d}</div>
                       <div>{status ? (STATUS_LABEL[status] || status.slice(0, 2).toUpperCase()) : (isFuture ? '' : '—')}</div>
                       {hours > 0 && <div className="text-[9px] opacity-70">{hours.toFixed(1)}h</div>}
                     </div>
@@ -164,7 +164,7 @@ export default function EmployeeAttendanceCalendar({ emp, year, month, records, 
               <span className="w-1.5 h-1.5 rounded-full bg-orange-500" /> Early Departure
             </span>
             <span className="px-1.5 py-0.5 rounded border bg-indigo-50 text-indigo-700 flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" /> Half Day Leave
+              <span className="w-1.5 h-1.5 rounded-full bg-primary" /> Half Day Leave
             </span>
           </div>
 

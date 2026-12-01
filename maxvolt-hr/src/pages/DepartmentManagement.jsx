@@ -229,7 +229,7 @@ export default function DepartmentManagement() {
               <DialogContent className="max-w-2xl">
                 <DialogHeader>
                   <DialogTitle className="flex items-center gap-2">
-                    <FileSpreadsheet className="w-5 h-5 text-blue-600" />
+                    <FileSpreadsheet className="w-5 h-5 text-primary" />
                     Import Departments from Excel
                   </DialogTitle>
                 </DialogHeader>
@@ -269,7 +269,7 @@ export default function DepartmentManagement() {
                           </tbody>
                         </table>
                       </div>
-                      <Button className="w-full bg-blue-600 hover:bg-blue-700" onClick={handleImportDepts} disabled={importing}>
+                      <Button className="w-full bg-primary hover:bg-primary/90" onClick={handleImportDepts} disabled={importing}>
                         {importing ? 'Importing…' : `Import ${importRows.length} Rows`}
                       </Button>
                     </div>
@@ -299,7 +299,7 @@ export default function DepartmentManagement() {
               }
             }}>
               <DialogTrigger asChild>
-                <Button className="bg-blue-600 hover:bg-blue-700 w-full sm:w-auto">
+                <Button className="bg-primary hover:bg-primary/90 w-full sm:w-auto">
                   <Plus className="w-5 h-5 mr-2" />
                   New Department
                 </Button>
@@ -413,7 +413,7 @@ export default function DepartmentManagement() {
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-3">
                       <div className="p-3 bg-blue-100 rounded-full">
-                        <Building2 className="w-6 h-6 text-blue-600" />
+                        <Building2 className="w-6 h-6 text-primary" />
                       </div>
                       <div>
                         <CardTitle className="text-lg">{dept.name}</CardTitle>
@@ -504,7 +504,7 @@ export default function DepartmentManagement() {
                       <div key={emp.id} className="flex items-center justify-between p-3 border rounded-lg bg-blue-50 gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                            <span className="text-blue-600 font-semibold">
+                            <span className="text-primary font-semibold">
                               {(emp.display_name || emp.user?.full_name)?.charAt(0).toUpperCase()}
                             </span>
                           </div>

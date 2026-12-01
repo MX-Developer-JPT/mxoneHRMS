@@ -37,7 +37,7 @@ export default function RequestMiniCalendar({ monthDate, items, getDate, getColo
                 onClick={() => dayItems.length > 0 && onDayClick(dayItems)}
                 className={`relative text-center text-xs p-1 rounded min-h-[40px] flex flex-col items-center justify-start
                   ${dayItems.length > 0 ? 'bg-blue-50 border border-blue-200 cursor-pointer hover:bg-blue-100' : 'border border-transparent'}
-                  ${isToday ? 'ring-1 ring-blue-500' : ''}`}
+                  ${isToday ? 'ring-1 ring-ring' : ''}`}
               >
                 <span className="font-medium">{day.getDate()}</span>
                 <div className="flex gap-0.5 flex-wrap justify-center mt-0.5">

@@ -380,7 +380,7 @@ export default function OfferAcceptPage() {
           <Button
             type="submit"
             disabled={submitting || !form.agreed}
-            className="w-full bg-orange-600 hover:bg-orange-700 text-white py-3 text-base font-semibold"
+            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground py-3 text-base font-semibold"
           >
             {submitting ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Submitting...</> : 'Accept Offer Letter'}
           </Button>

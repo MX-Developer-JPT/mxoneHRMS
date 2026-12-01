@@ -169,7 +169,7 @@ export default function PerformanceManagement() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin" />
+        <div className="w-8 h-8 border-4 border-blue-200 border-t-primary rounded-full animate-spin" />
       </div>
     );
   }
@@ -180,7 +180,7 @@ export default function PerformanceManagement() {
       {/* Header */}
       <div className="bg-white border-b px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center">
             <TrendingUp className="w-5 h-5 text-white" />
           </div>
           <div>
@@ -190,7 +190,7 @@ export default function PerformanceManagement() {
         </div>
         <div className="flex gap-2">
           {isMgr && (
-            <Button onClick={() => setShowGoalForm(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white gap-2">
+            <Button onClick={() => setShowGoalForm(true)} className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2">
               <Plus className="w-4 h-4" /> Assign Goal
             </Button>
           )}
@@ -364,7 +364,7 @@ export default function PerformanceManagement() {
                     <p className="text-xs text-gray-400 mb-3">Overall team performance</p>
                     <RatingDistributionChart data={teamData.rating_distribution} />
                     <div className="grid grid-cols-3 gap-2 mt-3">
-                      <div className="text-center"><p className="text-2xl font-bold text-indigo-600">{teamData.total_reviews}</p><p className="text-xs text-gray-400">Total Reviews</p></div>
+                      <div className="text-center"><p className="text-2xl font-bold text-primary">{teamData.total_reviews}</p><p className="text-xs text-gray-400">Total Reviews</p></div>
                       <div className="text-center"><p className="text-2xl font-bold text-green-600">{teamData.avg_score?.toFixed(2) || '—'}</p><p className="text-xs text-gray-400">Avg Score</p></div>
                       <div className="text-center"><p className="text-2xl font-bold text-red-500">{teamData.low_performers?.length || 0}</p><p className="text-xs text-gray-400">Low Performers</p></div>
                     </div>
@@ -475,7 +475,7 @@ function ReviewCard({ review, user, userMap, isManager, isHR, onSubmitSelf, onSu
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {review.final_score > 0 && <span className="text-lg font-bold text-indigo-600">{review.final_score?.toFixed(2)}/5</span>}
+          {review.final_score > 0 && <span className="text-lg font-bold text-primary">{review.final_score?.toFixed(2)}/5</span>}
           <RatingBadge rating={review.overall_rating} />
           <ReviewStatusBadge status={review.status} />
         </div>
@@ -538,7 +538,7 @@ function ReviewCard({ review, user, userMap, isManager, isHR, onSubmitSelf, onSu
           {/* HR Approval */}
           {isHR && review.status === 'pending_hr' && !readonly && (
             <div className="flex gap-2">
-              <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => onApprove(review)}>Approve & Complete</Button>
+              <Button size="sm" className="bg-green-600 hover:bg-green-600 hover:brightness-95 text-white" onClick={() => onApprove(review)}>Approve & Complete</Button>
             </div>
           )}
 
@@ -547,11 +547,11 @@ function ReviewCard({ review, user, userMap, isManager, isHR, onSubmitSelf, onSu
             <div className="bg-indigo-50 rounded-lg p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-medium text-indigo-600 uppercase">Final Score</p>
-                  <p className="text-3xl font-bold text-indigo-700">{review.final_score?.toFixed(2)}<span className="text-base font-normal text-indigo-400">/5</span></p>
+                  <p className="text-xs font-medium text-primary uppercase">Final Score</p>
+                  <p className="text-3xl font-bold text-primary">{review.final_score?.toFixed(2)}<span className="text-base font-normal text-indigo-400">/5</span></p>
                   <RatingBadge rating={review.overall_rating} />
                 </div>
-                <div className="text-right text-sm text-indigo-700">
+                <div className="text-right text-sm text-primary">
                   {review.salary_revision_percentage > 0 && <p>Salary Revision: <strong>+{review.salary_revision_percentage?.toFixed(1)}%</strong></p>}
                   {review.pip_recommended && <p className="text-orange-600 font-medium">⚠ PIP Recommended</p>}
                   {review.promotion_recommended && <p className="text-green-600 font-medium">✓ Promotion Recommended</p>}
@@ -564,7 +564,7 @@ function ReviewCard({ review, user, userMap, isManager, isHR, onSubmitSelf, onSu
           {isHR && review.status === 'completed' && (
             <div className="bg-white rounded-lg border p-4">
               <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-1.5">
-                <FileSignature className="w-4 h-4 text-indigo-500" /> Generate Letter From This Review
+                <FileSignature className="w-4 h-4 text-primary" /> Generate Letter From This Review
               </h4>
               <div className="flex flex-wrap gap-2">
                 {[
@@ -578,7 +578,7 @@ function ReviewCard({ review, user, userMap, isManager, isHR, onSubmitSelf, onSu
                     key={t.key}
                     size="sm"
                     variant={t.recommended ? 'default' : 'outline'}
-                    className={t.recommended ? 'bg-indigo-600 hover:bg-indigo-700 text-white text-xs' : 'text-xs'}
+                    className={t.recommended ? 'bg-primary hover:bg-primary/90 text-primary-foreground text-xs' : 'text-xs'}
                     onClick={() => {
                       window.location.href = `/LetterGenerator?user_id=${review.employee_user_id}&letter_type=${t.key}&review_id=${review.id}`;
                     }}
@@ -594,7 +594,7 @@ function ReviewCard({ review, user, userMap, isManager, isHR, onSubmitSelf, onSu
                     <div key={l.id} className="flex items-center justify-between text-xs">
                       <span className="text-gray-600">{l.letter_type?.replace(/_/g, ' ')} {l.ref ? `(${l.ref})` : ''}</span>
                       {l.document_url && (
-                        <a href={l.document_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline">
+                        <a href={l.document_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
                           <ExternalLink className="w-3 h-3" /> View
                         </a>
                       )}

@@ -496,7 +496,7 @@ export default function LeaveManagement() {
                     </Button>
                     <input ref={balanceFileInputRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={handleImportBalances} />
                     <Button size="sm" onClick={() => balanceFileInputRef.current?.click()} disabled={importingBalances}
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white">
+                      className="bg-emerald-600 hover:bg-emerald-600 hover:brightness-95 text-white">
                       {importingBalances ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Upload className="w-3.5 h-3.5 mr-1" />}
                       {importingBalances ? 'Importing…' : 'Import Balances'}
                     </Button>
@@ -614,7 +614,7 @@ export default function LeaveManagement() {
                     </Button>
                     <input ref={historyFileInputRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={handleImportHistory} />
                     <Button size="sm" onClick={() => historyFileInputRef.current?.click()} disabled={importingHistory}
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white">
+                      className="bg-emerald-600 hover:bg-emerald-600 hover:brightness-95 text-white">
                       {importingHistory ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Upload className="w-3.5 h-3.5 mr-1" />}
                       {importingHistory ? 'Importing…' : 'Import Leave History'}
                     </Button>
@@ -628,7 +628,7 @@ export default function LeaveManagement() {
                   {historyImportResult && (
                     <div className="mb-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
                       <div className="bg-green-50 border border-green-100 rounded-lg p-2"><p className="text-lg font-bold text-green-700">{historyImportResult.leave_balances_created}</p><p className="text-green-600">Balances Created</p></div>
-                      <div className="bg-blue-50 border border-blue-100 rounded-lg p-2"><p className="text-lg font-bold text-blue-700">{historyImportResult.leave_balances_updated}</p><p className="text-blue-600">Balances Updated</p></div>
+                      <div className="bg-blue-50 border border-blue-100 rounded-lg p-2"><p className="text-lg font-bold text-primary">{historyImportResult.leave_balances_updated}</p><p className="text-primary">Balances Updated</p></div>
                       <div className="bg-gray-50 border border-gray-100 rounded-lg p-2"><p className="text-lg font-bold text-gray-700">{historyImportResult.leave_balances_unchanged}</p><p className="text-gray-600">Unchanged</p></div>
                       <div className="bg-red-50 border border-red-100 rounded-lg p-2"><p className="text-lg font-bold text-red-700">{historyImportResult.not_found_count}</p><p className="text-red-600">Not Found</p></div>
                     </div>
@@ -744,7 +744,7 @@ export default function LeaveManagement() {
                 { label: 'Pending (Manager)', value: pendingL1, color: 'text-yellow-600', filterVal: 'pending' },
                 { label: 'Pending (HR/HOD)', value: pendingL2, color: 'text-orange-600', filterVal: 'pending' },
                 { label: 'Approved', value: approvedCount, color: 'text-green-600', filterVal: 'approved' },
-                { label: 'Total', value: leaveRequests.length, color: 'text-blue-600', filterVal: 'all' }
+                { label: 'Total', value: leaveRequests.length, color: 'text-primary', filterVal: 'all' }
               ].map((s, i) => (
                 <Card key={i} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setFilterStatus(s.filterVal)}>
                   <CardContent className="p-5 text-center">
@@ -760,7 +760,7 @@ export default function LeaveManagement() {
             {(isHR || isManagement) && selectedIds.size > 0 && (
               <div className="flex items-center gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
                 <span className="text-sm font-medium text-blue-800">{selectedIds.size} selected</span>
-                <Button size="sm" className="bg-green-600 hover:bg-green-700" disabled={bulkProcessing} onClick={() => handleBulkAction('approve')}>
+                <Button size="sm" className="bg-green-600 hover:bg-green-600 hover:brightness-95" disabled={bulkProcessing} onClick={() => handleBulkAction('approve')}>
                   <CheckCheck className="w-4 h-4 mr-1" /> Bulk Approve
                 </Button>
                 <Button size="sm" variant="destructive" disabled={bulkProcessing} onClick={() => handleBulkAction('reject')}>
@@ -845,7 +845,7 @@ export default function LeaveManagement() {
                     const canAct = canApproveLevel(leave);
 
                     return (
-                      <div key={leave.id} className={`border rounded-lg p-4 ${selectedIds.has(leave.id) ? 'border-blue-400 bg-blue-50' : canAct ? 'border-blue-200 bg-blue-50/30' : ''}`}>
+                      <div key={leave.id} className={`border rounded-lg p-4 ${selectedIds.has(leave.id) ? 'border-primary bg-blue-50' : canAct ? 'border-blue-200 bg-blue-50/30' : ''}`}>
                         <div className="flex flex-wrap justify-between items-start gap-4">
                           {isHR && leave.status === 'pending' && (
                             <label className="p-2.5 -m-2.5 -mr-1 flex-shrink-0 cursor-pointer">
@@ -904,7 +904,7 @@ export default function LeaveManagement() {
 
                           {canAct && (
                             <div className="flex gap-2">
-                              <Button size="sm" className="bg-green-600 hover:bg-green-700"
+                              <Button size="sm" className="bg-green-600 hover:bg-green-600 hover:brightness-95"
                                 onClick={() => { setSelectedLeave(leave); setActionType('approve'); }}>
                                 <Check className="w-4 h-4 mr-1" />
                                 {leave.current_approval_level === 1 ? 'Approve (L1)' : 'Final Approve'}
@@ -943,7 +943,7 @@ export default function LeaveManagement() {
                 <p><strong>Leave Type:</strong> {leavePolicies.find(p => p.id === selectedLeave.leave_policy_id)?.name}</p>
                 <p><strong>Duration:</strong> {selectedLeave.total_days} day(s) — {safeDate(selectedLeave.start_date, 'MMM d')} to {safeDate(selectedLeave.end_date, 'MMM d, yyyy')}</p>
                 {actionType === 'approve' && selectedLeave.current_approval_level === 1 && (
-                  <p className="mt-2 text-blue-600 text-xs">This will move the request to Level 2 (HR/HOD) for final approval.</p>
+                  <p className="mt-2 text-primary text-xs">This will move the request to Level 2 (HR/HOD) for final approval.</p>
                 )}
               </div>
             )}
@@ -958,7 +958,7 @@ export default function LeaveManagement() {
                 Cancel
               </Button>
               <Button
-                className={actionType === 'approve' ? 'bg-green-600 hover:bg-green-700' : ''}
+                className={actionType === 'approve' ? 'bg-green-600 hover:bg-green-600 hover:brightness-95' : ''}
                 variant={actionType === 'reject' ? 'destructive' : 'default'}
                 disabled={acting} onClick={handleAction}>
                 {acting ? 'Saving…' : actionType === 'approve' ? 'Confirm Approval' : 'Confirm Rejection'}

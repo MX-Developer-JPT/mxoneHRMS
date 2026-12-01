@@ -129,7 +129,7 @@ export default function AttendanceCalendar({ attendanceData, holidays = [], curr
                   relative aspect-square w-full flex flex-col items-center justify-center gap-0
                   overflow-hidden p-0.5 sm:p-2 rounded-md sm:rounded-lg border-2 transition-all hover:shadow-md
                   ${config ? config.color : 'bg-white border-gray-200 hover:bg-gray-50'}
-                  ${isTodayDay ? 'ring-2 ring-blue-500' : ''}
+                  ${isTodayDay ? 'ring-2 ring-ring' : ''}
                 `}
                 title={attendance ? [
                   displayStatus === 'half_day_leave' ? halfLeaveLabel(attendance) : displayStatus?.replace(/_/g, ' '),

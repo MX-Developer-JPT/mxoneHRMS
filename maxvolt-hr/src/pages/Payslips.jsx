@@ -131,8 +131,8 @@ export default function Payslips() {
               <div><p className="text-xs text-gray-500">Total Earnings (YTD)</p><p className="font-bold text-green-600">₹{totalNet.toLocaleString('en-IN')}</p></div>
             </CardContent></Card>
             <Card><CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2 bg-blue-100 rounded-full"><FileText className="w-5 h-5 text-blue-600" /></div>
-              <div><p className="text-xs text-gray-500">Payslips Available</p><p className="font-bold text-blue-600">{payrolls.length}</p></div>
+              <div className="p-2 bg-blue-100 rounded-full"><FileText className="w-5 h-5 text-primary" /></div>
+              <div><p className="text-xs text-gray-500">Payslips Available</p><p className="font-bold text-primary">{payrolls.length}</p></div>
             </CardContent></Card>
             {payrolls[0] && (
               <Card><CardContent className="p-4 flex items-center gap-3">
@@ -156,7 +156,7 @@ export default function Payslips() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <div className="p-3 bg-blue-100 rounded-full">
-                          <FileText className="w-6 h-6 text-blue-600" />
+                          <FileText className="w-6 h-6 text-primary" />
                         </div>
                         <div>
                           <CardTitle className="text-lg">{monthNames[(payroll.month || 1) - 1]} {payroll.year}</CardTitle>

@@ -32,7 +32,7 @@ function Panel({ title, to, linkLabel, children }) {
     <Card>
       <CardHeader className="pb-2 flex-row items-center justify-between space-y-0">
         <CardTitle className="text-base">{title}</CardTitle>
-        {to && <Link to={to} className="text-xs text-blue-600 hover:underline inline-flex items-center">{linkLabel || 'View all'}<ChevronRight className="w-3 h-3" /></Link>}
+        {to && <Link to={to} className="text-xs text-primary hover:underline inline-flex items-center">{linkLabel || 'View all'}<ChevronRight className="w-3 h-3" /></Link>}
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>

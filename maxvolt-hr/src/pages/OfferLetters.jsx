@@ -98,7 +98,7 @@ function CandidateDocReviewDialog({ candidate, onClose, onRefresh, onRemind, rem
                 {files.length > 0 ? (
                   <div className="flex flex-wrap gap-2 mt-1">
                     {files.map((f, i) => (
-                      <a key={i} href={f.file_url} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 hover:underline">{f.filename || `File ${i + 1}`}</a>
+                      <a key={i} href={f.file_url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">{f.filename || `File ${i + 1}`}</a>
                     ))}
                   </div>
                 ) : <p className="text-xs text-gray-400 mt-1">Not submitted yet</p>}
@@ -133,7 +133,7 @@ function CandidateDocReviewDialog({ candidate, onClose, onRefresh, onRemind, rem
           <Textarea value={rejectReason} onChange={e => setRejectReason(e.target.value)} rows={2} placeholder="e.g. document is blurry, name mismatch..." />
           <div className="flex gap-2 justify-end">
             <Button size="sm" variant="ghost" onClick={() => { setRejectDialog(null); setRejectReason(''); }}>Cancel</Button>
-            <Button size="sm" disabled={!rejectReason.trim() || busyKey} onClick={() => act(rejectDialog.docKey, 'rejected', rejectReason.trim())} className="bg-red-600 hover:bg-red-700 text-white">
+            <Button size="sm" disabled={!rejectReason.trim() || busyKey} onClick={() => act(rejectDialog.docKey, 'rejected', rejectReason.trim())} className="bg-red-600 hover:bg-red-600 hover:brightness-95 text-white">
               Confirm Rejection
             </Button>
           </div>
@@ -268,7 +268,7 @@ export default function OfferLetters() {
           </div>
           <div className="flex gap-2">
             {isHr(role) && (
-              <Button onClick={() => setCreating(true)} size="sm" className="gap-2 bg-green-600 hover:bg-green-700 text-white">
+              <Button onClick={() => setCreating(true)} size="sm" className="gap-2 bg-green-600 hover:bg-green-600 hover:brightness-95 text-white">
                 <FileText className="w-4 h-4" /> Direct offer letter
               </Button>
             )}
@@ -460,7 +460,7 @@ export default function OfferLetters() {
                             size="sm"
                             variant={c.status === 'offered' ? 'outline' : 'default'}
                             onClick={() => setDialogCandidate(c)}
-                            className={c.status === 'offered' ? 'border-teal-300 text-teal-700 hover:bg-teal-50' : 'bg-green-600 hover:bg-green-700 text-white'}
+                            className={c.status === 'offered' ? 'border-teal-300 text-teal-700 hover:bg-teal-50' : 'bg-green-600 hover:bg-green-600 hover:brightness-95 text-white'}
                           >
                             {c.status === 'offered'
                               ? <><RefreshCw className="w-3 h-3 mr-1" /> Resend Offer</>
@@ -485,7 +485,7 @@ export default function OfferLetters() {
 
                           {/* Create the employee profile from the offer, or link the one that exists */}
                           {(c.status === 'offer_accepted' || c.status === 'joined') && (
-                            <Button size="sm" onClick={() => setProfileCandidate(c)} className="bg-purple-600 hover:bg-purple-700 text-white">
+                            <Button size="sm" onClick={() => setProfileCandidate(c)} className="bg-primary hover:bg-primary/90 text-primary-foreground">
                               <User className="w-3 h-3 mr-1" /> Employee profile
                             </Button>
                           )}
@@ -557,7 +557,7 @@ export default function OfferLetters() {
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-indigo-600" />
+              <ShieldCheck className="w-5 h-5 text-primary" />
               Document Review — {docDialogCandidate?.full_name}
             </DialogTitle>
           </DialogHeader>

@@ -37,7 +37,7 @@ export function KpiGrid({ kpis, onOpen }) {
   return (
     <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
       {kpis.map(k => (
-        <button key={k.key} type="button" onClick={() => onOpen?.(k.link, k)} className="text-left rounded-xl border border-gray-200 bg-white p-3 hover:border-blue-300 hover:shadow-sm transition focus:outline-none focus:ring-2 focus:ring-blue-300" aria-label={`${k.label}: ${k.value}. ${k.help}`}>
+        <button key={k.key} type="button" onClick={() => onOpen?.(k.link, k)} className="text-left rounded-xl border border-gray-200 bg-white p-3 hover:border-blue-300 hover:shadow-sm transition focus:outline-none focus:ring-2 focus:ring-ring" aria-label={`${k.label}: ${k.value}. ${k.help}`}>
           <div className="flex items-center justify-between gap-1">
             <span className="text-[11px] font-medium text-gray-500 leading-tight">{k.label}</span>
             <span title={k.help} className="text-gray-300 hover:text-gray-500 cursor-help"><Info className="w-3.5 h-3.5" /></span>

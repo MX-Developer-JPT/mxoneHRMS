@@ -4,7 +4,7 @@ export default function InsightCard({ insights = [], title = 'What needs attenti
   const config = {
     warning: { icon: AlertTriangle, bg: 'bg-yellow-50 border-yellow-200', text: 'text-yellow-800', icon_color: 'text-yellow-500' },
     danger:  { icon: XCircle,       bg: 'bg-red-50 border-red-200',       text: 'text-red-800',    icon_color: 'text-red-500' },
-    info:    { icon: Info,           bg: 'bg-blue-50 border-blue-200',     text: 'text-blue-800',   icon_color: 'text-blue-500' },
+    info:    { icon: Info,           bg: 'bg-blue-50 border-blue-200',     text: 'text-blue-800',   icon_color: 'text-primary' },
     success: { icon: CheckCircle,    bg: 'bg-green-50 border-green-200',   text: 'text-green-800',  icon_color: 'text-green-500' },
   };
 

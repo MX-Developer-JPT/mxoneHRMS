@@ -91,10 +91,10 @@ export default function LdPolicyReader() {
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <FileText className="w-5 h-5 text-blue-600" />
+        <FileText className="w-5 h-5 text-primary" />
         <h1 className="text-xl font-bold text-gray-900">HR Policies — read and acknowledge</h1>
         <span className="text-sm text-gray-500">{signedCount} of {data.tasks.length} signed</span>
-        <Link to={createPageUrl('MyLearning')} className="ml-auto text-sm text-blue-700 hover:underline">← My Learning</Link>
+        <Link to={createPageUrl('MyLearning')} className="ml-auto text-sm text-primary hover:underline">← My Learning</Link>
       </div>
       {data.paused && <div className="text-sm bg-amber-50 border border-amber-200 text-amber-900 rounded p-2 flex items-center gap-2"><PauseCircle className="w-4 h-4" />Induction training is paused by HR — reading time is not counted.</div>}
       {data.locked && <div className="text-sm bg-gray-50 border rounded p-3 text-gray-700">This step opens after the website tour is complete.</div>}
@@ -109,8 +109,8 @@ export default function LdPolicyReader() {
         <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
           <div className="space-y-2">
             {data.tasks.map((t, i) => (
-              <button key={t.id} disabled={t.state === 'locked'} onClick={() => setSel(t.id)} className={`w-full text-left rounded-lg border p-3 flex items-start gap-2.5 ${sel === t.id ? 'border-blue-600 bg-blue-50' : 'bg-white'} ${t.state === 'locked' ? 'opacity-50 cursor-not-allowed' : 'hover:border-blue-300'}`}>
-                {t.state === 'signed' ? <CheckCircle2 className="w-4 h-4 text-green-600 mt-0.5 shrink-0" /> : t.state === 'locked' ? <Lock className="w-4 h-4 text-gray-400 mt-0.5 shrink-0" /> : <PenLine className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />}
+              <button key={t.id} disabled={t.state === 'locked'} onClick={() => setSel(t.id)} className={`w-full text-left rounded-lg border p-3 flex items-start gap-2.5 ${sel === t.id ? 'border-primary bg-blue-50' : 'bg-white'} ${t.state === 'locked' ? 'opacity-50 cursor-not-allowed' : 'hover:border-blue-300'}`}>
+                {t.state === 'signed' ? <CheckCircle2 className="w-4 h-4 text-green-600 mt-0.5 shrink-0" /> : t.state === 'locked' ? <Lock className="w-4 h-4 text-gray-400 mt-0.5 shrink-0" /> : <PenLine className="w-4 h-4 text-primary mt-0.5 shrink-0" />}
                 <div className="min-w-0"><div className="text-sm font-medium text-gray-900">{i + 1}. {t.title}</div><div className="text-[11px] text-gray-500">{t.state === 'signed' ? 'Signed' : t.state === 'locked' ? 'Opens after the previous policy' : 'Read, then sign'}</div></div>
               </button>
             ))}

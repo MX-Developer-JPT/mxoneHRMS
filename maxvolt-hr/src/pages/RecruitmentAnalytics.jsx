@@ -21,7 +21,7 @@ const INSIGHT_STYLES = {
   critical: { icon: AlertOctagon, bg: 'bg-red-50 border-red-200', text: 'text-red-700', iconColor: 'text-red-500' },
   warning:  { icon: AlertTriangle, bg: 'bg-amber-50 border-amber-200', text: 'text-amber-700', iconColor: 'text-amber-500' },
   positive: { icon: CheckCircle2, bg: 'bg-green-50 border-green-200', text: 'text-green-700', iconColor: 'text-green-500' },
-  info:     { icon: Info, bg: 'bg-blue-50 border-blue-200', text: 'text-blue-700', iconColor: 'text-blue-500' },
+  info:     { icon: Info, bg: 'bg-blue-50 border-blue-200', text: 'text-primary', iconColor: 'text-primary' },
 };
 
 const STAGE_LABELS = {
@@ -56,7 +56,7 @@ const PRIORITY_COLORS = { urgent: 'bg-red-100 text-red-700', high: 'bg-orange-10
 
 function KpiCard({ icon: Icon, label, value, sub, color = 'blue', trend }) {
   const bg = { blue:'bg-blue-50', green:'bg-green-50', amber:'bg-amber-50', purple:'bg-purple-50', red:'bg-red-50', teal:'bg-teal-50' };
-  const ic = { blue:'text-blue-600', green:'text-green-600', amber:'text-amber-600', purple:'text-purple-600', red:'text-red-600', teal:'text-teal-600' };
+  const ic = { blue:'text-primary', green:'text-green-600', amber:'text-amber-600', purple:'text-purple-600', red:'text-red-600', teal:'text-teal-600' };
   return (
     <Card>
       <CardContent className="p-4 flex items-center gap-3">
@@ -204,7 +204,7 @@ export default function RecruitmentAnalytics() {
 
   if (loading) return (
     <div className="flex items-center justify-center h-64">
-      <Loader2 className="w-6 h-6 animate-spin text-blue-500" />
+      <Loader2 className="w-6 h-6 animate-spin text-primary" />
     </div>
   );
 
@@ -216,7 +216,7 @@ export default function RecruitmentAnalytics() {
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-              <BarChart3 className="w-7 h-7 text-blue-600" />Recruitment MIS
+              <BarChart3 className="w-7 h-7 text-primary" />Recruitment MIS
             </h1>
             <p className="text-gray-500 text-sm mt-1">End-to-end hiring analytics — requisition to joining</p>
           </div>
@@ -237,7 +237,7 @@ export default function RecruitmentAnalytics() {
                 <option value="all">All requisitions</option>{xReqs.filter(r => xDept === 'all' || r.department === xDept).map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
               </select>
             </label>
-            <button onClick={exportReport} disabled={xBusy} className="h-9 inline-flex items-center gap-2 rounded-md bg-green-600 px-3 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-60">
+            <button onClick={exportReport} disabled={xBusy} className="h-9 inline-flex items-center gap-2 rounded-md bg-green-600 px-3 text-sm font-medium text-white hover:bg-green-600 hover:brightness-95 disabled:opacity-60">
               {xBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Download MIS report (Excel)
             </button>
           </div>
@@ -268,7 +268,7 @@ export default function RecruitmentAnalytics() {
           <Card className="border-indigo-200 bg-gradient-to-r from-indigo-50/60 to-purple-50/60">
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-indigo-600" /> AI Insights
+                <Sparkles className="w-4 h-4 text-primary" /> AI Insights
                 {insightsLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-400" />}
               </CardTitle>
             </CardHeader>
@@ -307,7 +307,7 @@ export default function RecruitmentAnalytics() {
             const Icon = tab.icon;
             return (
               <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-1.5 px-3 py-2.5 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${activeTab === tab.id ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
+                className={`flex items-center gap-1.5 px-3 py-2.5 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${activeTab === tab.id ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
                 <Icon className="w-4 h-4" />{tab.label}
               </button>
             );
@@ -340,7 +340,7 @@ export default function RecruitmentAnalytics() {
                         <span className="font-medium text-gray-600">{STAGE_LABELS[c.to] || c.to}</span>
                       </div>
                       <div className="flex-1 bg-gray-100 rounded-full h-2.5">
-                        <div className="h-2.5 rounded-full bg-blue-500" style={{ width: `${c.rate}%` }} />
+                        <div className="h-2.5 rounded-full bg-primary" style={{ width: `${c.rate}%` }} />
                       </div>
                       <span className={`text-xs font-bold w-10 text-right ${c.rate >= 50 ? 'text-green-600' : c.rate >= 25 ? 'text-amber-600' : 'text-red-600'}`}>{c.rate}%</span>
                     </div>
@@ -494,7 +494,7 @@ export default function RecruitmentAnalytics() {
                                   {SOURCE_LABELS[s.source] || s.source}
                                 </div>
                               </td>
-                              <td className="px-3 py-2.5 text-right font-bold text-blue-600">{s.applied}</td>
+                              <td className="px-3 py-2.5 text-right font-bold text-primary">{s.applied}</td>
                               <td className="px-3 py-2.5 text-right">{s.screened}</td>
                               <td className="px-3 py-2.5 text-right text-xs">{pct(s.screened, s.applied)}%</td>
                               <td className="px-3 py-2.5 text-right">{s.interviewed}</td>
@@ -559,7 +559,7 @@ export default function RecruitmentAnalytics() {
                     {referrers.slice(0, 10).map(r => (
                       <tr key={r.referred_by_user_id} className="border-b hover:bg-gray-50">
                         <td className="px-3 py-2.5 font-medium">{r.referred_by_name}</td>
-                        <td className="px-3 py-2.5 text-right font-bold text-blue-600">{r.referred}</td>
+                        <td className="px-3 py-2.5 text-right font-bold text-primary">{r.referred}</td>
                         <td className="px-3 py-2.5 text-right">{r.selected}</td>
                         <td className="px-3 py-2.5 text-right font-medium text-green-700">{r.joined}</td>
                       </tr>
@@ -600,7 +600,7 @@ export default function RecruitmentAnalytics() {
                           return (
                             <tr key={d.department} className="border-b hover:bg-gray-50">
                               <td className="px-3 py-2.5 font-medium">{d.department}</td>
-                              <td className="px-3 py-2.5 text-right text-blue-600 font-bold">{d.applied}</td>
+                              <td className="px-3 py-2.5 text-right text-primary font-bold">{d.applied}</td>
                               <td className="px-3 py-2.5 text-right">{d.in_progress}</td>
                               <td className="px-3 py-2.5 text-right text-green-600">{d.selected}</td>
                               <td className="px-3 py-2.5 text-right text-teal-600">{d.offered}</td>
@@ -672,7 +672,7 @@ export default function RecruitmentAnalytics() {
                             </td>
                             <td className="px-3 py-2.5 text-right font-semibold">{r.days_open}</td>
                             <td className="px-3 py-2.5 text-right">{r.positions}</td>
-                            <td className="px-3 py-2.5 text-right text-blue-600 font-medium">{r.candidates}</td>
+                            <td className="px-3 py-2.5 text-right text-primary font-medium">{r.candidates}</td>
                             <td className="px-3 py-2.5 text-right">{r.interviews}</td>
                             <td className="px-3 py-2.5 text-right text-teal-600">{r.offers}</td>
                             <td className="px-3 py-2.5 text-right text-green-700 font-semibold">{r.joined}</td>

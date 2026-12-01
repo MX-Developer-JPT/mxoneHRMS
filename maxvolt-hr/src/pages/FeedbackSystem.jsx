@@ -32,7 +32,7 @@ export default function FeedbackSystem() {
 
       <div className="flex gap-1 mb-5 border-b overflow-x-auto" role="tablist">
         {tabs.map(t => (
-          <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${tab === t.key ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+          <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${tab === t.key ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
             <t.icon className="w-4 h-4" />{t.label}
           </button>
         ))}

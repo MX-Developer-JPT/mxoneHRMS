@@ -181,7 +181,7 @@ export default function AnnouncementManagement() {
     setUploadedFileName('');
   };
 
-  if (loading && announcements.length === 0) return <div className="flex items-center justify-center h-screen"><div className="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin" /></div>;
+  if (loading && announcements.length === 0) return <div className="flex items-center justify-center h-screen"><div className="w-8 h-8 border-4 border-blue-200 border-t-primary rounded-full animate-spin" /></div>;
 
   const filtered = filterStatus === 'all' ? announcements : announcements.filter(a => a.status === filterStatus);
   const stats = { published: announcements.filter(a => a.status === 'published').length, draft: announcements.filter(a => a.status === 'draft').length, archived: announcements.filter(a => a.status === 'archived').length };
@@ -197,7 +197,7 @@ export default function AnnouncementManagement() {
           </div>
           <Dialog open={showForm} onOpenChange={open => { if (!open) closeForm(); else setShowForm(true); }}>
             <DialogTrigger asChild>
-              <Button className="bg-blue-600 hover:bg-blue-700 w-full sm:w-auto">
+              <Button className="bg-primary hover:bg-primary/90 w-full sm:w-auto">
                 <Plus className="w-5 h-5 mr-2" /> New Announcement
               </Button>
             </DialogTrigger>
@@ -308,22 +308,22 @@ export default function AnnouncementManagement() {
                     <div className="mt-1 flex items-center gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
                       <div className="p-2 bg-blue-100 rounded-lg">
                         {/\.(jpg|jpeg|png|gif|webp)$/i.test(formData.attachment_url)
-                          ? <Image className="w-5 h-5 text-blue-600" />
-                          : <FileText className="w-5 h-5 text-blue-600" />}
+                          ? <Image className="w-5 h-5 text-primary" />
+                          : <FileText className="w-5 h-5 text-primary" />}
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-blue-800 truncate">{uploadedFileName || 'Attachment'}</p>
-                        <button type="button" onClick={() => setViewerDoc({ url: formData.attachment_url, title: uploadedFileName || 'Attachment' })} className="text-xs text-blue-500 hover:underline text-left">Preview file</button>
+                        <button type="button" onClick={() => setViewerDoc({ url: formData.attachment_url, title: uploadedFileName || 'Attachment' })} className="text-xs text-primary hover:underline text-left">Preview file</button>
                       </div>
                       <button type="button" onClick={handleRemoveAttachment} className="p-1 hover:bg-blue-100 rounded-full transition-colors">
-                        <X className="w-4 h-4 text-blue-600" />
+                        <X className="w-4 h-4 text-primary" />
                       </button>
                     </div>
                   ) : (
-                    <label className="mt-1 flex flex-col items-center justify-center w-full h-24 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 hover:border-blue-400 transition-all">
+                    <label className="mt-1 flex flex-col items-center justify-center w-full h-24 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 hover:border-primary transition-all">
                       {uploadingFile ? (
-                        <div className="flex items-center gap-2 text-blue-600">
-                          <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                        <div className="flex items-center gap-2 text-primary">
+                          <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
                           <span className="text-sm">Uploading...</span>
                         </div>
                       ) : (
@@ -351,7 +351,7 @@ export default function AnnouncementManagement() {
 
                 <div className="flex gap-3 justify-end pt-2">
                   <Button type="button" variant="outline" onClick={closeForm}>Cancel</Button>
-                  <Button type="submit" className="bg-blue-600 hover:bg-blue-700">{editingAnnouncement ? 'Update' : 'Create'}</Button>
+                  <Button type="submit" className="bg-primary hover:bg-primary/90">{editingAnnouncement ? 'Update' : 'Create'}</Button>
                 </div>
               </form>
             </DialogContent>
@@ -378,7 +378,7 @@ export default function AnnouncementManagement() {
         <div className="flex gap-2">
           {['all', 'published', 'draft', 'archived'].map(s => (
             <button key={s} onClick={() => setFilterStatus(s)}
-              className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors capitalize ${filterStatus === s ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-100 border'}`}>
+              className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors capitalize ${filterStatus === s ? 'bg-primary text-primary-foreground' : 'bg-white text-gray-600 hover:bg-gray-100 border'}`}>
               {s === 'all' ? 'All' : s.charAt(0).toUpperCase() + s.slice(1)}
             </button>
           ))}
@@ -412,7 +412,7 @@ export default function AnnouncementManagement() {
                   </div>
                   <div className="flex gap-2 flex-wrap">
                     {ann.status === 'draft' && (
-                      <Button size="sm" onClick={() => handlePublish(ann.id)} className="bg-green-600 hover:bg-green-700 text-xs h-7">
+                      <Button size="sm" onClick={() => handlePublish(ann.id)} className="bg-green-600 hover:bg-green-600 hover:brightness-95 text-xs h-7">
                         <Eye className="w-3 h-3 mr-1" /> Publish
                       </Button>
                     )}

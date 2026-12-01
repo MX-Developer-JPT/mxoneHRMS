@@ -139,23 +139,23 @@ export default function DashboardHome({ user, children, mineFirst = false }) {
 
   return (
     <div className="space-y-4" data-testid="dashboard-home">
-      <div className="obsidian relative overflow-hidden rounded-3xl px-5 py-6 md:px-8 md:py-7 flex flex-wrap items-center justify-between gap-4 shadow-xl ring-1 ring-inset ring-gold-400/20">
+      <div className="brand-panel relative overflow-hidden rounded-3xl px-5 py-6 md:px-8 md:py-7 flex flex-wrap items-center justify-between gap-4 shadow-md ring-1 ring-inset ring-gold-400/35 dark:shadow-xl dark:ring-gold-400/20">
         <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-gold-300/80">{ROLE_TITLE[role] || ROLE_TITLE.employee}</p>
-          <h1 className="mt-1.5 text-2xl md:text-[34px] md:leading-tight font-extrabold text-white">{greeting}{firstName ? <>, <span className="gold-text">{firstName}</span></> : ''}</h1>
-          <p className="mt-1 text-white/55 text-sm">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-gold-700 dark:text-gold-300/80">{ROLE_TITLE[role] || ROLE_TITLE.employee}</p>
+          <h1 className="mt-1.5 text-2xl md:text-[34px] md:leading-tight font-extrabold text-foreground dark:text-white">{greeting}{firstName ? <>, <span className="gold-text">{firstName}</span></> : ''}</h1>
+          <p className="mt-1 text-muted-foreground dark:text-white/55 text-sm">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
         </div>
         <div className="flex items-center gap-2">
           {data?.is_employee && (
-            <Link to="/MarkAttendance" className="flex items-center gap-3 rounded-2xl bg-white/[0.07] px-4 py-3 text-white ring-1 ring-inset ring-white/15 backdrop-blur transition-colors hover:bg-white/[0.12]">
-              <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${today?.check_in ? (today.in_progress ? 'bg-emerald-400/20 text-emerald-300' : 'bg-blue-400/20 text-blue-200') : 'gold-fill'}`}><Clock className="w-5 h-5" /></span>
+            <Link to="/MarkAttendance" className="flex items-center gap-3 rounded-2xl bg-card/90 px-4 py-3 text-foreground ring-1 ring-inset ring-gold-400/40 shadow-sm backdrop-blur transition-colors hover:bg-card dark:bg-white/[0.07] dark:text-white dark:ring-white/15 dark:hover:bg-white/[0.12]">
+              <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${today?.check_in ? (today.in_progress ? 'bg-emerald-400/20 text-emerald-700 dark:text-emerald-300' : 'bg-blue-400/20 text-blue-700 dark:text-blue-200') : 'gold-fill'}`}><Clock className="w-5 h-5" /></span>
               <span className="text-left leading-tight">
                 <span className="block text-sm font-semibold capitalize">{todayText}</span>
-                <span className="block text-xs text-white/55">{today?.check_in ? `In ${timeText(today.check_in)}${today.check_out ? ` · Out ${timeText(today.check_out)}` : ''}` : 'Tap to mark attendance'}</span>
+                <span className="block text-xs text-muted-foreground dark:text-white/55">{today?.check_in ? `In ${timeText(today.check_in)}${today.check_out ? ` · Out ${timeText(today.check_out)}` : ''}` : 'Tap to mark attendance'}</span>
               </span>
             </Link>
           )}
-          <Button variant="ghost" size="icon" className="text-white/70 hover:bg-white/10 hover:text-gold-300" onClick={() => { load(); setVersion((v) => v + 1); }} disabled={loading} aria-label="Refresh dashboard"><RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /></Button>
+          <Button variant="ghost" size="icon" className="text-muted-foreground hover:bg-gold-400/15 hover:text-gold-700 dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-gold-300" onClick={() => { load(); setVersion((v) => v + 1); }} disabled={loading} aria-label="Refresh dashboard"><RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /></Button>
         </div>
       </div>
 

@@ -117,13 +117,13 @@ export default function AttendanceExemption() {
               <Calendar className="w-4 h-4 mr-2" />
               {bulkSaturdayLoading ? 'Processing...' : 'Saturdays → Week Off'}
             </Button>
-            <Button onClick={() => bulkToggleSaturdays(false)} disabled={bulkSaturdayLoading} variant="outline" className="border-blue-400 text-blue-700 hover:bg-blue-50">
+            <Button onClick={() => bulkToggleSaturdays(false)} disabled={bulkSaturdayLoading} variant="outline" className="border-primary text-blue-700 hover:bg-blue-50">
               <Calendar className="w-4 h-4 mr-2" />
               {bulkSaturdayLoading ? 'Processing...' : 'Saturdays → Working'}
             </Button>
             <Input type="date" value={backfillFrom} onChange={e => setBackfillFrom(e.target.value)} className="w-36 bg-white" />
             <Input type="date" value={backfillTo} onChange={e => setBackfillTo(e.target.value)} className="w-36 bg-white" />
-            <Button onClick={markExemptPresent} disabled={markingPresent || !backfillFrom || !backfillTo} className="bg-green-600 hover:bg-green-700">
+            <Button onClick={markExemptPresent} disabled={markingPresent || !backfillFrom || !backfillTo} className="bg-green-600 hover:bg-green-600 hover:brightness-95">
               <CalendarCheck className="w-4 h-4 mr-2" />
               {markingPresent ? 'Marking...' : 'Backfill Present'}
             </Button>
@@ -134,7 +134,7 @@ export default function AttendanceExemption() {
           <Card>
             <CardContent className="p-6 flex items-center gap-4">
               <div className="p-3 bg-blue-100 rounded-full">
-                <Users className="w-6 h-6 text-blue-600" />
+                <Users className="w-6 h-6 text-primary" />
               </div>
               <div>
                 <p className="text-sm text-gray-600">Total Active</p>
@@ -175,7 +175,7 @@ export default function AttendanceExemption() {
                 <div key={emp.id} className="flex items-center justify-between p-4 border rounded-lg bg-white hover:bg-gray-50 transition-colors gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                      <span className="text-blue-600 font-semibold">
+                      <span className="text-primary font-semibold">
                         {(emp.display_name || emp.employee_code)?.charAt(0).toUpperCase()}
                       </span>
                     </div>

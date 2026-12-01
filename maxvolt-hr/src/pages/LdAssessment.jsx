@@ -95,7 +95,7 @@ export default function LdAssessment() {
     return (
       <div className="p-4 md:p-6 max-w-2xl mx-auto">
         <Card><CardContent className="p-6 space-y-4 text-center">
-          <ClipboardCheck className="w-12 h-12 text-blue-600 mx-auto" />
+          <ClipboardCheck className="w-12 h-12 text-primary mx-auto" />
           <h1 className="text-xl font-bold">Knowledge assessment</h1>
           <ul className="text-sm text-gray-600 text-left list-disc pl-6 space-y-1">
             <li>Questions cover the company, business, safety, HR policy and Maxvolt One.</li>
@@ -126,7 +126,7 @@ export default function LdAssessment() {
             : <div className="space-y-1.5">{q.options.map((o, i) => {
               const checked = q.type === 'multi' ? (answers[q.id] || []).includes(i) : answers[q.id] === i;
               return (
-                <label key={i} className={`flex items-start gap-2 text-sm rounded-lg border p-2.5 cursor-pointer ${checked ? 'border-blue-400 bg-blue-50' : 'hover:bg-gray-50'}`}>
+                <label key={i} className={`flex items-start gap-2 text-sm rounded-lg border p-2.5 cursor-pointer ${checked ? 'border-primary bg-blue-50' : 'hover:bg-gray-50'}`}>
                   <input type={q.type === 'multi' ? 'checkbox' : 'radio'} name={q.id} className="mt-0.5" checked={!!checked} onChange={() => (q.type === 'multi' ? toggle(q.id, i) : set(q.id, i))} />
                   <span>{o}</span>
                 </label>

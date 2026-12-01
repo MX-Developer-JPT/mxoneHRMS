@@ -93,7 +93,7 @@ function AIInsightsPanel({ data, metrics }) {
         </div>
         <div className="flex items-center gap-2">
           <Button size="sm" onClick={generateInsights} disabled={loading}
-            className="bg-purple-600 hover:bg-purple-700 text-white gap-2">
+            className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2">
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
             {insights ? 'Refresh Analysis' : 'Generate Insights'}
           </Button>
@@ -180,7 +180,7 @@ export default function MISDashboard() {
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <Link to="/MISIntelligence" className="text-sm text-blue-700 hover:underline mr-1">Open Intelligent MIS →</Link>
+            <Link to="/MISIntelligence" className="text-sm text-primary hover:underline mr-1">Open Intelligent MIS →</Link>
             <Button onClick={() => setShowExport(s => !s)} variant="outline" className="gap-2">{showExport ? 'Hide downloads' : 'Download reports'}</Button>
             <Button onClick={fetchData} disabled={loading} variant="outline" className="gap-2">
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -197,7 +197,7 @@ export default function MISDashboard() {
               onClick={() => setActiveTab(tab.id)}
               className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
                 activeTab === tab.id
-                  ? 'bg-blue-600 text-white'
+                  ? 'bg-primary text-primary-foreground'
                   : 'text-gray-600 hover:bg-gray-100'
               }`}
             >
@@ -213,7 +213,7 @@ export default function MISDashboard() {
         {loading && !data ? (
           <div className="flex items-center justify-center h-64">
             <div className="text-center">
-              <div className="w-10 h-10 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3" />
+              <div className="w-10 h-10 border-4 border-blue-200 border-t-primary rounded-full animate-spin mx-auto mb-3" />
               <p className="text-gray-500 text-sm">Loading analytics data...</p>
             </div>
           </div>
@@ -301,7 +301,7 @@ export default function MISDashboard() {
                 <div className="flex justify-end">
                   <Link
                     to="/PayrollAnalytics"
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors"
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-medium rounded-lg transition-colors"
                   >
                     View Detailed Payroll Analytics →
                   </Link>
@@ -384,7 +384,7 @@ export default function MISDashboard() {
                         <div key={i} className="flex items-center gap-3">
                           <span className="text-sm font-medium w-24 truncate">{t.name}</span>
                           <div className="flex-1 bg-gray-100 rounded-full h-3">
-                            <div className="bg-blue-500 h-3 rounded-full" style={{ width: `${Math.min(100, (t.count / (data?.assets?.total || 1)) * 100)}%` }} />
+                            <div className="bg-primary h-3 rounded-full" style={{ width: `${Math.min(100, (t.count / (data?.assets?.total || 1)) * 100)}%` }} />
                           </div>
                           <span className="text-sm text-gray-500 w-8 text-right">{t.count}</span>
                         </div>

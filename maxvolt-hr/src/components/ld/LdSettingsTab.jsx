@@ -57,7 +57,7 @@ export default function LdSettingsTab() {
     setBusy('');
   };
 
-  if (!cfg) return <div className="flex justify-center p-10"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>;
+  if (!cfg) return <div className="flex justify-center p-10"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
   const esc = cfg.escalation_days;
   const toggleAdmin = (uid) => setCfg(c => ({ ...c, ld_admin_user_ids: c.ld_admin_user_ids.includes(uid) ? c.ld_admin_user_ids.filter(x => x !== uid) : [...c.ld_admin_user_ids, uid] }));
 

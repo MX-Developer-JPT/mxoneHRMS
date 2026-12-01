@@ -69,7 +69,7 @@ export default function GiveFeedback({ me, onGiven }) {
 
       <Card className={tasks.self_done ? '' : 'border-blue-200'}>
         <CardContent className="p-4 flex flex-wrap items-center gap-3">
-          <UserRound className="w-5 h-5 text-blue-600 shrink-0" />
+          <UserRound className="w-5 h-5 text-primary shrink-0" />
           <div className="flex-1 min-w-[200px]"><div className="font-medium text-gray-900">Your self-assessment</div><div className="text-sm text-gray-500">Rate yourself on the same questions — your results then show how your view compares with others.</div></div>
           {tasks.self_done && <span className="text-xs text-green-700 flex items-center gap-1"><CheckCircle2 className="w-4 h-4" />Done</span>}
           <Button size="sm" variant={tasks.self_done ? 'outline' : 'default'} onClick={() => open({ user_id: me.id, name: 'yourself', relationship: 'self', done: tasks.self_done })}>{tasks.self_done ? 'Update' : 'Start'}</Button>
@@ -154,7 +154,7 @@ export default function GiveFeedback({ me, onGiven }) {
                     <ul className="mt-1.5 text-[11px] text-gray-500 list-disc pl-4 space-y-0.5">{c.behaviours.map(b => <li key={b}>{b}</li>)}</ul>
                     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                       <StarRating value={form[c.key] || 0} onChange={v => setForm(f => ({ ...f, [c.key]: v }))} />
-                      {form[c.key] > 0 && <span className="text-xs font-medium text-blue-700">{scale.find(x => x.value === form[c.key])?.label}</span>}
+                      {form[c.key] > 0 && <span className="text-xs font-medium text-primary">{scale.find(x => x.value === form[c.key])?.label}</span>}
                     </div>
                   </div>
                 ))}
@@ -162,7 +162,7 @@ export default function GiveFeedback({ me, onGiven }) {
               {openQs.map(({ key: k, label }) => (
                 <div key={k}>
                   <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor={`fb-${k}`}>{label}</label>
-                  <textarea id={`fb-${k}`} value={form[k]} onChange={e => setForm(f => ({ ...f, [k]: e.target.value }))} rows={3} maxLength={1000} className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Be specific and constructive — describe what you saw, not what you assume" />
+                  <textarea id={`fb-${k}`} value={form[k]} onChange={e => setForm(f => ({ ...f, [k]: e.target.value }))} rows={3} maxLength={1000} className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring" placeholder="Be specific and constructive — describe what you saw, not what you assume" />
                 </div>
               ))}
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t">

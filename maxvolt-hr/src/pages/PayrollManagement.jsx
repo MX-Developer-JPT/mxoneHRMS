@@ -368,7 +368,7 @@ export default function PayrollManagement() {
           <div className="flex flex-wrap gap-3">
             <Dialog open={showProcessDialog} onOpenChange={setShowProcessDialog}>
               <DialogTrigger asChild>
-                <Button className="bg-blue-600 hover:bg-blue-700">
+                <Button className="bg-primary hover:bg-primary/90">
                   <Play className="w-4 h-4 mr-2" />
                   Process Payroll
                 </Button>
@@ -450,10 +450,10 @@ export default function PayrollManagement() {
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[
-            { label: 'Total Gross', value: `₹${Math.round(totalGross).toLocaleString('en-IN')}`, color: 'text-blue-600', bg: 'bg-blue-50' },
+            { label: 'Total Gross', value: `₹${Math.round(totalGross).toLocaleString('en-IN')}`, color: 'text-primary', bg: 'bg-blue-50' },
             { label: 'Total Net (In-Hand)', value: `₹${Math.round(totalNet).toLocaleString('en-IN')}`, color: 'text-green-600', bg: 'bg-green-50' },
             { label: 'Total LOP Deduction', value: `₹${Math.round(totalLOP).toLocaleString('en-IN')}`, color: 'text-red-600', bg: 'bg-red-50' },
-            { label: 'Total PF (Employee)', value: `₹${Math.round(totalPF).toLocaleString('en-IN')}`, color: 'text-indigo-600', bg: 'bg-indigo-50' },
+            { label: 'Total PF (Employee)', value: `₹${Math.round(totalPF).toLocaleString('en-IN')}`, color: 'text-primary', bg: 'bg-indigo-50' },
             { label: 'Total ESI (Employee)', value: `₹${Math.round(totalESI).toLocaleString('en-IN')}`, color: 'text-purple-600', bg: 'bg-purple-50' },
             { label: 'Employees Processed', value: `${processedCount} / ${filteredPayrolls.length}`, color: 'text-amber-600', bg: 'bg-amber-50' },
             { label: 'Employees Paid', value: `${paidCount} / ${filteredPayrolls.length}`, color: 'text-emerald-600', bg: 'bg-emerald-50' },
@@ -484,7 +484,7 @@ export default function PayrollManagement() {
                     placeholder="Search employee, code, dept…"
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
-                    className="pl-8 pr-3 py-2 text-sm border border-gray-200 rounded-md w-56 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="pl-8 pr-3 py-2 text-sm border border-gray-200 rounded-md w-56 focus:outline-none focus:ring-2 focus:ring-ring"
                   />
                 </div>
                 <Select value={selectedMonth.toString()} onValueChange={(v) => setSelectedMonth(parseInt(v))}>
@@ -522,7 +522,7 @@ export default function PayrollManagement() {
                 <Button size="sm" onClick={handleBulkApprove} disabled={bulkProcessing}>
                   <CheckSquare className="w-3 h-3 mr-1" /> Approve Draft
                 </Button>
-                <Button size="sm" variant="default" className="bg-green-600 hover:bg-green-700" onClick={handleBulkMarkPaid} disabled={bulkProcessing}>
+                <Button size="sm" variant="default" className="bg-green-600 hover:bg-green-600 hover:brightness-95" onClick={handleBulkMarkPaid} disabled={bulkProcessing}>
                   <Check className="w-3 h-3 mr-1" /> Mark Paid
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setBulkSelected(new Set())}>Cancel</Button>
@@ -554,7 +554,7 @@ export default function PayrollManagement() {
                         <div className="flex items-center gap-3 min-w-0">
                           <input type="checkbox" className="w-4 h-4 rounded accent-blue-600 cursor-pointer mt-1 flex-shrink-0" checked={bulkSelected.has(payroll.id)} onChange={() => toggleBulkSelect(payroll.id)} />
                           <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                            <span className="text-blue-600 font-semibold">
+                            <span className="text-primary font-semibold">
                               {empName.charAt(0).toUpperCase()}
                             </span>
                           </div>
@@ -595,7 +595,7 @@ export default function PayrollManagement() {
                               <Button 
                                 size="sm" 
                                 onClick={() => handleApprovePayroll(payroll.id)}
-                                className="bg-blue-600 hover:bg-blue-700"
+                                className="bg-primary hover:bg-primary/90"
                               >
                                 Approve
                               </Button>
@@ -604,7 +604,7 @@ export default function PayrollManagement() {
                               <Button 
                                 size="sm" 
                                 onClick={() => handleMarkAsPaid(payroll.id)}
-                                className="bg-green-600 hover:bg-green-700"
+                                className="bg-green-600 hover:bg-green-600 hover:brightness-95"
                               >
                                 Mark Paid
                               </Button>

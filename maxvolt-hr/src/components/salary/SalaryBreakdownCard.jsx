@@ -70,11 +70,11 @@ export default function SalaryBreakdownCard({ structure, employee, onPrint }) {
           <div className="flex items-center gap-2">
             <div className="flex border rounded-md overflow-hidden text-xs">
               <button
-                className={`px-3 py-1.5 ${view === 'monthly' ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
+                className={`px-3 py-1.5 ${view === 'monthly' ? 'bg-primary text-primary-foreground' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
                 onClick={() => setView('monthly')}
               >Monthly</button>
               <button
-                className={`px-3 py-1.5 ${view === 'annual' ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
+                className={`px-3 py-1.5 ${view === 'annual' ? 'bg-primary text-primary-foreground' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
                 onClick={() => setView('annual')}
               >Annual</button>
             </div>
@@ -118,7 +118,7 @@ export default function SalaryBreakdownCard({ structure, employee, onPrint }) {
               {carLease > 0 && <Row label={`Car Lease${structure.car_lease_note ? ' — ' + structure.car_lease_note : ''}`} monthly={carLease} annual={carLease * 12} />}
               <Row label="Total Deductions" monthly={totalDeductions} annual={totalDeductions * 12} highlight />
 
-              <SectionHeader label="Employer Contributions" color="bg-blue-500" />
+              <SectionHeader label="Employer Contributions" color="bg-primary" />
               <Row label="PF (Employer Contribution - 13%)" monthly={employerPF} annual={employerPF * 12} />
               {employerESI > 0 && <Row label="ESI (Employer - 3.25%)" monthly={employerESI} annual={employerESI * 12} />}
               {gratuity > 0 && <Row label="Gratuity (4.81% of Basic)" monthly={gratuity} annual={gratuity * 12} />}

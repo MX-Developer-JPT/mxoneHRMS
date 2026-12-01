@@ -124,7 +124,7 @@ export default function BusinessCardAdmin() {
       <div className="mb-5 inline-flex rounded-xl border bg-gray-50 p-1 gap-1" role="tablist" aria-label="Company">
         {Object.values(BRANDS).map(b => (
           <button key={b.key} role="tab" aria-selected={brand === b.key} onClick={() => chooseBrand(b.key)}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors flex items-center gap-2 ${brand === b.key ? (b.key === 'reearth' ? 'bg-[#26357f] text-white shadow' : 'bg-neutral-900 text-amber-400 shadow') : 'text-gray-600 hover:bg-white'}`}>
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors flex items-center gap-2 ${brand === b.key ? (b.key === 'reearth' ? 'bg-[#26357f] text-white shadow' : 'bg-primary text-primary-foreground shadow') : 'text-gray-600 hover:bg-white'}`}>
             {b.label}<span className={`text-[11px] px-1.5 rounded-full ${brand === b.key ? 'bg-white/20' : 'bg-gray-200 text-gray-600'}`}>{countOf(b.key)}</span>
           </button>
         ))}

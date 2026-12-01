@@ -134,7 +134,7 @@ export default function Reimbursements() {
           </div>
           <Dialog open={showForm} onOpenChange={setShowForm}>
             <DialogTrigger asChild>
-              <Button className="bg-blue-600 hover:bg-blue-700">
+              <Button className="bg-primary hover:bg-primary/90">
                 <Plus className="w-5 h-5 mr-2" />
                 New Claim
               </Button>
@@ -262,7 +262,7 @@ export default function Reimbursements() {
                       monthDate={historyMonth}
                       items={monthClaims}
                       getDate={c => c.expense_date}
-                      getColor={c => c.status === 'approved' || c.status === 'paid' ? 'bg-green-500' : c.status === 'rejected' ? 'bg-red-500' : c.status === 'manager_approved' ? 'bg-blue-500' : 'bg-yellow-500'}
+                      getColor={c => c.status === 'approved' || c.status === 'paid' ? 'bg-green-500' : c.status === 'rejected' ? 'bg-red-500' : c.status === 'manager_approved' ? 'bg-primary' : 'bg-yellow-500'}
                       onDayClick={setCalDayClaims}
                     />
                     {monthClaims.length === 0 && <p className="text-center text-gray-500 py-6">No expense claims in {historyMonth.toLocaleString('en-IN', { month: 'long', year: 'numeric' })}</p>}
@@ -307,7 +307,7 @@ export default function Reimbursements() {
                         )}
                       </div>
                       <div className="text-right">
-                        <p className="text-2xl font-bold text-blue-600">₹{(claim.amount || 0).toLocaleString()}</p>
+                        <p className="text-2xl font-bold text-primary">₹{(claim.amount || 0).toLocaleString()}</p>
                         {claim.payment_date && (
                           <p className="text-xs text-gray-500">
                             Paid on {safeDate(claim.payment_date, 'MMM d, yyyy')}

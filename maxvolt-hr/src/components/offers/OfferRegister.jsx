@@ -55,7 +55,7 @@ export default function OfferRegister() {
                   <td className="px-2 py-2 break-all">{r.recipient_email || '—'}</td>
                   <td className="px-2 py-2">{r.by_name}</td>
                   <td className="px-2 py-2 capitalize">{String(r.candidate_status || '').replace(/_/g, ' ')}{r.employee_code && <p className="text-green-700 normal-case">Employee {r.employee_code}</p>}</td>
-                  <td className="px-2 py-2">{r.has_pdf && <button type="button" onClick={() => download(r.id)} className="text-blue-600 flex items-center gap-1"><Download className="w-3 h-3" />PDF</button>}</td>
+                  <td className="px-2 py-2">{r.has_pdf && <button type="button" onClick={() => download(r.id)} className="text-primary flex items-center gap-1"><Download className="w-3 h-3" />PDF</button>}</td>
                 </tr>
               ))}
               {!shown.length && <tr><td colSpan={10} className="py-10 text-center text-gray-400">No offer letters to show.</td></tr>}

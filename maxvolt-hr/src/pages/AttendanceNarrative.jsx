@@ -134,7 +134,7 @@ export default function AttendanceNarrative() {
               </Select>
             </div>
 
-            <Button onClick={generate} disabled={loading} className="bg-purple-600 hover:bg-purple-700 gap-2">
+            <Button onClick={generate} disabled={loading} className="bg-primary hover:bg-primary/90 gap-2">
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
               {loading ? 'Generating...' : 'Generate Insight'}
             </Button>

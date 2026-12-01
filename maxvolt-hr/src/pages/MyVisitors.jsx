@@ -194,11 +194,11 @@ export default function MyVisitors() {
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <h1 className="text-2xl md:text-3xl font-bold text-gray-900 flex items-center gap-2">
-              <Users className="w-6 h-6 text-blue-600" /> My Visitors
+              <Users className="w-6 h-6 text-primary" /> My Visitors
             </h1>
             <p className="text-gray-600 text-sm mt-1">Invite visitors and approve requests for visitors meeting you</p>
           </div>
-          <Button onClick={() => { resetForm(); setShowForm(true); }} className="bg-blue-600 hover:bg-blue-700">
+          <Button onClick={() => { resetForm(); setShowForm(true); }} className="bg-primary hover:bg-primary/90">
             <UserPlus className="w-4 h-4 mr-2" /> Invite a Visitor
           </Button>
         </div>
@@ -217,7 +217,7 @@ export default function MyVisitors() {
                       <p className="text-xs text-gray-500">{v.purpose} · {v.location_name} · Invited by {v.created_by_name}{v.source === 'walk_in' ? ' · Walk-in at gate' : ''}</p>
                     </div>
                     <div className="flex gap-2 shrink-0">
-                      <Button size="sm" disabled={actioningId === v.id} onClick={() => handleApproval(v, 'approve')} className="bg-green-600 hover:bg-green-700">
+                      <Button size="sm" disabled={actioningId === v.id} onClick={() => handleApproval(v, 'approve')} className="bg-green-600 hover:bg-green-600 hover:brightness-95">
                         <Check className="w-3.5 h-3.5 mr-1" /> Allow Entry
                       </Button>
                       <Button size="sm" variant="outline" disabled={actioningId === v.id} onClick={() => handleApproval(v, 'reject')} className="border-red-300 text-red-700 hover:bg-red-50">
@@ -308,7 +308,7 @@ export default function MyVisitors() {
                   </div>
                 </div>
                 <div className="flex gap-3">
-                  <Button type="submit" disabled={submitting} className="bg-blue-600 hover:bg-blue-700">
+                  <Button type="submit" disabled={submitting} className="bg-primary hover:bg-primary/90">
                     {submitting ? 'Submitting...' : 'Submit Invite'}
                   </Button>
                   <Button type="button" variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
@@ -370,7 +370,7 @@ export default function MyVisitors() {
                         )}
                         {tab === 'hosting' && v.status === 'pending_approval' && (
                           <>
-                            <Button size="sm" disabled={actioningId === v.id} onClick={() => handleApproval(v, 'approve')} className="bg-green-600 hover:bg-green-700">
+                            <Button size="sm" disabled={actioningId === v.id} onClick={() => handleApproval(v, 'approve')} className="bg-green-600 hover:bg-green-600 hover:brightness-95">
                               <Check className="w-3.5 h-3.5" />
                             </Button>
                             <Button size="sm" variant="outline" disabled={actioningId === v.id} onClick={() => handleApproval(v, 'reject')} className="border-red-300 text-red-700">
@@ -408,7 +408,7 @@ export default function MyVisitors() {
               )}
             </div>
             <div className="flex gap-2 justify-center">
-              <Button size="sm" disabled={!passBlob || passBusy} onClick={handleDownloadPass} className="bg-blue-600 hover:bg-blue-700">
+              <Button size="sm" disabled={!passBlob || passBusy} onClick={handleDownloadPass} className="bg-primary hover:bg-primary/90">
                 <Download className="w-3.5 h-3.5 mr-1.5" /> Download
               </Button>
               <Button size="sm" variant="outline" disabled={!passBlob || passBusy} onClick={handleSharePass}>

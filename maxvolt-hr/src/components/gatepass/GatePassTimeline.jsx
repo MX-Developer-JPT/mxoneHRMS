@@ -37,7 +37,7 @@ export default function GatePassTimeline({ pass, approverName, departedBy, retur
   const steps = [
     { key: 'req', label: 'Requested', time: requestedAt(p), icon: FileClock, color: 'text-gray-600' },
     decided
-      ? { key: 'dec', label: rejected ? 'Rejected' : 'Approved', time: p.manager_approval_date, by: approverName || 'Reporting manager', note: p.manager_comment, icon: rejected ? XCircle : CheckCircle2, color: rejected ? 'text-red-600' : 'text-blue-600' }
+      ? { key: 'dec', label: rejected ? 'Rejected' : 'Approved', time: p.manager_approval_date, by: approverName || 'Reporting manager', note: p.manager_comment, icon: rejected ? XCircle : CheckCircle2, color: rejected ? 'text-red-600' : 'text-primary' }
       : { key: 'dec', label: 'Approval', pending: 'Awaiting approval', by: approverName ? `with ${approverName}` : null, icon: UserCheck, color: 'text-amber-600' },
     !rejected && (p.departure_time
       ? { key: 'dep', label: 'Departed', time: p.departure_time, by: departedBy, icon: LogOut, color: 'text-orange-600' }

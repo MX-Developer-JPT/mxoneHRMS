@@ -99,7 +99,7 @@ export default function POSHCompliance() {
         <Card>
           <CardContent className="p-4 flex items-center gap-4">
             <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
-              <FileText className="w-5 h-5 text-blue-600" />
+              <FileText className="w-5 h-5 text-primary" />
             </div>
             <div>
               <p className="text-sm text-gray-500">Total Records</p>
@@ -137,7 +137,7 @@ export default function POSHCompliance() {
             key={tab}
             onClick={() => setActiveTab(tab)}
             className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
-              activeTab === tab ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'
+              activeTab === tab ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'
             }`}
           >
             {tab === 'records' ? 'Records' : 'Add Record'}
@@ -210,7 +210,7 @@ export default function POSHCompliance() {
                     type="date"
                     value={form.date}
                     onChange={e => setForm(f => ({ ...f, date: e.target.value }))}
-                    className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                   />
                 </div>
               </div>
@@ -220,7 +220,7 @@ export default function POSHCompliance() {
                   value={form.description}
                   onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
                   rows={3}
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="Brief description of the record..."
                 />
               </div>
@@ -230,7 +230,7 @@ export default function POSHCompliance() {
                   value={form.parties}
                   onChange={e => setForm(f => ({ ...f, parties: e.target.value }))}
                   rows={2}
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="Names of parties involved..."
                 />
               </div>
@@ -240,7 +240,7 @@ export default function POSHCompliance() {
                   value={form.action_taken}
                   onChange={e => setForm(f => ({ ...f, action_taken: e.target.value }))}
                   rows={2}
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="Actions taken..."
                 />
               </div>
@@ -260,7 +260,7 @@ export default function POSHCompliance() {
                     value={form.outcome}
                     onChange={e => setForm(f => ({ ...f, outcome: e.target.value }))}
                     rows={1}
-                    className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                     placeholder="Final outcome..."
                   />
                 </div>

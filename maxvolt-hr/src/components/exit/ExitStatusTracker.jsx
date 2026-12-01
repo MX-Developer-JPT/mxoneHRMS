@@ -52,13 +52,13 @@ export default function ExitStatusTracker({ exitRecord, employee, onRefresh }) {
               return (
                 <div key={step.key} className="flex items-start gap-4">
                   <div className="flex flex-col items-center">
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${st === 'done' ? 'bg-green-500' : st === 'current' ? 'bg-blue-500' : st === 'blocked' ? 'bg-red-200' : 'bg-gray-200'}`}>
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${st === 'done' ? 'bg-green-500' : st === 'current' ? 'bg-primary' : st === 'blocked' ? 'bg-red-200' : 'bg-gray-200'}`}>
                       {st === 'done' ? <CheckCircle2 className="w-4 h-4 text-white" /> : st === 'blocked' ? <XCircle className="w-4 h-4 text-red-400" /> : <span className={`text-xs font-bold ${st === 'current' ? 'text-white' : 'text-gray-400'}`}>{i + 1}</span>}
                     </div>
                     {i < STEPS.length - 1 && <div className={`w-0.5 h-8 mt-1 ${st === 'done' ? 'bg-green-300' : 'bg-gray-200'}`} />}
                   </div>
-                  <div className={`pb-4 ${st === 'current' ? 'text-blue-700' : st === 'done' ? 'text-gray-700' : 'text-gray-400'}`}>
-                    <p className={`font-semibold text-sm ${st === 'current' ? 'text-blue-700' : ''}`}>{step.label}</p>
+                  <div className={`pb-4 ${st === 'current' ? 'text-primary' : st === 'done' ? 'text-gray-700' : 'text-gray-400'}`}>
+                    <p className={`font-semibold text-sm ${st === 'current' ? 'text-primary' : ''}`}>{step.label}</p>
                     <p className="text-xs mt-0.5">{step.desc}</p>
                     {st === 'current' && <Badge className="mt-1 bg-blue-100 text-blue-700 text-xs">Current Stage</Badge>}
                   </div>
@@ -98,7 +98,7 @@ export default function ExitStatusTracker({ exitRecord, employee, onRefresh }) {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <User className="w-8 h-8 text-blue-500" />
+              <User className="w-8 h-8 text-primary" />
               <div>
                 <p className="text-xs text-gray-500">Exit Type</p>
                 <p className="font-bold capitalize">{exitRecord.exit_type?.replace('_', ' ')}</p>

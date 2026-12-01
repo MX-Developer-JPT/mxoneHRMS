@@ -233,7 +233,7 @@ export default function CandidateDocumentPortal() {
             </div>
           )}
 
-          <Button onClick={handleSubmit} disabled={submitting} className="w-full bg-orange-600 hover:bg-orange-700 text-white py-3 text-base font-semibold">
+          <Button onClick={handleSubmit} disabled={submitting} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground py-3 text-base font-semibold">
             {submitting ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Submitting...</> : 'Submit Documents'}
           </Button>
         </div>

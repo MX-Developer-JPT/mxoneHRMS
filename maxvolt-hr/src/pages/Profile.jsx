@@ -164,7 +164,7 @@ export default function Profile() {
 
         {/* Hero Card */}
         <Card className="overflow-hidden">
-          <div className="h-24 bg-gradient-to-r from-blue-600 to-indigo-700" />
+          <div className="h-24 bg-gradient-to-r from-gold-200 to-blue-100" />
           <CardContent className="relative pt-0 pb-6 px-6">
             <div className="flex flex-col sm:flex-row sm:items-end gap-4 -mt-10">
               <div className="relative w-20 h-20 group">
@@ -176,7 +176,7 @@ export default function Profile() {
                     onError={() => setPhotoLoadError(true)}
                   />
                 ) : (
-                  <div className="w-20 h-20 rounded-full bg-blue-600 border-4 border-white shadow-lg flex items-center justify-center">
+                  <div className="w-20 h-20 rounded-full bg-primary border-4 border-white shadow-lg flex items-center justify-center">
                     <span className="text-white text-3xl font-bold">{nameInitial}</span>
                   </div>
                 )}
@@ -279,7 +279,7 @@ export default function Profile() {
                   <p className="text-xs text-gray-500 uppercase tracking-wide font-medium mb-2">Reporting Manager</p>
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center">
-                      <span className="text-indigo-600 font-semibold text-sm">{manager.full_name?.charAt(0)}</span>
+                      <span className="text-primary font-semibold text-sm">{manager.full_name?.charAt(0)}</span>
                     </div>
                     <div>
                       <p className="font-medium text-sm">{manager.full_name}</p>
@@ -465,7 +465,7 @@ export default function Profile() {
                       </div>
                       <div>
                         <p className="text-xs text-gray-500 uppercase tracking-wide font-medium">Insurance Card</p>
-                        <a href={employee.insurance.card_url} target="_blank" rel="noreferrer" className="text-blue-600 text-sm hover:underline">View Document</a>
+                        <a href={employee.insurance.card_url} target="_blank" rel="noreferrer" className="text-primary text-sm hover:underline">View Document</a>
                       </div>
                     </div>
                   )}
@@ -500,7 +500,7 @@ export default function Profile() {
               </div>
               <button
                 onClick={() => setShowDeleteDialog(true)}
-                className="shrink-0 px-4 py-2 rounded-md bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition-colors"
+                className="shrink-0 px-4 py-2 rounded-md bg-red-600 text-white text-sm font-medium hover:bg-red-600 hover:brightness-95 transition-colors"
               >
                 Delete Account
               </button>
@@ -522,7 +522,7 @@ export default function Profile() {
                 <button onClick={() => setShowDeleteDialog(false)} className="px-4 py-2 rounded-md border text-sm font-medium hover:bg-gray-50">Cancel</button>
                 <button
                   onClick={() => { setShowDeleteDialog(false); toast.info('Please contact HR to complete account deletion.'); }}
-                  className="px-4 py-2 rounded-md bg-red-600 text-white text-sm font-medium hover:bg-red-700"
+                  className="px-4 py-2 rounded-md bg-red-600 text-white text-sm font-medium hover:bg-red-600 hover:brightness-95"
                 >
                   I Understand, Contact HR
                 </button>

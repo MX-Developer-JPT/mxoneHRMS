@@ -23,7 +23,7 @@ const typeColors = {
 };
 
 const typeDotsColors = {
-  public: 'bg-blue-500',
+  public: 'bg-primary',
   company: 'bg-green-500',
   optional: 'bg-orange-500'
 };
@@ -73,7 +73,7 @@ function MonthCalendar({ year, month, holidays, workingDayOverrides, onDayClick,
                 }}
                 title={dayHolidays.length > 0 ? '' : isWeekend && canManage ? (isWorkingOverride ? 'Working day (click to set as off)' : 'Off day (click to set as working)') : ''}
               >
-                <span className={`font-medium ${dayHolidays.length > 0 ? 'text-blue-700' : isWeekend && isWorkingOverride ? 'text-green-700' : ''}`}>
+                <span className={`font-medium ${dayHolidays.length > 0 ? 'text-primary' : isWeekend && isWorkingOverride ? 'text-green-700' : ''}`}>
                   {day.getDate()}
                 </span>
                 <div className="flex gap-0.5 flex-wrap justify-center mt-0.5">
@@ -319,7 +319,7 @@ export default function HolidayCalendar() {
               }
             }}>
               <DialogTrigger asChild>
-                <Button className="bg-blue-600 hover:bg-blue-700">
+                <Button className="bg-primary hover:bg-primary/90">
                   <Plus className="w-5 h-5 mr-2" />
                   Add Holiday
                 </Button>
@@ -445,7 +445,7 @@ export default function HolidayCalendar() {
                     </SelectContent>
                   </Select>
                 </div>
-                <Button size="sm" disabled={satTogglingOn} className="bg-green-600 hover:bg-green-700"
+                <Button size="sm" disabled={satTogglingOn} className="bg-green-600 hover:bg-green-600 hover:brightness-95"
                   onClick={() => handleBulkSaturdays(true)}>
                   <ToggleRight className="w-4 h-4 mr-1" /> Mark All Saturdays Working
                 </Button>
@@ -465,7 +465,7 @@ export default function HolidayCalendar() {
         <div className="grid grid-cols-3 gap-3">
           <Card>
             <CardContent className="p-4 text-center">
-              <p className="text-2xl font-bold text-blue-600">{holidays.filter(h => h.type === 'public').length}</p>
+              <p className="text-2xl font-bold text-primary">{holidays.filter(h => h.type === 'public').length}</p>
               <p className="text-xs text-gray-600 mt-1">Public Holidays</p>
             </CardContent>
           </Card>
@@ -508,7 +508,7 @@ export default function HolidayCalendar() {
         {/* Legend */}
         {viewMode === 'calendar' && (
           <div className="flex gap-4 flex-wrap items-center">
-            <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-blue-500" /><span className="text-xs text-gray-600">Public Holiday</span></div>
+            <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-primary" /><span className="text-xs text-gray-600">Public Holiday</span></div>
             <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-green-500" /><span className="text-xs text-gray-600">Company Holiday / Working Weekend</span></div>
             <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-orange-500" /><span className="text-xs text-gray-600">Optional</span></div>
             {canManage && <span className="text-xs text-gray-400">· Click on any Sat/Sun to toggle it as a working day</span>}

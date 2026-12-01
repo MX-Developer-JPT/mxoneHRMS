@@ -45,7 +45,7 @@ export default function SuggestAssignDialog({ open, onClose, onDone }) {
   return (
     <Dialog open={open} onOpenChange={o => !o && onClose()}>
       <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader><DialogTitle className="flex items-center gap-2"><Sparkles className="w-4 h-4 text-blue-600" />Suggested buddies, HODs and trainer</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle className="flex items-center gap-2"><Sparkles className="w-4 h-4 text-primary" />Suggested buddies, HODs and trainer</DialogTitle></DialogHeader>
         {err && <p className="text-sm text-red-600">{err}</p>}
         {!data && !err && <div className="flex items-center gap-2 text-gray-500 py-8 justify-center"><Loader2 className="w-4 h-4 animate-spin" />Finding suitable colleagues…</div>}
         {data && (

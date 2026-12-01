@@ -40,7 +40,7 @@ export default function LdSkillsCertsTab() {
   };
   const upd = (key, patch) => setDlg(d => ({ ...d, [key]: { ...d[key], ...patch } }));
 
-  if (loading) return <div className="flex justify-center p-10"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>;
+  if (loading) return <div className="flex justify-center p-10"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
   return (
     <Tabs defaultValue="skills">
       <TabsList><TabsTrigger value="skills">Skills &amp; gaps</TabsTrigger><TabsTrigger value="certs">Certificates ({certs.length})</TabsTrigger></TabsList>

@@ -23,7 +23,7 @@ export default function TermsOfService() {
     >
       <div className="max-w-3xl mx-auto bg-white rounded-2xl shadow-sm border p-6 md:p-10">
         <div className="flex items-center gap-3 mb-1">
-          <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center flex-shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center flex-shrink-0">
             <FileSignature className="w-5 h-5 text-white" />
           </div>
           <div>
@@ -66,7 +66,7 @@ export default function TermsOfService() {
           <p>
             Certain features of the App — geofenced attendance, selfie-based check-in, and biometric
             device sync — require your consent to collect location, camera, or biometric attendance data
-            as described in our <a href="/PrivacyPolicy" className="text-indigo-600 hover:underline">Privacy Policy</a>.
+            as described in our <a href="/PrivacyPolicy" className="text-primary hover:underline">Privacy Policy</a>.
             By enabling these features, you consent to this data being used for attendance verification
             purposes. You may decline and use manual or alternative attendance methods instead where
             offered by your organization's policy.
@@ -137,7 +137,7 @@ export default function TermsOfService() {
           <p>
             For any questions about these Terms, please contact:
             <br /><strong>Maxvolt Energy Industries Limited — HR Department</strong>
-            <br />Email: <a href="mailto:hr@maxvoltenergy.com" className="text-indigo-600 hover:underline">hr@maxvoltenergy.com</a>
+            <br />Email: <a href="mailto:hr@maxvoltenergy.com" className="text-primary hover:underline">hr@maxvoltenergy.com</a>
             <br />Address: E-82 Bulandshahr Road Industrial Area, Ghaziabad, Uttar Pradesh – 201009, India
           </p>
         </Section>

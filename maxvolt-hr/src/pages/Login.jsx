@@ -45,7 +45,7 @@ export default function Login() {
       </button>
 
       {/* Brand panel */}
-      <aside className="obsidian relative overflow-hidden flex flex-col items-center text-center lg:items-start lg:text-left justify-between gap-8 px-8 pt-10 pb-14 lg:w-[46%] lg:min-h-dvh lg:p-14 xl:p-20"
+      <aside className="brand-panel lg:border-r lg:border-gold-200 dark:lg:border-white/10 relative overflow-hidden flex flex-col items-center text-center lg:items-start lg:text-left justify-between gap-8 px-8 pt-10 pb-14 lg:w-[46%] lg:min-h-dvh lg:p-14 xl:p-20"
         style={{ paddingTop: 'calc(env(safe-area-inset-top) + 2.5rem)' }}>
         <div className="flex items-center gap-3">
           <img src="/maxvolt-logo.jpg?v=8" alt="Maxvolt One" className="h-14 w-14 lg:h-16 lg:w-16 rounded-2xl bg-white p-1 object-contain ring-1 ring-gold-400/60 shadow-gold" />
@@ -54,14 +54,14 @@ export default function Login() {
         <div className="max-w-md">
           <p className="font-display text-3xl lg:text-5xl font-extrabold leading-[1.12] tracking-tight">Your work day,<br /><span className="gold-text">beautifully organised.</span></p>
           <hr className="gold-rule mt-6 w-40 mx-auto lg:mx-0" />
-          <p className="mt-5 hidden lg:block text-[15px] leading-relaxed text-white/60">Attendance, leave, payroll, performance and learning — one secure place for everyone at Maxvolt.</p>
-          <ul className="mt-8 hidden lg:grid grid-cols-2 gap-3 text-sm text-white/75">
+          <p className="mt-5 hidden lg:block text-[15px] leading-relaxed text-muted-foreground dark:text-white/60">Attendance, leave, payroll, performance and learning — one secure place for everyone at Maxvolt.</p>
+          <ul className="mt-8 hidden lg:grid grid-cols-2 gap-3 text-sm text-foreground dark:text-white/75">
             {["Mark attendance", "Apply for leave", "Payslips & letters", "Goals & learning"].map((x) => (
-              <li key={x} className="flex items-center gap-2.5 rounded-xl bg-white/[0.05] px-3.5 py-3 ring-1 ring-inset ring-white/10"><span className="h-1.5 w-1.5 rounded-full bg-gold-400" />{x}</li>
+              <li key={x} className="flex items-center gap-2.5 rounded-xl bg-card/80 px-3.5 py-3 ring-1 ring-inset ring-gold-400/30 shadow-sm dark:bg-white/[0.05] dark:ring-white/10"><span className="h-1.5 w-1.5 rounded-full bg-gold-400" />{x}</li>
             ))}
           </ul>
         </div>
-        <p className="hidden lg:block text-xs tracking-wide text-white/40">{TAGLINE} · Maxvolt Energy Industries Limited</p>
+        <p className="hidden lg:block text-xs tracking-wide text-muted-foreground dark:text-white/40">{TAGLINE} · Maxvolt Energy Industries Limited</p>
       </aside>
 
       <main className="flex-1 flex flex-col items-center justify-center px-5 pb-8 lg:py-12">

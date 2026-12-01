@@ -730,7 +730,7 @@ export default function MarkAttendance() {
                   rows={2}
                   className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-200 resize-none"
                 />
-                <p className="text-xs text-blue-500 mt-0.5">{remarks.length}/200 characters</p>
+                <p className="text-xs text-primary mt-0.5">{remarks.length}/200 characters</p>
               </div>
             )}
 
@@ -753,8 +753,8 @@ export default function MarkAttendance() {
                           // whole day and would misreport this side).
                           const m = getCheckInMethod(todayAttendance);
                           if (m.key === 'biometric') return <p className="text-xs text-green-600 flex items-center gap-1 mt-0.5"><Fingerprint className="w-3 h-3" /> Method: Biometric</p>;
-                          if (m.key === 'geofence') return <p className="text-xs text-indigo-600 flex items-center gap-1 mt-0.5"><MapPin className="w-3 h-3" /> Method: {getGeofenceDetail(todayAttendance)}</p>;
-                          if (m.key === 'selfie') return <p className="text-xs text-blue-600 flex items-center gap-1 mt-0.5"><Camera className="w-3 h-3" /> Method: Selfie</p>;
+                          if (m.key === 'geofence') return <p className="text-xs text-primary flex items-center gap-1 mt-0.5"><MapPin className="w-3 h-3" /> Method: {getGeofenceDetail(todayAttendance)}</p>;
+                          if (m.key === 'selfie') return <p className="text-xs text-primary flex items-center gap-1 mt-0.5"><Camera className="w-3 h-3" /> Method: Selfie</p>;
                           return null;
                         })()}
                         {/* Attendance Type — set only by a Selfie check-in, never asked
@@ -803,8 +803,8 @@ export default function MarkAttendance() {
                           {(() => {
                             const m = getCheckOutMethod(todayAttendance);
                             if (m.key === 'biometric') return <p className="text-xs text-green-600 flex items-center gap-1 mt-0.5"><Fingerprint className="w-3 h-3" /> Method: Biometric</p>;
-                            if (m.key === 'geofence') return <p className="text-xs text-indigo-600 flex items-center gap-1 mt-0.5"><MapPin className="w-3 h-3" /> Method: {getGeofenceDetail(todayAttendance)}</p>;
-                            if (m.key === 'selfie') return <p className="text-xs text-blue-600 flex items-center gap-1 mt-0.5"><Camera className="w-3 h-3" /> Method: Selfie</p>;
+                            if (m.key === 'geofence') return <p className="text-xs text-primary flex items-center gap-1 mt-0.5"><MapPin className="w-3 h-3" /> Method: {getGeofenceDetail(todayAttendance)}</p>;
+                            if (m.key === 'selfie') return <p className="text-xs text-primary flex items-center gap-1 mt-0.5"><Camera className="w-3 h-3" /> Method: Selfie</p>;
                             return null;
                           })()}
                         </div>
@@ -818,7 +818,7 @@ export default function MarkAttendance() {
                       )}
                     </div>
                     <div className="flex items-center gap-3">
-                      <Clock className="w-5 h-5 text-blue-600 flex-shrink-0" />
+                      <Clock className="w-5 h-5 text-primary flex-shrink-0" />
                       <div>
                         <p className="text-sm text-gray-600">Working Hours{todayAttendance.session_count > 1 ? ` (${todayAttendance.session_count} sessions)` : ''}</p>
                         <div className="flex items-center gap-2">
@@ -875,7 +875,7 @@ export default function MarkAttendance() {
                 <Button
                   onClick={handleCheckIn}
                   disabled={loading || !location || !selfieReason}
-                  className="flex-1 bg-green-600 hover:bg-green-700"
+                  className="flex-1 bg-green-600 hover:bg-green-600 hover:brightness-95"
                   size="lg"
                 >
                   <LogIn className="w-5 h-5 mr-2" />
@@ -887,7 +887,7 @@ export default function MarkAttendance() {
                 <Button
                   onClick={handleCheckOut}
                   disabled={loading || !location}
-                  className="flex-1 bg-red-600 hover:bg-red-700"
+                  className="flex-1 bg-red-600 hover:bg-red-600 hover:brightness-95"
                   size="lg"
                 >
                   <LogOut className="w-5 h-5 mr-2" />
@@ -908,7 +908,7 @@ export default function MarkAttendance() {
                 <p className="text-xs md:text-sm text-blue-800 font-medium">
                   Location access is needed to mark attendance.
                 </p>
-                <Button type="button" size="sm" onClick={handleEnableLocationTap} className="bg-blue-600 hover:bg-blue-700">
+                <Button type="button" size="sm" onClick={handleEnableLocationTap} className="bg-primary hover:bg-primary/90">
                   <MapPin className="w-4 h-4 mr-1.5" />Enable Location Access
                 </Button>
               </div>

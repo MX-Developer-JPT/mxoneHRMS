@@ -86,14 +86,14 @@ function Tracker({ refreshKey, onResent }) {
     setBusy('');
   };
 
-  if (!data) return <div className="flex justify-center p-10"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>;
+  if (!data) return <div className="flex justify-center p-10"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
   const rows = data.rows.filter(r => (stage === 'all' || r.stage === stage) && (!q || `${r.name} ${r.employee_code} ${r.department} ${r.login_email}`.toLowerCase().includes(q.toLowerCase())));
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2 items-center">
         <Input className="w-56" placeholder="Search name, code, department…" value={q} onChange={e => setQ(e.target.value)} />
         {[['all', 'All', data.rows.length], ...Object.entries(STAGES).filter(([k]) => data.counts[k]).map(([k, v]) => [k, v.label, data.counts[k]])].map(([k, l, n]) => (
-          <button key={k} onClick={() => setStage(k)} className={`px-3 py-1 rounded-full border text-xs ${stage === k ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>{l} <b>{n}</b></button>
+          <button key={k} onClick={() => setStage(k)} className={`px-3 py-1 rounded-full border text-xs ${stage === k ? 'chip-on  ' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>{l} <b>{n}</b></button>
         ))}
         <div className="flex-1" />
         <Button size="sm" variant="outline" onClick={load}><RefreshCw className="w-4 h-4 mr-1" />Refresh</Button>
@@ -138,7 +138,7 @@ function Tracker({ refreshKey, onResent }) {
                   {d.status === 'rejected' && d.notes && <div className="text-xs text-red-700">Asked to re-upload: {d.notes}</div>}
                   <div className="flex flex-wrap gap-2">
                     {d.url && <a href={d.url} target="_blank" rel="noreferrer"><Button size="sm" variant="outline" className="h-7 text-xs"><Eye className="w-3.5 h-3.5 mr-1" />View</Button></a>}
-                    {d.status !== 'verified' && <Button size="sm" className="h-7 text-xs bg-green-600 hover:bg-green-700" onClick={() => verifyDoc(d.id)}><CheckCircle2 className="w-3.5 h-3.5 mr-1" />Verify</Button>}
+                    {d.status !== 'verified' && <Button size="sm" className="h-7 text-xs bg-green-600 hover:bg-green-600 hover:brightness-95" onClick={() => verifyDoc(d.id)}><CheckCircle2 className="w-3.5 h-3.5 mr-1" />Verify</Button>}
                     {d.status !== 'rejected' && <Button size="sm" variant="outline" className="h-7 text-xs text-red-700 border-red-200" onClick={() => setDocs(x => ({ ...x, askFor: d.id, reason: '' }))}><RotateCcw className="w-3.5 h-3.5 mr-1" />Request re-upload</Button>}
                   </div>
                   {docs.askFor === d.id && (

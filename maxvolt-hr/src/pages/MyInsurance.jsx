@@ -75,7 +75,7 @@ export default function MyInsurance() {
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <CardTitle className="flex items-center gap-2 text-lg"><Shield className="w-5 h-5 text-blue-600" />Policy Details</CardTitle>
+                <CardTitle className="flex items-center gap-2 text-lg"><Shield className="w-5 h-5 text-primary" />Policy Details</CardTitle>
                 {getStatusBadge(ins)}
               </div>
             </CardHeader>

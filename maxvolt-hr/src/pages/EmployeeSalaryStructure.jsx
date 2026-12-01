@@ -169,7 +169,7 @@ export default function EmployeeSalaryStructure() {
               }
             }}>
               <DialogTrigger asChild>
-                <Button className="bg-blue-600 hover:bg-blue-700">
+                <Button className="bg-primary hover:bg-primary/90">
                   <Plus className="w-5 h-5 mr-2" />
                   Configure Salary
                 </Button>
@@ -349,7 +349,7 @@ export default function EmployeeSalaryStructure() {
                       <div className="flex-1">
                         <div className="flex items-center gap-3 mb-3">
                           <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
-                            <span className="text-blue-600 font-semibold">
+                            <span className="text-primary font-semibold">
                               {empUser?.full_name?.charAt(0).toUpperCase()}
                             </span>
                           </div>

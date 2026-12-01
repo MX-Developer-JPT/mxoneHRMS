@@ -34,11 +34,11 @@ function Milestones({ pass }) {
         {steps.map((s, i) => (
           <li key={s.label} className="flex gap-3">
             <div className="flex flex-col items-center">
-              <span className={`w-5 h-5 rounded-full flex items-center justify-center border-2 ${s.done ? 'bg-emerald-600 border-emerald-600 text-white' : s.current ? 'border-indigo-600 bg-indigo-100 animate-pulse' : 'border-gray-300 bg-white dark:bg-gray-900'}`}>{s.done && <Check className="w-3 h-3" />}</span>
+              <span className={`w-5 h-5 rounded-full flex items-center justify-center border-2 ${s.done ? 'bg-emerald-600 border-emerald-600 text-white' : s.current ? 'border-primary bg-indigo-100 animate-pulse' : 'border-gray-300 bg-white dark:bg-gray-900'}`}>{s.done && <Check className="w-3 h-3" />}</span>
               {i < steps.length - 1 && <span className={`w-0.5 flex-1 min-h-[14px] ${s.done ? 'bg-emerald-500' : 'bg-gray-200 dark:bg-gray-700'}`} />}
             </div>
             <div className="pb-3 min-w-0">
-              <p className={`text-sm font-medium ${s.done ? '' : s.current ? 'text-indigo-700' : 'text-gray-400'}`}>{s.label}</p>
+              <p className={`text-sm font-medium ${s.done ? '' : s.current ? 'text-primary' : 'text-gray-400'}`}>{s.label}</p>
               <p className="text-xs text-gray-500">{s.time ? safeDate(s.time, FMT) : s.current ? 'On the way' : closed ? '—' : s.done ? '' : 'Pending'}{s.by ? ` · by ${s.by}` : ''}</p>
             </div>
           </li>

@@ -90,10 +90,10 @@ export default function HelpdeskCategoryManagement() {
 
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
-            <h1 className="text-3xl font-bold flex items-center gap-2"><Settings className="w-8 h-8 text-blue-600" />Helpdesk Categories</h1>
+            <h1 className="text-3xl font-bold flex items-center gap-2"><Settings className="w-8 h-8 text-primary" />Helpdesk Categories</h1>
             <p className="text-gray-600 mt-1">Define ticket categories and their default department routing</p>
           </div>
-          <Button onClick={openCreate} className="bg-blue-600 hover:bg-blue-700">
+          <Button onClick={openCreate} className="bg-primary hover:bg-primary/90">
             <Plus className="w-4 h-4 mr-2" />New Category
           </Button>
         </div>

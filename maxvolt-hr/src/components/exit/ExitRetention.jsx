@@ -62,7 +62,7 @@ export default function ExitRetention({ exit, canRecord, isHR, saving, callExit 
         <div className="bg-green-50 border border-green-200 rounded p-3 space-y-2">
           <p className="text-sm text-green-900 font-medium">The employee agreed to stay. Cancel the resignation (the full history is kept):</p>
           <Textarea rows={2} value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="Remarks (required)" />
-          <Button size="sm" className="bg-green-600 hover:bg-green-700" disabled={saving || remarks.trim().length < 3} onClick={() => callExit('ex_cancel_retained', { remarks }, 'Resignation cancelled — employee retained')}>Cancel resignation</Button>
+          <Button size="sm" className="bg-green-600 hover:bg-green-600 hover:brightness-95" disabled={saving || remarks.trim().length < 3} onClick={() => callExit('ex_cancel_retained', { remarks }, 'Resignation cancelled — employee retained')}>Cancel resignation</Button>
         </div>
       )}
     </div>

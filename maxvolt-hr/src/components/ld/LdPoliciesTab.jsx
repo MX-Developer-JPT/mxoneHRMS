@@ -56,7 +56,7 @@ export default function LdPoliciesTab() {
         {!cov ? <Loader2 className="w-4 h-4 animate-spin text-gray-400" /> : !cov.policies.length ? <p className="text-sm text-gray-500">No policy is marked for the induction yet.</p> : (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {cov.policies.map(p => (
-              <button key={p.id} onClick={() => { setPolicy(policy === p.id ? '' : p.id); setPage(1); }} className={`text-left rounded-lg border p-3 hover:border-blue-300 ${policy === p.id ? 'border-blue-600 bg-blue-50' : 'bg-white'}`}>
+              <button key={p.id} onClick={() => { setPolicy(policy === p.id ? '' : p.id); setPage(1); }} className={`text-left rounded-lg border p-3 hover:border-blue-300 ${policy === p.id ? 'border-primary bg-blue-50' : 'bg-white'}`}>
                 <div className="text-sm font-medium text-gray-900">{p.title}</div>
                 <div className="mt-1.5 h-2 rounded-full bg-gray-200 overflow-hidden"><div className="h-full bg-green-500" style={{ width: `${p.pct}%` }} /></div>
                 <div className="text-xs text-gray-600 mt-1">{p.signed} signed · {p.pending} not yet · {p.pct}%</div>
@@ -70,7 +70,7 @@ export default function LdPoliciesTab() {
         right={<Button size="sm" variant="outline" disabled={busy === 'xlsx'} onClick={() => dl('xlsx')}>{busy === 'xlsx' ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <Download className="w-4 h-4 mr-1.5" />}Export to Excel</Button>}>
         <div className="flex items-center gap-2 mb-3">
           <div className="relative"><Search className="w-4 h-4 absolute left-2 top-2.5 text-gray-400" /><input className="h-9 w-72 rounded-md border border-gray-300 pl-8 pr-2 text-sm" placeholder="Search employee, code, policy, department…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search acknowledgements" /></div>
-          {policy && <button className="text-xs text-blue-700 underline" onClick={() => setPolicy('')}>Clear policy filter</button>}
+          {policy && <button className="text-xs text-primary underline" onClick={() => setPolicy('')}>Clear policy filter</button>}
           <span className="ml-auto text-xs text-gray-500">{rows.total} record(s)</span>
         </div>
         <div className="overflow-x-auto"><table className="w-full text-sm">
@@ -79,7 +79,7 @@ export default function LdPoliciesTab() {
             <tr key={a.id} className="border-b last:border-0 hover:bg-gray-50/60">
               <td className="p-2"><div className="font-medium">{a.employee_name}</div><div className="text-xs text-gray-400">{a.employee_code}</div></td><td className="p-2">{a.department}</td><td className="p-2">{a.policy_title}</td>
               <td className="p-2 whitespace-nowrap">{fmtDT(a.signed_at)}</td><td className="p-2 italic">{a.typed_name}</td><td className="p-2">{Math.floor((a.read_seconds || 0) / 60)}m {(a.read_seconds || 0) % 60}s</td>
-              <td className="p-2"><button className="text-blue-700 hover:underline text-xs inline-flex items-center gap-1" disabled={busy === 'pdf' + a.id} onClick={() => dl('pdf', a.id)}><ShieldCheck className="w-3.5 h-3.5" />PDF</button></td>
+              <td className="p-2"><button className="text-primary hover:underline text-xs inline-flex items-center gap-1" disabled={busy === 'pdf' + a.id} onClick={() => dl('pdf', a.id)}><ShieldCheck className="w-3.5 h-3.5" />PDF</button></td>
             </tr>))}
             {!rows.rows.length && <tr><td colSpan={7} className="p-6 text-center text-gray-500">No acknowledgements yet.</td></tr>}</tbody>
         </table></div>

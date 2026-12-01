@@ -18,7 +18,7 @@ function Block({ b }) {
   switch (b.t) {
     case 'p': return <p className="text-sm sm:text-[15px] leading-relaxed text-gray-800">{b.text}</p>;
     case 'list': return <ul className="list-disc pl-5 space-y-2 text-sm text-gray-800 break-words">{b.items.map((x, i) => <li key={i}>{x}</li>)}</ul>;
-    case 'chips': return <div className="flex flex-wrap gap-2">{b.items.map(x => <span key={x} className="px-3 py-1.5 rounded-full bg-gray-900 text-yellow-300 text-xs sm:text-sm font-medium">{x}</span>)}</div>;
+    case 'chips': return <div className="flex flex-wrap gap-2">{b.items.map(x => <span key={x} className="px-3 py-1.5 rounded-full chip-on  text-xs sm:text-sm font-medium">{x}</span>)}</div>;
     case 'stats': return (
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
         {b.items.map(([k, v]) => (
@@ -32,7 +32,7 @@ function Block({ b }) {
       <div className={`grid gap-3 ${b.cols === 1 ? 'grid-cols-1' : b.cols === 3 ? 'grid-cols-1 sm:grid-cols-3' : b.cols === 4 ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-2'}`}>
         {b.items.map((c, i) => (
           <div key={i} className="rounded-xl border bg-white p-3 sm:p-4 border-l-4 border-l-yellow-400 min-w-0">
-            {c.tag && <span className="inline-block text-[10px] font-bold tracking-wide uppercase px-2 py-0.5 rounded bg-gray-900 text-yellow-300 mb-1.5">{c.tag}</span>}
+            {c.tag && <span className="inline-block text-[10px] font-bold tracking-wide uppercase px-2 py-0.5 rounded bg-primary text-primary-foreground mb-1.5">{c.tag}</span>}
             <div className="font-semibold text-gray-900 text-sm break-words">{c.title}</div>
             {c.text && <p className="text-sm text-gray-700 mt-1 break-words">{c.text}</p>}
           </div>
@@ -41,7 +41,7 @@ function Block({ b }) {
     );
     case 'table': return (
       <div className="rounded-xl border overflow-hidden bg-white">
-        <div className="grid grid-cols-[34%_66%] sm:grid-cols-[28%_72%] bg-gray-900 text-white text-xs sm:text-sm font-semibold"><div className="px-3 py-2 bg-yellow-400 text-gray-900">{b.head[0]}</div><div className="px-3 py-2">{b.head[1]}</div></div>
+        <div className="grid grid-cols-[34%_66%] sm:grid-cols-[28%_72%] chip-on  text-xs sm:text-sm font-semibold"><div className="px-3 py-2 bg-yellow-400 text-gray-900">{b.head[0]}</div><div className="px-3 py-2">{b.head[1]}</div></div>
         {b.rows.map((r, i) => (
           <div key={i} className="grid grid-cols-[34%_66%] sm:grid-cols-[28%_72%] border-t text-sm"><div className="px-3 py-2.5 font-semibold text-gray-900 bg-gray-50 break-words">{r[0]}</div><div className="px-3 py-2.5 text-gray-800 break-words">{r[1]}</div></div>
         ))}
@@ -52,7 +52,7 @@ function Block({ b }) {
         {b.items.map((x, i) => (
           <li key={i} className="pl-5 relative">
             <span className="absolute -left-[9px] top-1.5 w-4 h-4 rounded-full bg-yellow-400 border-2 border-white" />
-            <span className="inline-block text-xs font-bold px-2 py-0.5 rounded bg-gray-900 text-yellow-300 mr-2">{x.label}</span>
+            <span className="inline-block text-xs font-bold px-2 py-0.5 rounded chip-on  mr-2">{x.label}</span>
             <span className="text-sm text-gray-800">{x.text}</span>
           </li>
         ))}
@@ -163,9 +163,9 @@ export default function LdInductionCourse() {
   return (
     <div className="p-3 sm:p-4 md:p-6 max-w-4xl mx-auto space-y-3 sm:space-y-4 overflow-x-hidden">
       <div ref={top} className="flex flex-wrap items-center gap-3 scroll-mt-16">
-        <BookOpen className="w-5 h-5 text-blue-600" />
+        <BookOpen className="w-5 h-5 text-primary" />
         <h1 className="text-lg sm:text-xl font-bold text-gray-900 min-w-0 flex-1 sm:flex-none">Maxvolt induction course</h1>
-        <Link to={id ? createPageUrl('MyLearning') : createPageUrl('LdControlCentre')} className="sm:ml-auto text-sm text-blue-700 hover:underline">{id ? '← My Learning' : '← Control Centre'}</Link>
+        <Link to={id ? createPageUrl('MyLearning') : createPageUrl('LdControlCentre')} className="sm:ml-auto text-sm text-primary hover:underline">{id ? '← My Learning' : '← Control Centre'}</Link>
       </div>
       {!id && <div className="text-sm bg-blue-50 border border-blue-200 rounded p-2 text-blue-900">Preview — this is what a new joiner learns. Content: Final Induction Deck, last reviewed {d.updated}; edit it in <code>backend/utils/ldCourse.js</code>.</div>}
       {g && g.status === 'LOCKED' && <div className="text-sm bg-gray-50 border rounded p-3 text-gray-700">This course opens after the website tour.</div>}
@@ -173,7 +173,7 @@ export default function LdInductionCourse() {
       {d.is_self && g && !studyDone && open && (
         <div className="sticky top-0 z-10 rounded-lg border bg-white p-3 space-y-1.5 shadow-sm">
           <div className="flex items-center gap-3">
-            <div className="flex-1 h-2.5 rounded-full bg-gray-200 overflow-hidden"><div className="h-full bg-blue-600 transition-all" style={{ width: `${pct}%` }} /></div>
+            <div className="flex-1 h-2.5 rounded-full bg-gray-200 overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} /></div>
             <div className="text-sm font-semibold tabular-nums text-gray-900">{mmss(secs)} / {mmss(target)}</div>
           </div>
           <div className="text-xs text-gray-600">Go through all 13 lessons. The quiz unlocks after {mmss(target)} of study and once you have opened every lesson — time counts only while this page is open and in front{enabled && !clock.active ? ' (paused now — come back to this tab)' : ''}.</div>
@@ -183,7 +183,7 @@ export default function LdInductionCourse() {
 
       <nav className="flex gap-1.5 text-xs overflow-x-auto -mx-3 px-3 pb-1 sm:mx-0 sm:px-0 sm:flex-wrap sm:overflow-visible" aria-label="Lessons">
         {mods.map((x, i) => (
-          <button key={x.id} type="button" onClick={() => go(i)} className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full whitespace-nowrap border ${i === cur ? 'bg-gray-900 text-yellow-300 border-gray-900' : seen.has(i) ? 'bg-green-50 text-green-800 border-green-200' : 'bg-gray-100 text-gray-700 border-transparent hover:bg-blue-100'}`}>
+          <button key={x.id} type="button" onClick={() => go(i)} className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full whitespace-nowrap border ${i === cur ? 'chip-on  ' : seen.has(i) ? 'bg-green-50 text-green-800 border-green-200' : 'bg-gray-100 text-gray-700 border-transparent hover:bg-blue-100'}`}>
             {seen.has(i) && i !== cur ? <Check className="w-3 h-3" /> : <span className="font-bold">{x.no}</span>}{x.title}
           </button>
         ))}
@@ -205,7 +205,7 @@ export default function LdInductionCourse() {
 
       {d.is_self && g && (
         <div id="course-quiz" className="rounded-xl border bg-white p-3 sm:p-4 space-y-3 scroll-mt-16">
-          <div className="flex flex-wrap items-center gap-2"><ClipboardCheck className="w-5 h-5 text-blue-600" /><h2 className="font-semibold text-gray-900">Induction course quiz</h2><span className="text-xs text-gray-500">{d.questions} questions from all 13 lessons · pass mark {d.pass_score}% · you can retake it — each attempt is a new quiz{d.quiz?.attempts ? ` · attempts so far: ${d.quiz.attempts}` : ''}</span></div>
+          <div className="flex flex-wrap items-center gap-2"><ClipboardCheck className="w-5 h-5 text-primary" /><h2 className="font-semibold text-gray-900">Induction course quiz</h2><span className="text-xs text-gray-500">{d.questions} questions from all 13 lessons · pass mark {d.pass_score}% · you can retake it — each attempt is a new quiz{d.quiz?.attempts ? ` · attempts so far: ${d.quiz.attempts}` : ''}</span></div>
           {quizDone && (
             <div className="flex flex-wrap items-center gap-3 text-sm text-green-800 bg-green-50 border border-green-200 rounded p-3"><CheckCircle2 className="w-5 h-5" />Quiz passed. The induction course is complete.
               {next && <Link to={next} className="sm:ml-auto"><Button size="sm">Continue to our products <ArrowRight className="w-4 h-4 ml-1" /></Button></Link>}</div>
@@ -219,7 +219,7 @@ export default function LdInductionCourse() {
                 <div key={q.id} className="rounded-lg border p-3">
                   <div className="flex items-start gap-2"><span className="text-sm font-semibold text-gray-500">{i + 1}.</span><div className="text-sm font-medium text-gray-900">{q.text}</div></div>
                   <div className="mt-2 grid gap-1.5 sm:grid-cols-2">{q.options.map((o, oi) => (
-                    <label key={oi} className={`flex items-start gap-2 rounded-md border px-3 py-3 sm:py-2 text-sm cursor-pointer ${answers[q.id] === oi ? 'border-blue-600 bg-blue-50' : 'hover:bg-gray-50'}`}><input type="radio" className="mt-0.5 shrink-0" name={q.id} checked={answers[q.id] === oi} onChange={() => setAnswers(a => ({ ...a, [q.id]: oi }))} />{o}</label>
+                    <label key={oi} className={`flex items-start gap-2 rounded-md border px-3 py-3 sm:py-2 text-sm cursor-pointer ${answers[q.id] === oi ? 'border-primary bg-blue-50' : 'hover:bg-gray-50'}`}><input type="radio" className="mt-0.5 shrink-0" name={q.id} checked={answers[q.id] === oi} onChange={() => setAnswers(a => ({ ...a, [q.id]: oi }))} />{o}</label>
                   ))}</div>
                 </div>
               ))}

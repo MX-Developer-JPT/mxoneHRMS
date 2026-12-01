@@ -82,7 +82,7 @@ export default function FieldDutyEligibility() {
           <Card>
             <CardContent className="p-6 flex items-center gap-4">
               <div className="p-3 bg-blue-100 rounded-full">
-                <Users className="w-6 h-6 text-blue-600" />
+                <Users className="w-6 h-6 text-primary" />
               </div>
               <div>
                 <p className="text-sm text-gray-600">Total Active</p>
@@ -123,7 +123,7 @@ export default function FieldDutyEligibility() {
                 <div key={emp.id} className="flex items-center justify-between p-4 border rounded-lg bg-white hover:bg-gray-50 transition-colors gap-3 flex-wrap">
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                      <span className="text-blue-600 font-semibold">
+                      <span className="text-primary font-semibold">
                         {(emp.display_name || emp.employee_code)?.charAt(0).toUpperCase()}
                       </span>
                     </div>

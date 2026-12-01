@@ -59,8 +59,8 @@ function Application({ app, onDone }) {
                 </div>
                 <span className="text-sm font-semibold">{dayText(i.days)}</span>
                 <div className="flex gap-1.5">
-                  <Button size="sm" variant={choice[i.id] === 'reject' ? 'default' : 'outline'} className={choice[i.id] === 'reject' ? 'bg-red-600 hover:bg-red-700 text-white' : ''} aria-pressed={choice[i.id] === 'reject'} onClick={() => set(i.id, 'reject')}><X className="w-4 h-4 mr-1" />Reject</Button>
-                  <Button size="sm" variant={choice[i.id] === 'approve' ? 'default' : 'outline'} className={choice[i.id] === 'approve' ? 'bg-green-600 hover:bg-green-700 text-white' : ''} aria-pressed={choice[i.id] === 'approve'} disabled={!!i.attendance && !now.qualifies} onClick={() => set(i.id, 'approve')}><Check className="w-4 h-4 mr-1" />Approve</Button>
+                  <Button size="sm" variant={choice[i.id] === 'reject' ? 'default' : 'outline'} className={choice[i.id] === 'reject' ? 'bg-red-600 hover:bg-red-600 hover:brightness-95 text-white' : ''} aria-pressed={choice[i.id] === 'reject'} onClick={() => set(i.id, 'reject')}><X className="w-4 h-4 mr-1" />Reject</Button>
+                  <Button size="sm" variant={choice[i.id] === 'approve' ? 'default' : 'outline'} className={choice[i.id] === 'approve' ? 'bg-green-600 hover:bg-green-600 hover:brightness-95 text-white' : ''} aria-pressed={choice[i.id] === 'approve'} disabled={!!i.attendance && !now.qualifies} onClick={() => set(i.id, 'approve')}><Check className="w-4 h-4 mr-1" />Approve</Button>
                 </div>
               </div>
             );
