@@ -28,6 +28,7 @@ import LeaveCancelTab from '@/components/admin/LeaveCancelTab';
 import RegularisationDeleteTab from '@/components/admin/RegularisationDeleteTab';
 import LeftGatePassMailTab from '@/components/admin/LeftGatePassMailTab';
 import BulkMarkPresentTab from '@/components/admin/BulkMarkPresentTab';
+import CreateUserDialog from '@/components/users/CreateUserDialog';
 
 const TOKEN_KEY = 'base44_access_token';
 const API = (path) => `/api/admin${path}`;
@@ -156,12 +157,11 @@ const ROLES = [
 ];
 const roleColor = (role) => ROLES.find(r => r.value === role)?.color || 'bg-gray-100 text-gray-700';
 
-function UserFormModal({ title, initial, onSave, onClose, isNew, canEditEmail, appLocations = [] }) {
+function UserFormModal({ title, initial, onSave, onClose, canEditEmail, appLocations = [] }) {
   const [form, setForm] = useState({
     full_name: initial?.full_name || '',
     email: initial?.email || '',
     role: initial?.role || 'employee',
-    password: '',
   });
   // Gate Admin location scoping — same GateAdminLocation entity/toggle
   // pattern as UserRoleManagement.jsx's edit dialog (see setGateAdminLocations
@@ -170,13 +170,11 @@ function UserFormModal({ title, initial, onSave, onClose, isNew, canEditEmail, a
   const [restrictLocations, setRestrictLocations] = useState(false);
   const [gateAdminLocations, setGateAdminLocationsState] = useState([]);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
-  // Changing an existing account's login email is admin-only — creating a
-  // brand-new account still needs it (that's a different action, not a
-  // change), so this only locks the field in edit mode for non-admins.
-  const emailLocked = !isNew && !canEditEmail;
+  // Changing an existing account's login email is admin-only.
+  const emailLocked = !canEditEmail;
 
   useEffect(() => {
-    if (!isNew && ['gate_admin', 'front_desk_admin'].includes(initial?.role)) {
+    if (['gate_admin', 'front_desk_admin'].includes(initial?.role)) {
       base44.functions.invoke('getGateAdminLocations', { user_id: initial.id })
         .then(res => {
           const d = res.data || res;
@@ -190,11 +188,9 @@ function UserFormModal({ title, initial, onSave, onClose, isNew, canEditEmail, a
 
   const handleSubmit = () => {
     if (!form.email) return toast.error('Email is required');
-    if (isNew && form.password.length < 6) return toast.error('Password must be at least 6 characters');
     const payload = { full_name: form.full_name, email: form.email, role: form.role };
-    if (isNew) payload.password = form.password;
     // Carried alongside the user payload but pulled out by the caller
-    // (handleCreate/handleSaveEdit) before hitting the plain /admin/users
+    // (handleSaveEdit) before hitting the plain /admin/users
     // route — location assignment is a separate call (setGateAdminLocations).
     if (['gate_admin', 'front_desk_admin'].includes(form.role)) {
       payload._gateAdminLocations = restrictLocations ? gateAdminLocations : null;
@@ -257,17 +253,11 @@ function UserFormModal({ title, initial, onSave, onClose, isNew, canEditEmail, a
               )}
             </div>
           )}
-          {isNew && (
-            <div>
-              <Label className="text-sm font-medium">Password <span className="text-red-500">*</span></Label>
-              <Input className="mt-1" type="password" placeholder="Min 6 characters" value={form.password} onChange={e => set('password', e.target.value)} />
-            </div>
-          )}
         </div>
 
         <div className="flex gap-2 justify-end pt-2">
           <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
-          <Button size="sm" onClick={handleSubmit}>{isNew ? 'Create User' : 'Save Changes'}</Button>
+          <Button size="sm" onClick={handleSubmit}>Save Changes</Button>
         </div>
       </div>
     </div>
@@ -328,15 +318,6 @@ function UsersTab() {
       await adminFetch(`/users/${editUser.id}`, { method: 'PATCH', body: JSON.stringify(userPayload) });
       await applyGateAdminLocations(editUser.id, data);
       toast.success('User updated'); setEditUser(null); load();
-    } catch(e) { toast.error(e.message); }
-  };
-
-  const handleCreate = async (data) => {
-    const { _gateAdminLocations, ...userPayload } = data;
-    try {
-      const created = await adminFetch('/users', { method: 'POST', body: JSON.stringify(userPayload) });
-      await applyGateAdminLocations(created.id, data);
-      toast.success('User created'); setNewUserForm(false); load();
     } catch(e) { toast.error(e.message); }
   };
 
@@ -431,7 +412,7 @@ function UsersTab() {
       )}
 
       {editUser && <UserFormModal title={`Edit User — ${editUser.email}`} initial={editUser} onSave={handleSaveEdit} onClose={() => setEditUser(null)} canEditEmail={isAdmin} appLocations={appLocations} />}
-      {newUserForm && <UserFormModal title="Create New User" isNew onSave={handleCreate} onClose={() => setNewUserForm(false)} appLocations={appLocations} />}
+      <CreateUserDialog open={newUserForm} onClose={() => setNewUserForm(false)} onCreated={load} canMakeAdmin={isAdmin} />
       {pwdModal && <PasswordModal user={pwdModal} onSave={handlePasswordReset} onClose={() => setPwdModal(null)} />}
       {confirm && <ConfirmDialog message={`Delete user "${confirm.email}"? This cannot be undone.`} onConfirm={() => handleDelete(confirm.id)} onCancel={() => setConfirm(null)} />}
       {bulkConfirm && (

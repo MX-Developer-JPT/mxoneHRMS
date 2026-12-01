@@ -8,10 +8,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Users, Search, Shield, Pencil, ChevronsUpDown, Check, ArrowRightLeft, UserCog, AlertTriangle, Wrench } from 'lucide-react';
+import { Users, Search, Shield, Pencil, ChevronsUpDown, Check, ArrowRightLeft, UserCog, AlertTriangle, Wrench, UserPlus } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { toast } from 'sonner';
+import CreateUserDialog from '@/components/users/CreateUserDialog';
 
 const ROLES = ['admin', 'hr', 'management', 'manager', 'recruiter', 'ld_trainer', 'employee', 'user', 'onboarding_pending', 'gate_admin', 'front_desk_admin'];
 
@@ -48,6 +49,7 @@ export default function UserRoleManagement() {
   const [deptFilter, setDeptFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [editUser, setEditUser] = useState(null);
+  const [creating, setCreating] = useState(false);
   const [editForm, setEditForm] = useState({});
   const [saving, setSaving] = useState(false);
   const [employees, setEmployees] = useState({});
@@ -328,12 +330,15 @@ export default function UserRoleManagement() {
   return (
     <div className="min-h-screen bg-gray-50 p-6">
       <div className="max-w-7xl mx-auto">
-        <div className="mb-8">
-          <div className="flex items-center gap-3 mb-2">
-            <Shield className="w-8 h-8 text-primary" />
-            <h1 className="text-3xl font-bold text-gray-900">User Management</h1>
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-3 mb-2">
+              <Shield className="w-8 h-8 text-primary" />
+              <h1 className="text-3xl font-bold text-gray-900">User Management</h1>
+            </div>
+            <p className="text-gray-600">Manage user roles and details</p>
           </div>
-          <p className="text-gray-600">Manage user roles and details</p>
+          <Button onClick={() => setCreating(true)}><UserPlus className="w-4 h-4 mr-1" /> Create User</Button>
         </div>
 
         {/* Search */}
@@ -598,6 +603,9 @@ export default function UserRoleManagement() {
           </div>
         )}
       </div>
+
+      {/* A new account is not in the list until it is reloaded */}
+      <CreateUserDialog open={creating} onClose={() => setCreating(false)} onCreated={loadUsers} canMakeAdmin={isAdmin} />
 
       {/* Edit Modal */}
       <Dialog open={!!editUser} onOpenChange={(open) => !open && setEditUser(null)}>

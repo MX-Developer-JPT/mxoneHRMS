@@ -4,6 +4,9 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { one, all, run } from '../db.js';
 import { JWT_SECRET } from './auth.js';
+import { clearUsersCache } from './functions.js';
+import { cacheInvalidate } from './entities.js';
+import { createUserDirect } from '../utils/directUser.js';
 import { sendEmail, verifyEmail, emailTemplates, getEmailConfig } from '../utils/email.js';
 import { CONFIG_KEY, OPTIONAL_TYPES, HR_USERS_SQL, validEmail, clearHrMailCache } from '../utils/hrMail.js';
 
@@ -185,17 +188,16 @@ router.get('/users/:id', async (req, res) => {
 
 // ── Create user ────────────────────────────────────────────
 router.post('/users', async (req, res) => {
-  const { email, password, full_name, first_name, last_name, role = 'employee', custom_role } = req.body;
-  if (!email || !password) return res.status(400).json({ error: 'email and password required' });
-  const id = uuidv4();
-  const hash = bcrypt.hashSync(password, 10);
-  const name = full_name || [first_name, last_name].filter(Boolean).join(' ');
-  await run(
-    "INSERT INTO users(id,email,password,full_name,first_name,last_name,role,custom_role,display_name) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
-    [id, email.toLowerCase().trim(), hash, name, first_name || '', last_name || '', role, custom_role || role, name]
-  );
-  const u = await one("SELECT id,email,full_name,role,custom_role,display_name FROM users WHERE id=$1", [id]);
-  res.status(201).json(u);
+  try {
+    const result = await createUserDirect(req.body || {}, { callerIsAdmin: req.isAdmin, createdBy: req.currentUser.id });
+    if (result.error) return res.status(result.status).json({ error: result.error });
+    clearUsersCache();
+    if (result.employee_created) cacheInvalidate('Employee');
+    res.status(201).json({ ...result.user, employee_created: result.employee_created });
+  } catch (e) {
+    console.error('[admin] create user failed:', e.message);
+    res.status(500).json({ error: 'Could not create the account' });
+  }
 });
 
 // ── Update user ────────────────────────────────────────────
@@ -235,6 +237,7 @@ router.patch('/users/:id', async (req, res) => {
   fields.push(`updated_at=NOW()::TEXT`);
   vals.push(req.params.id);
   await run(`UPDATE users SET ${fields.join(',')} WHERE id=$${++pi}`, vals);
+  clearUsersCache();
   const u = await one("SELECT id,email,full_name,role,custom_role,display_name FROM users WHERE id=$1", [req.params.id]);
   res.json(u);
 });
@@ -261,6 +264,7 @@ router.post('/users/bulk-delete', async (req, res) => {
     const r3 = await run('DELETE FROM users WHERE id=$1', [userId]);
     if (r3.rowCount > 0) { deleted++; entitiesDeleted += (r1.rowCount || 0) + (r2.rowCount || 0); }
   }
+  clearUsersCache();
   res.json({ success: true, deleted, entities_deleted: entitiesDeleted, skipped: ids.length - deleted });
 });
 
@@ -280,6 +284,7 @@ router.delete('/users/:id', async (req, res) => {
   // Remove the user account
   const result = await run('DELETE FROM users WHERE id=$1', [userId]);
   if (result.rowCount === 0) return res.status(404).json({ error: 'User not found' });
+  clearUsersCache();
   res.json({ success: true, entities_deleted: totalDeleted, by_column: byColumn.rowCount, by_json: byJson.rowCount });
 });
 

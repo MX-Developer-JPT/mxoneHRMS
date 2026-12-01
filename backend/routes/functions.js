@@ -3079,7 +3079,19 @@ router.post('/:name', async (req, res) => {
       const empFields = ['display_name','employee_code','department','designation','designation_tier','phone','personal_email','work_location','reporting_manager_id'];
       const hasEmpUpdate = empFields.some(f => empUp[f] !== undefined && empUp[f] !== null);
       if (hasEmpUpdate || flatDisplay) {
-        const empRow = await one("SELECT id,data FROM entities WHERE type='Employee' AND user_id=$1 LIMIT 1", [uid]);
+        let empRow = await one("SELECT id,data FROM entities WHERE type='Employee' AND user_id=$1 LIMIT 1", [uid]);
+        // An account added from the Admin Panel has a login but no employee record yet. Create it the first
+        // time real details are assigned, otherwise they would be dropped while the screen reports success.
+        let isNewRecord = false;
+        if (!empRow && empFields.some(f => empUp[f] && empUp[f] !== '_none')) {
+          const account = await one("SELECT email,full_name,display_name,role,custom_role FROM users WHERE id=$1", [uid]);
+          if (!account) return res.status(404).json({ error: 'User not found' });
+          const empId = uuidv4();
+          const status = (account.custom_role || account.role) === 'onboarding_pending' ? 'pending' : 'active';
+          const data = { id: empId, user_id: uid, email: account.email, display_name: account.display_name || account.full_name || '', status };
+          empRow = { id: empId, data: JSON.stringify(data) };
+          isNewRecord = true;
+        }
         if (empRow) {
           const empData = JSON.parse(empRow.data);
           // employee_code is meant to be unique per employee — see
@@ -3105,10 +3117,16 @@ router.post('/:name', async (req, res) => {
           if (empUp.display_name) {
             await run("UPDATE users SET display_name=$1 WHERE id=$2", [empUp.display_name === '_none' ? '' : empUp.display_name, uid]);
           }
-          await run("UPDATE entities SET data=$1,updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify(updated), empRow.id]);
+          if (isNewRecord) {
+            await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'Employee',$2,$3,$4)", [empRow.id, uid, updated.status, JSON.stringify(updated)]);
+          } else {
+            await run("UPDATE entities SET data=$1,updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify(updated), empRow.id]);
+          }
+          cacheInvalidate('Employee');
         }
       }
 
+      clearUsersCache();
       return res.json({ success: true });
     }
 
