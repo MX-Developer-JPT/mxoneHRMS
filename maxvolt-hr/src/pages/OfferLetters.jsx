@@ -29,6 +29,7 @@ const TODAY = new Date().toISOString().slice(0, 10);
 function fmt(n) { return Number(n || 0).toLocaleString('en-IN'); }
 // where the offer came from (the server applies the same rule)
 const sourceOf = (c) => (c.requisition_id || c.job_requisition_id || c.job_id ? 'mrf' : c.offer_source === 'direct' || c.source === 'direct_offer' ? 'direct' : 'recruitment');
+const APPROVAL_BADGE = { pending: ['Approval pending:', 'bg-amber-100 text-amber-800'], approved: ['Approved by', 'bg-green-100 text-green-800'], rejected: ['Rejected by', 'bg-red-100 text-red-800'] };
 const SOURCE_BADGE = { direct: ['Direct', 'bg-purple-100 text-purple-800'], mrf: ['MRF', 'bg-blue-100 text-blue-800'], recruitment: ['Recruitment', 'bg-slate-100 text-slate-700'] };
 
 const STATUS_CONFIG = {
@@ -162,6 +163,8 @@ export default function OfferLetters() {
   const [sourceFilter, setSourceFilter] = useState('all');
   const [profileCandidate, setProfileCandidate] = useState(null);
   const isHr = (r) => ['hr', 'admin'].includes(r);
+  const canOffer = (r) => ['hr', 'admin', 'recruiter'].includes(r);
+  const [approvals, setApprovals] = useState({});
   const [role, setRole] = useState('');
   useEffect(() => { base44.auth.me().then(u => setRole(u?.custom_role || u?.role || '')).catch(() => {}); }, []);
   const [docDialogCandidate, setDocDialogCandidate] = useState(null);
@@ -178,6 +181,7 @@ export default function OfferLetters() {
         ['selected', 'interview_done', 'offered', 'offer_accepted', 'offer_declined', 'joined'].includes(c.status)
       );
       setCandidates(relevant);
+      base44.functions.invoke('of_approvals', {}).then((r) => setApprovals(r?.data?.approvals || {})).catch(() => {});
       return relevant;
     } catch (e) { toast.error('Failed to load data'); return []; }
     finally { setLoading(false); }
@@ -267,7 +271,7 @@ export default function OfferLetters() {
             <p className="text-gray-500 mt-1">Manage, track, and send offer letters to selected candidates</p>
           </div>
           <div className="flex gap-2">
-            {isHr(role) && (
+            {canOffer(role) && (
               <Button onClick={() => setCreating(true)} size="sm" className="gap-2 bg-green-600 hover:bg-green-600 hover:brightness-95 text-white">
                 <FileText className="w-4 h-4" /> Direct offer letter
               </Button>
@@ -388,6 +392,9 @@ export default function OfferLetters() {
                               {sc.label}
                             </Badge>
                             <Badge className={SOURCE_BADGE[sourceOf(c)][1]}>{SOURCE_BADGE[sourceOf(c)][0]}</Badge>
+                            {approvals[c.id] && c.status !== 'joined' && (
+                              <Badge className={APPROVAL_BADGE[approvals[c.id].status][1]} title={approvals[c.id].remarks || ''}>{APPROVAL_BADGE[approvals[c.id].status][0]} {approvals[c.id].approver_name}</Badge>
+                            )}
                             {c.employee_user_id && <Badge className="bg-green-100 text-green-800">Employee {c.employee_code || 'linked'}</Badge>}
                             {isJoiningToday && c.status === 'offer_accepted' && (
                               <Badge className="bg-purple-100 text-purple-800 animate-pulse">Joining Today!</Badge>
@@ -435,7 +442,7 @@ export default function OfferLetters() {
                         <div className="flex flex-col gap-2 flex-shrink-0">
                           {/* Document collection — must happen, and be verified, before an offer can go out */}
                           {/* a direct offer can ask for them after the offer has gone out too */}
-                          {(sourceOf(c) === 'direct' ? isHr(role) && !['offer_declined', 'joined'].includes(c.status) : !['offered', 'offer_accepted', 'offer_declined', 'joined'].includes(c.status)) && (
+                          {(sourceOf(c) === 'direct' ? canOffer(role) && !['offer_declined', 'joined'].includes(c.status) : !['offered', 'offer_accepted', 'offer_declined', 'joined'].includes(c.status)) && (
                             !c.doc_collection_sent_at ? (
                               <Button size="sm" variant="outline" onClick={() => handleSendDocRequest(c)} disabled={sendingDocReqId === c.id}
                                 className="border-indigo-300 text-indigo-700 hover:bg-indigo-50">
@@ -456,7 +463,7 @@ export default function OfferLetters() {
 
                           {/* Opens the offer builder. Sending before the documents are verified needs an HR/admin
                               reason, enforced by the server (sendOfferLetter). */}
-                          {(sourceOf(c) !== 'direct' || isHr(role)) && <Button
+                          <Button
                             size="sm"
                             variant={c.status === 'offered' ? 'outline' : 'default'}
                             onClick={() => setDialogCandidate(c)}
@@ -466,7 +473,7 @@ export default function OfferLetters() {
                               ? <><RefreshCw className="w-3 h-3 mr-1" /> Resend Offer</>
                               : <><Send className="w-3 h-3 mr-1" /> Offer Letter</>
                             }
-                          </Button>}
+                          </Button>
 
                           {/* Copy acceptance link */}
                           {c.status === 'offered' && c.offer_accept_token && (
@@ -533,7 +540,7 @@ export default function OfferLetters() {
               key={dialogCandidate.id}
               candidateId={dialogCandidate.id}
               canOverride={isHr(role)}
-              onClose={() => setDialogCandidate(null)}
+              onClose={() => { setDialogCandidate(null); loadData(); }}
               onRefresh={loadData}
             />
           )}

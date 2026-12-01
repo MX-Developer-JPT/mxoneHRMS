@@ -1028,7 +1028,8 @@ async function recordOfferVersion({ candidate_id, cand, params, input, pdfBuffer
       joining_date: params._jDate, terms: { ...input, salary: params.sal }, override_reason: overrideReason,
       by: cu.id, by_name: cu.full_name || cu.email || '', created_at: at,
     })]);
-  } catch (e) { console.error('[offer] could not record the offer version:', e.message); }
+    return id;
+  } catch (e) { console.error('[offer] could not record the offer version:', e.message); return ''; }
 }
 
 // ── Consent Form PDF — candidate details + the background-verification
@@ -12658,6 +12659,34 @@ router.post('/:name', async (req, res) => {
       }
     }
 
+    /* ── Offer approval: the letter goes to a chosen employee to approve first ── */
+    case 'requestOfferApproval': {
+      const { candidate_id, approver_user_id } = p;
+      if (!candidate_id) return res.json({ success: false, error: 'candidate_id required' });
+      if (!approver_user_id) return res.json({ success: false, error: 'Choose who should approve the offer.' });
+      const Offers = await import('./offers.js');
+      const ready = await Offers.prepareOffer(candidate_id, p, cu);
+      if (ready.error) return res.status(ready.status).json({ success: false, error: ready.error, problems: ready.problems });
+      const { input, actor, source } = ready;
+      const cand = Offers.withDraft(ready.candidate, input);
+      if (cand.status === 'joined') return res.json({ success: false, error: 'This candidate has already joined.' });
+      const params = buildOfferPdfParams(cand, input);
+      if (params.sal.problems.length) return res.json({ success: false, error: params.sal.problems.join(' ') });
+      let pdf;
+      try { pdf = await buildOfferLetterPdf(params); }
+      catch (e) { console.error('[pdf] offer letter for approval failed:', e.message); return res.json({ success: false, error: 'The offer letter PDF could not be generated, so nothing was sent.' }); }
+      const filename = `Offer_Letter_${(cand.full_name || 'Candidate').replace(/\s+/g, '_')}.pdf`;
+      await run("UPDATE entities SET data=$1, updated_at=NOW()::TEXT WHERE type='Candidate' AND id=$2", [JSON.stringify(cand), candidate_id]);
+      const Approval = await import('./offerApproval.js');
+      const out = await Approval.requestApproval({
+        candidate: cand, input, salary: params.sal, params, actor, approverId: approver_user_id, note: p.approval_note, pdf, filename,
+        store: (to) => recordOfferVersion({ candidate_id, cand, params, input, pdfBuffer: pdf, filename, status: 'for_approval', recipient: to, cu: { id: actor.id, full_name: actor.name }, source }),
+      });
+      if (out.error) return res.json({ success: false, error: out.error });
+      await Offers.offerAudit(candidate_id, 'approval_requested', actor, { approver_name: out.approval.approver_name, recipient_email: out.approval.approver_email, annual_ctc: params.annualCTC });
+      return res.json({ success: true, approval: out.approval });
+    }
+
     /* ── Send Offer Letter (email to candidate) ─────── */
     case 'sendOfferLetter': {
       const { candidate_id } = p;
@@ -12695,6 +12724,10 @@ router.post('/:name', async (req, res) => {
       const sal = computeOfferSalary(ctc, medical_contribution, salary_overrides);
       if (sal.problems.length) return res.json({ success: false, error: sal.problems.join(' ') });
       const isESI = sal.isESI;
+
+      // once approval has been asked for, the offer waits for it, and goes out only with the terms that were approved
+      const waiting = await (await import('./offerApproval.js')).sendProblem(candidate_id, input, buildOfferPdfParams(cand, input).sal);
+      if (waiting) return res.json({ success: false, needs_approval: true, error: waiting });
 
       const offerRef    = `MEIL/HR/OL/${new Date().getFullYear()}/${String(Math.floor(Math.random() * 9000) + 1000)}`;
       const acceptToken = uuidv4();

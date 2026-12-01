@@ -72,7 +72,7 @@ export async function hrRecipients(fallback) {
 }
 
 // A link is private when it carries a token or a long random segment — anyone holding it can act as the recipient.
-const PRIVATE_URL = /(?:reset-password|onboarding-invite|offer-accept|candidate-documents|application-status|\/api\/hiring\/decide\/|[?&](?:token|t|key|code|sig|signature|x-amz-signature)=|\/[A-Fa-f0-9]{32,}(?:[/?#]|$)|\/[A-Za-z0-9_-]{40,}(?:[/?#]|$))/i;
+const PRIVATE_URL = /(?:\/api\/offer-approval\/|reset-password|onboarding-invite|offer-accept|candidate-documents|application-status|\/api\/hiring\/decide\/|[?&](?:token|t|key|code|sig|signature|x-amz-signature)=|\/[A-Fa-f0-9]{32,}(?:[/?#]|$)|\/[A-Za-z0-9_-]{40,}(?:[/?#]|$))/i;
 const URL_RE = /https?:\/\/[^\s"'<>)]+/g;
 const REMOVED = '[private link removed]';
 export const hasPrivateLink = (...parts) => parts.some((p) => (String(p || '').match(URL_RE) || []).some((u) => PRIVATE_URL.test(u)));

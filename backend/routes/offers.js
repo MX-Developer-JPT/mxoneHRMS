@@ -23,7 +23,7 @@ export async function offerActor(cu) {
   return { id: cu?.id, name: u.full_name || u.email || '', isHr: has('hr', 'admin'), canOffer: has('hr', 'admin', 'recruiter') };
 }
 // offers made outside recruitment are HR / admin work; recruiters handle the ones that come through recruitment
-export const accessProblem = (actor, candidate) => (!actor.canOffer ? 'HR / Recruiter access required' : candidate && R.offerSource(candidate) === 'direct' && !actor.isHr ? 'Direct offers are handled by HR or admin only' : '');
+export const accessProblem = (actor) => (!actor.canOffer ? 'HR / Recruiter access required' : '');
 
 export const isDirect = (candidate) => R.offerSource(candidate) === 'direct';
 /** Who is copied openly on a direct offer's document mails: the HR mailboxes set in the Admin Panel, and no one else. */
@@ -225,14 +225,13 @@ export async function handleOffers(name, p, cu, res) {
   if (name === 'of_options') {
     const m = await offerMasters();
     const signatories = (await listSignatories()).map(({ id, name: n, designation, is_default }) => ({ id, name: n, designation, is_default }));
-    return res.json({ success: true, departments: m.departments, offices: m.offices, designations: m.designations, managers: m.managers, schedules: m.schedules, employment_types: R.OFFER_EMPLOYMENT_TYPES, signatories, today: istToday(), can_direct: actor.isHr });
+    return res.json({ success: true, departments: m.departments, offices: m.offices, designations: m.designations, managers: m.managers, schedules: m.schedules, employment_types: R.OFFER_EMPLOYMENT_TYPES, signatories, today: istToday() });
   }
 
   // Create a direct offer record, or save the offer form of an existing candidate
   if (name === 'of_save') {
     const given = R.cleanOffer(p);
     if (!p.candidate_id) {
-      if (!actor.isHr) return fail(res, 'Direct offers are created by HR or admin', 403);
       const email = String(given.email || '').toLowerCase();
       if (clean(given.full_name).length < 2) return fail(res, 'Enter the candidate’s full name.');
       if (!R.VALID_EMAIL.test(email)) return fail(res, 'Enter a valid personal email address.');
@@ -273,9 +272,12 @@ export async function handleOffers(name, p, cu, res) {
       const c = candidates.get(d.candidate_id) || {};
       const source = R.offerSource(c);
       return { ...d, has_pdf: !!(pdf_base64 || pdf_key), source, requisition_no: reqs.get(requisitionOf(c)) || '', issue_date: d.issue_date || String(d.created_at || '').slice(0, 10), candidate_status: c.status || '', candidate_email: c.email || '', employee_user_id: c.employee_user_id || '', employee_code: c.employee_user_id ? c.employee_code || '' : '' };
-    }).filter((r) => actor.isHr || r.source !== 'direct');
+    });
     return res.json({ success: true, rows });
   }
+
+  if (name === 'of_approvers') return res.json({ success: true, approvers: await (await import('./offerApproval.js')).approvers(cu.id) });
+  if (name === 'of_approvals') return res.json({ success: true, approvals: await (await import('./offerApproval.js')).approvalSummaries() });
 
   // everything below concerns one candidate
   let candidate_id = p.candidate_id;
@@ -313,6 +315,16 @@ export async function handleOffers(name, p, cu, res) {
     }
     if (!base64) return fail(res, 'The file of this version is not available.', 404);
     return res.json({ success: true, base64, filename: dispatch.filename || 'Offer_Letter.pdf' });
+  }
+  if (name === 'of_approval_status') return res.json({ success: true, ...(await (await import('./offerApproval.js')).approvalState(candidate.id)) });
+  if (name === 'of_approval_cancel') {
+    if (!actor.isHr) return fail(res, 'Only HR or admin can withdraw an approval request', 403);
+    const reason = clean(p.reason, 300);
+    if (reason.length < 10) return fail(res, 'Give a reason (at least 10 characters) for withdrawing the request.');
+    const cancelled = await (await import('./offerApproval.js')).cancelApproval(candidate.id, actor, reason);
+    if (!cancelled) return fail(res, 'There is no approval request waiting for an answer.');
+    await offerAudit(candidate.id, 'approval_cancelled', actor, { approver_name: cancelled.approver_name, reason });
+    return res.json({ success: true });
   }
   if (name === 'of_mark_declined') {
     if (candidate.status !== 'offered') return fail(res, 'Only an offer that is waiting for a reply can be marked declined.');

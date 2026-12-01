@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { Loader2, Send, Eye, Save, FileDown, Download, Copy, CheckCircle2, Plus, X, History, Paperclip, ClipboardList, Mail } from 'lucide-react';
 import { openPdfBlob } from '@/utils/letterhead';
 import { serverDate } from '@/lib/dateUtils';
+import ApprovalSection from './ApprovalSection';
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-IN');
 const EMAIL = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[A-Za-z]{2,}$/;
@@ -21,7 +22,7 @@ const blank = () => ({
   variable_pay: '', benefits: '', other_terms: '', special_clauses: '', notes: '', signatory_id: '', recipient_email: '', attachments: [],
 });
 const blankComp = (o) => ({ basic: o?.basic ?? '', hra: o?.hra ?? '', conveyance: o?.conveyance ?? '', bonus: o?.bonus ?? '', pf: o?.pf !== false, gratuity: !!o?.gratuity, allowances: o?.allowances || [], deductions: o?.deductions || [] });
-const ACTIONS = { direct_created: 'Direct offer created', edited: 'Offer details edited', generated: 'Letter generated', sent: 'Offer sent', send_failed: 'Sending failed', accepted: 'Accepted by the candidate', declined: 'Marked declined', onboarding_started: 'Onboarding started', onboarding_cancelled: 'Onboarding cancelled', joined: 'Joined', employee_linked: 'Linked to an employee profile', documents_requested: 'Documents requested', documents_reminded: 'Document reminder sent', documents_request_failed: 'Document request email failed' };
+const ACTIONS = { direct_created: 'Direct offer created', edited: 'Offer details edited', generated: 'Letter generated', sent: 'Offer sent', send_failed: 'Sending failed', accepted: 'Accepted by the candidate', declined: 'Marked declined', onboarding_started: 'Onboarding started', onboarding_cancelled: 'Onboarding cancelled', joined: 'Joined', employee_linked: 'Linked to an employee profile', documents_requested: 'Documents requested', documents_reminded: 'Document reminder sent', documents_request_failed: 'Document request email failed', approval_requested: 'Approval requested', approval_approved: 'Approved', approval_rejected: 'Approval rejected', approval_cancelled: 'Approval request withdrawn' };
 const call = async (name, args) => { const r = await base44.functions.invoke(name, args); return r?.data || r; };
 
 const Section = ({ title, children }) => (
@@ -43,6 +44,7 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
   const [calcError, setCalcError] = useState('');
   const [history, setHistory] = useState([]);
   const [audit, setAudit] = useState([]);
+  const [approval, setApproval] = useState(null);
   const [busy, setBusy] = useState('');
   const [sent, setSent] = useState(null);
   const [problems, setProblems] = useState([]);
@@ -58,6 +60,7 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
     if (!cid) return;
     call('of_history', { candidate_id: cid }).then((d) => setHistory(d.history || [])).catch(() => {});
     call('of_audit', { candidate_id: cid }).then((d) => setAudit(d.audit || [])).catch(() => {});
+    call('of_approval_status', { candidate_id: cid }).then((d) => setApproval(d.current || null)).catch(() => {});
   };
 
   useEffect(() => {
@@ -177,6 +180,29 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
       onRefresh?.(); loadTrail(cid);
     });
   };
+
+  // the approver gets the letter exactly as it stands on the form
+  const requestApproval = async (approverId, note) => {
+    let done = false;
+    await run('approval', async () => {
+      const cid = await ensureRecord(); if (!cid) return;
+      const d = await call('requestOfferApproval', { ...payload(cid), approver_user_id: approverId, approval_note: note });
+      if (!d.success) { setProblems(d.problems || []); toast.error(d.error || 'Could not request the approval'); return; }
+      done = true; setApproval(d.approval);
+      toast.success(`Approval requested from ${d.approval.approver_name}`);
+      loadTrail(cid); onRefresh?.();
+    });
+    return done;
+  };
+  const cancelApproval = () => {
+    const reason = window.prompt('Why is the approval request being withdrawn? (at least 10 characters)');
+    if (reason === null) return;
+    run('cancel', async () => {
+      await call('of_approval_cancel', { candidate_id: id, reason });
+      toast.success('Approval request withdrawn'); loadTrail(id); onRefresh?.();
+    });
+  };
+  const awaiting = approval?.status === 'pending' || approval?.status === 'rejected';
 
   const download = async (dispatchId) => {
     try { const d = await call('of_download', { id: dispatchId }); openPdfBlob(d.base64, d.filename, { download: true }); }
@@ -354,6 +380,10 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
         </div>
       </Section>
 
+      <Section title="Approval">
+        <ApprovalSection current={approval} canCancel={canOverride} busy={busy} disabled={blocked || joined} onRequest={requestApproval} onCancel={cancelApproval} onRefresh={() => loadTrail(id)} />
+      </Section>
+
       <Section title="Send">
         <div><Label className="text-xs">Recipient email address</Label>
           <Input type="email" placeholder={form.email || 'Candidate’s email'} value={form.recipient_email} onChange={(e) => set('recipient_email', e.target.value)} />
@@ -374,14 +404,16 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
         <Button variant="outline" onClick={save} disabled={!!busy || joined || (!id && (!form.full_name.trim() || !EMAIL.test(form.email.trim()) || !PHONE.test(String(form.phone).trim())))} className="flex-1">{spin('save', Save)}Save</Button>
         <Button variant="outline" onClick={() => make(false)} disabled={!!busy || blocked} className="flex-1">{spin('preview', Eye)}Preview</Button>
         <Button variant="outline" onClick={() => make(true)} disabled={!!busy || blocked} className="flex-1">{spin('generate', FileDown)}Generate PDF</Button>
-        <Button onClick={send} disabled={!!busy || blocked || joined || (!verified && (!canOverride || String(form.override_reason || '').trim().length < 10))} className="flex-1 bg-green-600 hover:bg-green-600 hover:brightness-95">{spin('send', Send)}Send to candidate</Button>
+        <Button onClick={send} disabled={!!busy || blocked || joined || awaiting || (!verified && (!canOverride || String(form.override_reason || '').trim().length < 10))} className="flex-1 bg-green-600 hover:bg-green-600 hover:brightness-95">{spin('send', Send)}Send to candidate</Button>
       </div>
+
+      {awaiting && <p className="text-xs text-amber-700">{approval.status === 'pending' ? `Sending is on hold until ${approval.approver_name} approves.` : `${approval.approver_name} rejected this offer. Request approval again before sending.`}</p>}
 
       <div className="border rounded-lg">
         <p className="px-3 py-2 text-xs font-semibold text-gray-600 bg-gray-50 flex items-center gap-1.5"><History className="w-3.5 h-3.5" />Offer letter history</p>
         {history.length === 0 ? <p className="p-3 text-xs text-gray-400">Nothing generated or sent yet.</p> : history.map((h) => (
           <div key={h.id} className="px-3 py-2 border-t flex items-center gap-3 text-xs">
-            <span className={`px-2 py-0.5 rounded-full capitalize ${h.status === 'sent' ? 'bg-green-100 text-green-700' : h.status === 'failed' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600'}`}>{h.status}</span>
+            <span className={`px-2 py-0.5 rounded-full capitalize ${h.status === 'sent' ? 'bg-green-100 text-green-700' : h.status === 'failed' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600'}`}>{h.status.replace(/_/g, ' ')}</span>
             <span className="flex-1 min-w-0">v{h.version} · {serverDate(h.created_at, true)} · ₹{fmt(h.annual_ctc)} · {h.by_name}{h.recipient_email ? ` · to ${h.recipient_email}` : ''}{h.error ? ` · ${h.error}` : ''}</span>
             {h.has_pdf && <button type="button" onClick={() => download(h.id)} className="text-primary flex items-center gap-1"><Download className="w-3 h-3" />PDF</button>}
           </div>
@@ -392,7 +424,7 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
           <summary className="px-3 py-2 text-xs font-semibold text-gray-600 bg-gray-50 cursor-pointer"><ClipboardList className="w-3.5 h-3.5 inline mr-1.5" />Audit trail ({audit.length})</summary>
           {audit.map((a) => (
             <p key={a.id} className="px-3 py-1.5 border-t text-xs text-gray-600"><b>{ACTIONS[a.action] || a.action}</b> · {a.by_name || '—'} · {serverDate(a.at, true)}
-              {a.fields?.length ? ` · changed: ${a.fields.map((f) => f.replace(/_/g, ' ')).join(', ')}` : ''}{a.recipient_email ? ` · to ${a.recipient_email}` : ''}{a.employee_code ? ` · ${a.employee_code}` : ''}{a.override_reason ? ` · documents not verified: ${a.override_reason}` : ''}{a.reason ? ` · ${a.reason}` : ''}{a.error ? ` · ${a.error}` : ''}</p>
+              {a.fields?.length ? ` · changed: ${a.fields.map((f) => f.replace(/_/g, ' ')).join(', ')}` : ''}{a.approver_name ? ` · approver: ${a.approver_name}` : ''}{a.recipient_email ? ` · to ${a.recipient_email}` : ''}{a.remarks ? ` · ${a.remarks}` : ''}{a.employee_code ? ` · ${a.employee_code}` : ''}{a.override_reason ? ` · documents not verified: ${a.override_reason}` : ''}{a.reason ? ` · ${a.reason}` : ''}{a.error ? ` · ${a.error}` : ''}</p>
           ))}
         </details>
       )}

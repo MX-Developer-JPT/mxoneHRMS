@@ -1,0 +1,50 @@
+// Offer letter approval (pure): what an approval covers, and whether an offer may be sent. Approval is optional, but once
+// it has been asked for, the offer waits for it, and an approval covers only the terms the approver was shown.
+import { createHash } from 'crypto';
+import { offerType } from './offerRules.js';
+
+export const LINK_DAYS = 30;
+export const DECISIONS = { approve: 'approved', reject: 'rejected' };
+// requests that count; 'replaced' (asked again), 'cancelled' (withdrawn by HR) and 'failed' (email not sent) do not
+export const LIVE = ['pending', 'approved', 'rejected'];
+
+const text = (v) => String(v ?? '').replace(/\r\n/g, '\n').trim();
+const TEXT = ['full_name', 'department', 'designation', 'location', 'reporting_manager_id', 'joining_date', 'working_schedule', 'benefits', 'variable_pay', 'other_terms', 'special_clauses', 'notes', 'signatory_id', 'current_address'];
+
+/** The terms of an offer as one hash. The issue date and the recipient address are not terms. */
+export function offerFingerprint(input = {}, salary = {}) {
+  const terms = {
+    ...Object.fromEntries(TEXT.map((k) => [k, text(input[k])])),
+    email: text(input.email).toLowerCase(), employment_type: offerType(input.employment_type),
+    probation_months: Number(input.probation_months ?? 6), notice_period_days: Number(input.notice_period_days ?? 30), offer_valid_days: Number(input.offer_valid_days ?? 7),
+    annual_ctc: Number(input.annual_ctc) || 0, salary: salary.rows || {}, monthly: [salary.gross_monthly, salary.net_monthly, salary.monthly_ctc].map((v) => Number(v) || 0),
+    attachments: (input.attachments || []).map((a) => a.url).sort(),
+  };
+  return createHash('sha256').update(JSON.stringify(terms)).digest('hex');
+}
+
+/** The request that decides: the newest one that still counts. */
+export const currentApproval = (list = []) => [...list].filter((a) => LIVE.includes(a.status)).sort((a, b) => String(b.requested_at).localeCompare(String(a.requested_at)))[0] || null;
+
+/** Why the offer may not be sent ('' when it may). */
+export function sendBlock(list, fingerprint) {
+  const a = currentApproval(list);
+  if (!a) return '';
+  if (a.status === 'pending') return `This offer is waiting for approval from ${a.approver_name}. It can be sent once it is approved.`;
+  if (a.status === 'rejected') return `${a.approver_name} rejected this offer${a.remarks ? `: “${a.remarks}”` : ''}. Make the changes and request approval again.`;
+  if (a.fingerprint !== fingerprint) return `The offer was changed after ${a.approver_name} approved it. Request approval again for the new terms.`;
+  return '';
+}
+
+export const linkExpired = (a, now = Date.now()) => now - Date.parse(a.requested_at) > LINK_DAYS * 86400000;
+
+/** Who may be asked: another person with a working mailbox that is not the requester's or the candidate's. */
+export function approverProblem(approver, { requester_id = '', requester_email = '', candidate_emails = [] } = {}) {
+  if (!approver) return 'Choose an active employee as the approver.';
+  if (approver.id === requester_id) return 'You cannot approve your own request. Choose another employee.';
+  if (!approver.email) return `${approver.name} has no email address, so the approval cannot be requested from them.`;
+  const email = approver.email.toLowerCase();
+  if (requester_email && email === requester_email.toLowerCase()) return 'The approver’s email address is your own. Choose another employee.';
+  if (candidate_emails.some((e) => String(e || '').trim().toLowerCase() === email)) return 'The candidate cannot approve their own offer.';
+  return '';
+}

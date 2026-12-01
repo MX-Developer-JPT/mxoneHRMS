@@ -29,6 +29,7 @@ import functionsRouter, { payslipDownloadFile, payslipDownloadData } from './rou
 import uploadRouter         from './routes/upload.js';
 import { inviteRouter as onboardingInviteRouter } from './routes/onboarding.js';
 import { publicRouter as hiringPublicRouter } from './routes/hiringApi.js';
+import { publicRouter as offerApprovalRouter } from './routes/offerApproval.js';
 import { inboundRouter as intakeInboundRouter } from './routes/candidateIntake.js';
 import aiRouter             from './routes/ai.js';
 import adminRouter          from './routes/admin.js';
@@ -270,6 +271,7 @@ app.use('/api/auth',            authLimiter, authRouter);
 app.use('/api/onboarding-invite', authLimiter, onboardingInviteRouter);
 app.use('/api/intake', intakeInboundRouter);   // public, key-protected: CVs received by email are posted here by the mail service
 app.use('/api/hiring', authLimiter, hiringPublicRouter);   // public: a Hiring Manager / HOD decides on a CV from the emailed link   // public: open the emailed invite link, set a password
+app.use('/api/offer-approval', authLimiter, offerApprovalRouter);   // public: an approver decides on an offer letter from the emailed link
 app.use('/api/entities',        entitiesRouter);
 // Token-authenticated (no login session) — opened from the device's real
 // browser via a short-lived signed link; see getPayslipDownloadLink.
