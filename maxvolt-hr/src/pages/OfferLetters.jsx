@@ -14,7 +14,7 @@ import { safeDate, serverDate } from '@/lib/dateUtils';
 import {
   FileCheck, Mail, Phone, Loader2, Send, CalendarCheck, Copy, RefreshCw,
   Search, Users, CheckCircle2, Clock, XCircle, FileText, Building2, MapPin, User,
-  ChevronDown, ChevronsUpDown, Check, Pencil, ShieldCheck, Upload, AlertTriangle, Download,
+  ChevronDown, ChevronsUpDown, Check, Pencil, ShieldCheck, Upload, AlertTriangle, Download, Eye,
 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -22,6 +22,8 @@ import OfferBuilder from '@/components/offers/OfferBuilder';
 import { openPdfBlob } from '@/utils/letterhead';
 import OfferRegister from '@/components/offers/OfferRegister';
 import EmployeeProfileDialog from '@/components/offers/EmployeeProfileDialog';
+import OfferDetails from '@/components/offers/OfferDetails';
+import { offerTerms } from '@/lib/offerSummary';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -160,6 +162,7 @@ export default function OfferLetters() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [dialogCandidate, setDialogCandidate] = useState(null);
   const [creating, setCreating] = useState(false);
+  const [viewing, setViewing] = useState(null);
   const [sourceFilter, setSourceFilter] = useState('all');
   const [profileCandidate, setProfileCandidate] = useState(null);
   const isHr = (r) => ['hr', 'admin'].includes(r);
@@ -372,7 +375,7 @@ export default function OfferLetters() {
                   const sc = STATUS_CONFIG[c.status] || { label: c.status, color: 'bg-gray-100 text-gray-700', icon: FileText };
                   const StatusIcon = sc.icon;
                   const isJoiningToday = c.joining_date === TODAY;
-                  const ctc = c.offer_ctc_annual || c.expected_ctc || 0;
+                  const terms = offerTerms(c);
 
                   return (
                     <div key={c.id} className={`border rounded-xl p-4 transition-colors ${isJoiningToday ? 'border-purple-300 bg-purple-50/50' : 'hover:bg-gray-50'}`}>
@@ -385,7 +388,7 @@ export default function OfferLetters() {
                             </div>
                             <div>
                               <p className="font-semibold text-gray-900">{c.full_name}</p>
-                              <p className="text-sm text-gray-500">{c.designation || c.position_applied} · {c.department}</p>
+                              <p className="text-sm text-gray-500">{[terms.designation, terms.department].filter(Boolean).join(' · ')}</p>
                             </div>
                             <Badge className={sc.color + ' flex items-center gap-1'}>
                               <StatusIcon className="w-3 h-3" />
@@ -412,11 +415,11 @@ export default function OfferLetters() {
                             </div>
                             <div className="flex items-center gap-1.5">
                               <CalendarCheck className="w-3 h-3 text-gray-400" />
-                              <span>Joining: <strong>{c.joining_date ? safeDate(c.joining_date, 'dd MMM yyyy') : '—'}</strong></span>
+                              <span>Joining: <strong>{terms.joining_date ? safeDate(terms.joining_date, 'dd MMM yyyy') : 'Not entered'}</strong></span>
                             </div>
                             <div className="flex items-center gap-1.5">
                               <FileText className="w-3 h-3 text-gray-400" />
-                              <span>CTC: <strong>₹{fmt(ctc)}/yr</strong></span>
+                              <span>{terms.annual_ctc ? <>CTC: <strong>₹{fmt(terms.annual_ctc)}/yr</strong></> : terms.expected_ctc ? <>Expected CTC: <strong>₹{fmt(terms.expected_ctc)}/yr</strong></> : <>CTC: <strong>Not entered</strong></>}</span>
                             </div>
                           </div>
 
@@ -461,6 +464,10 @@ export default function OfferLetters() {
                             )
                           )}
 
+                          <Button size="sm" variant="outline" onClick={() => setViewing(c)}>
+                            <Eye className="w-3 h-3 mr-1" /> View details
+                          </Button>
+
                           {/* Opens the offer builder. Sending before the documents are verified needs an HR/admin
                               reason, enforced by the server (sendOfferLetter). */}
                           <Button
@@ -471,7 +478,7 @@ export default function OfferLetters() {
                           >
                             {c.status === 'offered'
                               ? <><RefreshCw className="w-3 h-3 mr-1" /> Resend Offer</>
-                              : <><Send className="w-3 h-3 mr-1" /> Offer Letter</>
+                              : c.offer_draft ? <><Pencil className="w-3 h-3 mr-1" /> Edit &amp; send offer</> : <><Send className="w-3 h-3 mr-1" /> Offer Letter</>
                             }
                           </Button>
 
@@ -544,6 +551,15 @@ export default function OfferLetters() {
               onRefresh={loadData}
             />
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!viewing} onOpenChange={open => { if (!open) setViewing(null); }}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Eye className="w-5 h-5 text-green-600" />Offer details — {viewing?.full_name}</DialogTitle>
+          </DialogHeader>
+          {viewing && <OfferDetails key={viewing.id} candidate={viewing} canEdit={canOffer(role)} onClose={() => setViewing(null)} onEdit={(c) => { setViewing(null); setDialogCandidate(c); }} />}
         </DialogContent>
       </Dialog>
 
