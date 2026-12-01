@@ -25,6 +25,7 @@ import { listSignatories } from '../utils/signatoryStore.js';
 import { computeOfferSalary as offerSalaryRules } from '../utils/offerSalary.js';
 import { buildOfferLetterDoc } from '../utils/offerLetterDoc.js';
 import { offerOverrides, addDays } from '../utils/offerRules.js';
+import { properCase } from '../utils/properCase.js';
 import { letterStructure, breakup, annexureRows, comparisonRows, ceilingsFrom } from '../utils/letterSalary.js';
 import { validEmail } from '../utils/hrMail.js';
 import { loadOvertimeContext, decorateOvertime } from '../utils/overtimeData.js';
@@ -771,13 +772,13 @@ function buildOfferPdfParams(cand, p) {
   const issueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(p.issue_date || '')) ? p.issue_date : new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
   const validDate = addDays(issueDate, Number(offer_valid_days) || 7);
   return {
-    salutation: p.salutation || cand.salutation || '', name: cand.full_name || cand.name || 'Candidate',
-    designation: designation || cand.position_applied || 'Position', department: department || cand.department || '',
-    location: location || 'Ghaziabad, Uttar Pradesh', employmentType: String(p.employment_type || '').trim().slice(0, 60) || 'Full time',
+    salutation: p.salutation || cand.salutation || '', name: properCase(cand.full_name || cand.name || 'Candidate'),
+    designation: properCase(designation || cand.position_applied || 'Position'), department: properCase(department || cand.department || ''),
+    location: properCase(location || 'Ghaziabad, Uttar Pradesh'), employmentType: String(p.employment_type || '').trim().slice(0, 60) || 'Full time',
     noticeDays: Number(p.notice_period_days) > 0 ? Number(p.notice_period_days) : 30,
     issueDate, validDate, joiningDate: jDate,
     annualCTC: ctc, sal: computeOfferSalary(ctc, Number(medical_contribution) || 0, salary_overrides),
-    reportingTo: reporting_to || '',
+    reportingTo: properCase(reporting_to || ''),
     // validity runs from the offer issue date, to the end of that day in India
     _jDate: jDate, _validTill: new Date(`${validDate}T23:59:00+05:30`), _probation: probation_months,
   };
@@ -12479,12 +12480,12 @@ router.post('/:name', async (req, res) => {
       await run("UPDATE entities SET data=$1, updated_at=NOW()::TEXT WHERE type='Candidate' AND id=$2", [JSON.stringify(cand), candidate_id]);
       const Approval = await import('./offerApproval.js');
       const out = await Approval.requestApproval({
-        candidate: cand, input, salary: params.sal, params, actor, approverId: approver_user_id, note: p.approval_note, pdf, filename,
+        candidate: cand, input, salary: params.sal, params, actor, approverId: approver_user_id, ccIds: p.approval_cc_user_ids, note: p.approval_note, pdf, filename,
         store: (to) => recordOfferVersion({ candidate_id, cand, params, input, pdfBuffer: pdf, filename, status: 'for_approval', recipient: to, cu: { id: actor.id, full_name: actor.name }, source }),
       });
       if (out.error) return res.json({ success: false, error: out.error });
-      await Offers.offerAudit(candidate_id, 'approval_requested', actor, { approver_name: out.approval.approver_name, recipient_email: out.approval.approver_email, annual_ctc: params.annualCTC });
-      return res.json({ success: true, approval: out.approval });
+      await Offers.offerAudit(candidate_id, 'approval_requested', actor, { approver_name: out.approval.approver_name, recipient_email: out.approval.approver_email, annual_ctc: params.annualCTC, ...(out.approval.cc?.length ? { cc: out.approval.cc.map((x) => x.email) } : {}) });
+      return res.json({ success: true, approval: out.approval, cc_error: out.cc_error || '' });
     }
 
     /* ── Send Offer Letter (email to candidate) ─────── */
@@ -12545,8 +12546,8 @@ router.post('/:name', async (req, res) => {
     <p style="margin:4px 0 0;opacity:.9;font-size:13px;">Maxvolt Energy Industries Limited</p>
   </div>
   <div style="background:#fff;padding:32px;border:1px solid #e5e7eb;border-top:none;">
-    <p style="margin:0 0 16px;">Dear <strong>${esc([input.salutation, name].filter(Boolean).join(' '))}</strong>,</p>
-    <p style="margin:0 0 16px;"><strong>Congratulations!</strong> Please find attached your offer letter for the post of <strong>${esc(pos)}</strong> with Maxvolt Energy Industries Limited.</p>
+    <p style="margin:0 0 16px;">Dear <strong>${esc([input.salutation, properCase(name)].filter(Boolean).join(' '))}</strong>,</p>
+    <p style="margin:0 0 16px;"><strong>Congratulations!</strong> Please find attached your offer letter for the post of <strong>${esc(properCase(pos))}</strong> with Maxvolt Energy Industries Limited.</p>
     <p style="margin:0 0 16px;">This offer is valid until <strong>${validTillStr}</strong>.</p>
     <div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:16px;margin:20px 0;">
       <p style="margin:0 0 8px;font-weight:600;font-size:14px;">Action Required: Accept Your Offer</p>
@@ -12613,7 +12614,7 @@ router.post('/:name', async (req, res) => {
           to:      recipient,
           cc,
           meta:    { source: 'offer-letter', confirm: true },
-          subject: `Offer Letter – ${pos} at Maxvolt Energy Industries Limited`,
+          subject: `Offer Letter – ${properCase(pos)} at Maxvolt Energy Industries Limited`,
           html:    emailHtml,
           attachments: [{
             filename: `Offer_Letter_${name.replace(/\s+/g, '_')}.pdf`,
@@ -12646,14 +12647,14 @@ router.post('/:name', async (req, res) => {
         return res.json({ error: 'This offer link has expired. Please contact HR.' });
       }
       return res.json({ offer: {
-        full_name: cand.full_name,
+        full_name: properCase(cand.full_name),
         email: cand.email,
         phone: cand.phone || '',
-        designation: cand.designation || cand.position_applied,
-        department: cand.department,
-        location: cand.location,
+        designation: properCase(cand.designation || cand.position_applied),
+        department: properCase(cand.department),
+        location: properCase(cand.location),
         joining_date: cand.joining_date,
-        reporting_to: cand.reporting_to,
+        reporting_to: properCase(cand.reporting_to),
         probation_months: cand.probation_months,
         offer_ref: cand.offer_ref,
         salary: cand.salary,

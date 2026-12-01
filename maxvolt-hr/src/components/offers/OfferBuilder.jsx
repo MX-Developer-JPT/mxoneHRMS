@@ -199,14 +199,15 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
   };
 
   // the approver gets the letter exactly as it stands on the form
-  const requestApproval = async (approverId, note) => {
+  const requestApproval = async (approverId, note, ccIds = []) => {
     let done = false;
     await run('approval', async () => {
       const cid = await ensureRecord(); if (!cid) return;
-      const d = await call('requestOfferApproval', { ...payload(cid), approver_user_id: approverId, approval_note: note });
+      const d = await call('requestOfferApproval', { ...payload(cid), approver_user_id: approverId, approval_note: note, approval_cc_user_ids: ccIds });
       if (!d.success) { setProblems(d.problems || []); toast.error(d.error || 'Could not request the approval'); return; }
       done = true; setApproval(d.approval);
       toast.success(`Approval requested from ${d.approval.approver_name}`);
+      if (d.cc_error) toast.error(`The copy to the employees in CC could not be sent: ${d.cc_error}`);
       loadTrail(cid); onRefresh?.();
     });
     return done;
@@ -324,7 +325,7 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
         </div>
         <p className="text-xs text-gray-500">Salary components (monthly ₹; leave blank for the automatic value). Conveyance is the balance of the CTC.</p>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-          {[['Basic', 'basic', salary?.basic_monthly], ['HRA', 'hra', salary?.hra_monthly], ['Bonus', 'bonus', salary?.bonus_monthly]].map(([l, k, ph]) => (
+          {[['Basic', 'basic', salary?.basic_monthly], ['HRA', 'hra', salary?.hra_monthly], [Number(form.annual_ctc) > 1000000 ? 'VPP' : 'Bonus', 'bonus', salary?.bonus_monthly]].map(([l, k, ph]) => (
             <div key={k}><Label className="text-xs">{l}</Label><Input type="number" min="0" className="h-8 text-xs" placeholder={ph != null ? String(ph) : ''} value={comp[k]} onChange={(e) => setC(k, e.target.value)} /></div>
           ))}
           <div><Label className="text-xs">Medical</Label><Input type="number" min="0" className="h-8 text-xs" value={form.medical_contribution} onChange={(e) => set('medical_contribution', e.target.value)} /></div>

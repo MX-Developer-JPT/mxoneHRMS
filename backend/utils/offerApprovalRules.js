@@ -4,6 +4,7 @@ import { createHash } from 'crypto';
 import { offerType } from './offerRules.js';
 
 export const LINK_DAYS = 30;
+export const MAX_APPROVAL_CC = 10;
 export const DECISIONS = { approve: 'approved', reject: 'rejected' };
 // requests that count; 'replaced' (asked again), 'cancelled' (withdrawn by HR) and 'failed' (email not sent) do not
 export const LIVE = ['pending', 'approved', 'rejected'];
@@ -36,6 +37,22 @@ export function sendBlock(list, fingerprint) {
   if (a.status === 'rejected') return `${a.approver_name} rejected this offer${a.remarks ? `: “${a.remarks}”` : ''}. Make the changes and request approval again.`;
   if (a.fingerprint !== fingerprint) return `The offer was changed after ${a.approver_name} approved it. Request approval again for the new terms.`;
   return '';
+}
+
+/**
+ * The employees copied on an approval request: from the picked ids, each once, leaving out the approver (who has the
+ * request itself), the candidate and anyone without a mailbox. `people` are those who may be picked.
+ */
+export function approvalCc(ids, people = [], { approver = {}, candidate_emails = [] } = {}) {
+  const not = new Set([approver.email, ...candidate_emails].map((e) => String(e || '').trim().toLowerCase()).filter(Boolean));
+  const out = [];
+  for (const id of [...new Set(Array.isArray(ids) ? ids : [])]) {
+    const p = people.find((x) => x.id === id);
+    const email = String(p?.email || '').toLowerCase();
+    if (!p || p.id === approver.id || !email || not.has(email)) continue;
+    not.add(email); out.push({ id: p.id, name: p.name, email });
+  }
+  return out;
 }
 
 export const linkExpired = (a, now = Date.now()) => now - Date.parse(a.requested_at) > LINK_DAYS * 86400000;

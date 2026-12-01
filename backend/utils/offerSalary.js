@@ -26,9 +26,10 @@ export function computeOfferSalary(annualCTC, medicalContribution = 0, overrides
   const esiEmployerM = isESI ? Math.round(basicM * 0.0325) : 0;
   const medicalM = money(medicalContribution);
   let bonusM, bonusType;
-  if (ctc <= 1000000) { bonusM = Math.round(basicM * 0.0833); bonusType = 'Bonus (8.33% of Basic)'; }
+  const isVpp = ctc > 1000000;
+  if (!isVpp) { bonusM = Math.round(basicM * 0.0833); bonusType = 'Bonus (8.33% of Basic)'; }
   else { const vp = ctc <= 1500000 ? 0.05 : ctc <= 2000000 ? 0.08 : ctc <= 2500000 ? 0.12 : 0.15; bonusM = Math.round(ctc * vp / 12); bonusType = `VPP (${Math.round(vp * 100)}% of CTC)`; }
-  if (given(o.bonus)) { bonusM = money(o.bonus); bonusType = 'Bonus / VPP'; }
+  if (given(o.bonus)) { bonusM = money(o.bonus); bonusType = isVpp ? 'VPP' : 'Bonus'; }
   const gratuityM = o.gratuity ? Math.round(basicM * GRATUITY_RATE) : 0;
   const contribM = pfEmployerM + esiEmployerM + bonusM + medicalM + gratuityM;
 

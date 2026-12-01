@@ -10,6 +10,7 @@ import { sendPushToUser } from '../utils/push.js';
 import { validEmail } from '../utils/hrMail.js';
 import { isLeaver } from '../utils/leavers.js';
 import * as A from '../utils/offerApprovalRules.js';
+import { properCase } from '../utils/properCase.js';
 
 const parse = (s) => { try { return JSON.parse(s); } catch { return {}; } };
 const nowIso = () => new Date().toISOString();
@@ -80,16 +81,31 @@ function requestMail(a) {
   </div></div>`;
 }
 
+// The employees in CC get the same details and letter, but never the Approve / Reject links: those are the approver's alone.
+function copyMail(a) {
+  return `<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;color:#1a1a1a;font-size:14px">
+  <div style="background:#7a5a14;color:#fff;padding:18px 22px;border-radius:10px 10px 0 0;font-size:18px;font-weight:700">Offer letter sent for approval</div>
+  <div style="border:1px solid #e5e7eb;border-top:0;border-radius:0 0 10px 10px;padding:22px">
+    <p><b>${esc(a.requested_by_name)}</b> has asked <b>${esc(a.approver_name)}</b> to approve this offer letter. You are copied for information; nothing is needed from you. The letter is attached.</p>
+    ${summaryTable(a)}
+    ${a.note ? `<p style="background:#f9fafb;border-left:4px solid #b8860b;padding:10px 12px"><b>Note from ${esc(a.requested_by_name)}:</b> ${esc(a.note)}</p>` : ''}
+    <p style="font-size:12px;color:#6b7280">In copy: ${a.cc.map((x) => esc(x.name)).join(', ')}</p>
+  </div></div>`;
+}
+
 /**
  * Asks one employee to approve an offer. `build()` has already produced the letter; `store()` keeps it in the offer history
  * and returns the id of that version. An earlier unanswered request is replaced once this one has been emailed.
  */
-export async function requestApproval({ candidate, input, salary, params, actor, approverId, note, pdf, filename, store }) {
+export async function requestApproval({ candidate, input, salary, params, actor, approverId, ccIds, note, pdf, filename, store }) {
   const list = await approvers(actor.id);
   const approver = list.find((x) => x.id === approverId) || (approverId === actor.id ? { id: actor.id, name: actor.name } : null);
   const requester = await one('SELECT email FROM users WHERE id=$1', [actor.id]);
-  const problem = A.approverProblem(approver, { requester_id: actor.id, requester_email: requester?.email || '', candidate_emails: [candidate.email, input.email, input.recipient_email] });
+  const candidate_emails = [candidate.email, input.email, input.recipient_email];
+  const problem = A.approverProblem(approver, { requester_id: actor.id, requester_email: requester?.email || '', candidate_emails });
   if (problem) return { error: problem };
+  if (Array.isArray(ccIds) && new Set(ccIds).size > A.MAX_APPROVAL_CC) return { error: `Add at most ${A.MAX_APPROVAL_CC} employees in CC.` };
+  const cc = A.approvalCc(ccIds, list, { approver, candidate_emails });
 
   const id = uuidv4(), at = nowIso();
   const a = {
@@ -97,9 +113,10 @@ export async function requestApproval({ candidate, input, salary, params, actor,
     approver_user_id: approver.id, approver_name: approver.name, approver_email: approver.email,
     requested_by: actor.id, requested_by_name: actor.name, requested_at: at, note: String(note || '').trim().slice(0, 500),
     fingerprint: A.offerFingerprint(input, salary),
+    cc,
     summary: {
-      candidate_name: params.name, designation: params.position, department: params.department, location: input.location, employment_type: input.employment_type,
-      reporting_to: input.reporting_to || '', joining_date: input.joining_date, annual_ctc: Number(input.annual_ctc) || 0, gross_monthly: salary.gross_monthly, net_monthly: salary.net_monthly,
+      candidate_name: params.name, designation: params.designation, department: params.department, location: params.location, employment_type: input.employment_type,
+      reporting_to: properCase(input.reporting_to || ''), joining_date: input.joining_date, annual_ctc: Number(input.annual_ctc) || 0, gross_monthly: salary.gross_monthly, net_monthly: salary.net_monthly,
       probation_months: Number(input.probation_months ?? 6), notice_period_days: Number(input.notice_period_days ?? 30),
     },
   };
@@ -116,8 +133,14 @@ export async function requestApproval({ candidate, input, salary, params, actor,
     return { error: `The approval email could not be sent (${e.message}). Nothing was changed.` };
   }
   for (const old of (await approvalsFor(candidate.id)).filter((x) => x.id !== id && x.status === 'pending' && x.requested_at <= at)) await save({ ...old, status: 'replaced', replaced_at: nowIso() }, 'pending');
+  let cc_error = '';
+  if (cc.length) {
+    try {
+      await sendEmail({ to: cc.map((x) => x.email), subject: `Copy: offer letter approval for ${a.summary.candidate_name} (${a.summary.designation})`, html: copyMail(a), attachments: [{ filename, content: pdf }], meta: { source: 'offer-approval-cc' } });
+    } catch (e) { cc_error = e.message; console.warn('[offer-approval] copy email failed:', e.message); }
+  }
   try { sendPushToUser(approver.id, { title: 'Offer letter approval needed', message: `${actor.name} sent you an offer letter to approve. Check your email.`, type: 'info' }); } catch { /* best effort */ }
-  return { approval: publicView(a) };
+  return { approval: publicView(a), cc_error };
 }
 
 /** HR / admin withdraw an unanswered request; its link stops working. */
@@ -136,7 +159,7 @@ async function tellRequester(a) {
   try { sendPushToUser(a.requested_by, { title, message, type: done ? 'success' : 'warning', link: '/OfferLetters' }); } catch { /* best effort */ }
   try {
     const u = await one('SELECT email FROM users WHERE id=$1', [a.requested_by]);
-    if (validEmail(u?.email)) await sendEmail({ to: u.email, subject: title, html: `<div style="font-family:Arial,sans-serif;font-size:14px"><p>Dear ${esc(a.requested_by_name)},</p><p>${esc(message)}</p><p><a href="${appBase()}/OfferLetters">Open Offer Letters</a></p></div>`, meta: { source: 'offer-approval-result' } });
+    if (validEmail(u?.email)) await sendEmail({ to: u.email, cc: (a.cc || []).map((x) => x.email), subject: title, html: `<div style="font-family:Arial,sans-serif;font-size:14px"><p>Dear ${esc(a.requested_by_name)},</p><p>${esc(message)}</p><p><a href="${appBase()}/OfferLetters">Open Offer Letters</a></p></div>`, meta: { source: 'offer-approval-result' } });
   } catch (e) { console.warn('[offer-approval] result email failed:', e.message); }
 }
 

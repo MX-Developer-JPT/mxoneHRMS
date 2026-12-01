@@ -4,6 +4,8 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { buildOfferLetterDoc, ordinal, amount, shortDate } from '../utils/offerLetterDoc.js';
 import { computeOfferSalary } from '../utils/offerSalary.js';
 import * as R from '../utils/offerRules.js';
+import * as A from '../utils/offerApprovalRules.js';
+import { properCase } from '../utils/properCase.js';
 let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('ok  ', name); };
 
 const offer = { salutation: 'Mr.', name: 'Test Person', designation: 'Senior Executive-Graphic Designer', department: 'Marketing', location: 'Ghaziabad, Uttar Pradesh', issueDate: '2026-11-17', joiningDate: '2026-11-18', validDate: '2026-11-18', annualCTC: 950000, sal: computeOfferSalary(950000, 438, R.offerOverrides({})) };
@@ -56,5 +58,22 @@ await t('a remote location is accepted only when it is marked remote; a title is
   assert.match(R.offerProblems({ ...base, is_remote: true, location: 'लखनऊ' }, masters, '2026-12-01')[0], /English/);
   assert.equal(R.offerPrefill({ location: 'Lucknow', is_remote: true }, null, { offices: masters.offices }).form.location, 'Lucknow');
   assert.equal(R.cleanOffer({ is_remote: false }).is_remote, false);
+});
+await t('values typed in capitals are written normally; others are left as typed', () => {
+  assert.deepEqual(['SR TERRITORY MANAGER', 'SALES', 'HR & ADMIN', 'AMIT SHUKLA', "R.K. O'NEIL", 'HEAD OF IT', 'QC ENGINEER-II', '2ND SHIFT', 'Senior Executive-QA', 'iOS Lead'].map(properCase),
+    ['Sr Territory Manager', 'Sales', 'HR & Admin', 'Amit Shukla', "R.K. O'Neil", 'Head of IT', 'QC Engineer-II', '2nd Shift', 'Senior Executive-QA', 'iOS Lead']);
+});
+await t('a letter from capitals reads normally, and above 10 lakh the row is VPP', async () => {
+  const [one, two] = await read({ ...offer, designation: 'SR TERRITORY MANAGER', department: 'SALES', location: 'NOIDA', annualCTC: 1020000, sal: computeOfferSalary(1020000, 599) });
+  has(one, 'position of Sr Territory Manager in the Sales Department in Noida location'); has(two, 'Sr Territory Manager'); has(two, 'VPP');
+  assert.ok(!two.text.includes('Bonus') && !`${one.text}${two.text}`.includes('SALES'));
+  assert.equal(computeOfferSalary(1020000).bonus_monthly, 4250);
+  const [, atLimit] = await read({ ...offer, annualCTC: 1000000, sal: computeOfferSalary(1000000) });
+  has(atLimit, 'Bonus'); assert.ok(!atLimit.text.includes('VPP'));
+});
+await t('approval CC: each picked employee once, never the approver or the candidate', () => {
+  const people = [{ id: 'a', name: 'A', email: 'a@x.com' }, { id: 'b', name: 'B', email: 'B@x.com' }, { id: 'c', name: 'C', email: '' }, { id: 'd', name: 'D', email: 'cand@x.com' }];
+  assert.deepEqual(A.approvalCc(['a', 'b', 'b', 'c', 'd', 'zz'], people, { approver: people[0], candidate_emails: ['Cand@x.com'] }), [{ id: 'b', name: 'B', email: 'b@x.com' }]);
+  assert.deepEqual(A.approvalCc(undefined, people), []);
 });
 console.log(`\n${n} passed`);

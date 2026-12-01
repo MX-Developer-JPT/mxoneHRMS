@@ -225,7 +225,7 @@ export default function OfferAcceptPage() {
                   {[
                     ['PF Employer Contribution', sal.pf_employer_annual, sal.pf_employer_monthly],
                     ['Medical', sal.medical_annual, sal.medical_monthly],
-                    ['Bonus', sal.bonus_annual, sal.bonus_monthly],
+                    [sal.annual_ctc > 1000000 ? 'VPP' : 'Bonus', sal.bonus_annual, sal.bonus_monthly],
                   ].map(([label, ann, mon]) => (
                     <tr key={label} className="hover:bg-gray-50">
                       <td className="p-3 border">{label}</td>

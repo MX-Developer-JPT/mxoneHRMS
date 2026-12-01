@@ -4,6 +4,7 @@
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { properCase } from './properCase.js';
 
 const asset = (p) => readFileSync(fileURLToPath(new URL(`../assets/${p}`, import.meta.url)));
 const FONTS = { regular: StandardFonts.TimesRoman, bold: StandardFonts.TimesRomanBold, boldItalic: StandardFonts.TimesRomanBoldItalic };
@@ -31,6 +32,9 @@ const PRINTABLE = /^[\x20-\x7E\xA0-\xFF\u2013\u2014\u2018\u2019\u201C\u201D\u202
 export const printable = (v) => PRINTABLE.test(flat(v));
 // nothing the font cannot draw: accents it lacks are dropped, anything else shows as "?"
 const safe = (v) => [...flat(v)].map((ch) => (PRINTABLE.test(ch) ? ch : ch.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '') || '?')).join('');
+
+/** Above this annual CTC the variable component is VPP, not bonus — the Salary Structure rule. */
+export const VPP_ABOVE = 1000000;
 
 export const JOINING_DOCUMENTS = [
   'Proof of address & ID (Local & Permanent).',
@@ -172,7 +176,7 @@ export function salaryTableRows(sal, annualCTC) {
     row('PF Employer Contribution', sal.pf_employer_annual, sal.pf_employer_monthly),
     row('ESI Employer Contribution', sal.esi_employer_annual, sal.esi_employer_monthly),
     row('Medical', sal.medical_annual, sal.medical_monthly),
-    row('Bonus', sal.bonus_annual, sal.bonus_monthly),
+    row(Number(annualCTC) > VPP_ABOVE ? 'VPP' : 'Bonus', sal.bonus_annual, sal.bonus_monthly),
     ['total', 'Total Contribution (C)', amount(sal.contribution_annual), amount(sal.contribution_monthly)],
     ['net', 'Annually CTC (A+C)', amount(annualCTC), amount(Number(annualCTC) / 12)],
   ];
@@ -231,7 +235,8 @@ function drawSalary(page, fonts, art, o) {
  * The offer letter as a PDF. `o` = { salutation, name, designation, department, location, issueDate, joiningDate,
  * validDate (all YYYY-MM-DD), annualCTC, sal (from computeOfferSalary) }.
  */
-export async function buildOfferLetterDoc(o) {
+export async function buildOfferLetterDoc(offer) {
+  const o = { ...offer, ...Object.fromEntries(['name', 'designation', 'department', 'location'].map((k) => [k, properCase(offer[k])])) };
   const pdf = await PDFDocument.create();
   const fonts = {};
   for (const [k, name] of Object.entries(FONTS)) fonts[k] = await pdf.embedFont(name);
