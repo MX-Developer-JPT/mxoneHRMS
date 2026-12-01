@@ -7,6 +7,7 @@ import { JWT_SECRET } from './auth.js';
 import { clearUsersCache } from './functions.js';
 import { cacheInvalidate } from './entities.js';
 import { createUserDirect } from '../utils/directUser.js';
+import { isAdminUser, ADMIN_ONLY_MESSAGE } from '../utils/adminProtect.js';
 import { sendEmail, verifyEmail, emailTemplates, getEmailConfig } from '../utils/email.js';
 import { CONFIG_KEY, OPTIONAL_TYPES, HR_USERS_SQL, validEmail, clearHrMailCache } from '../utils/hrMail.js';
 
@@ -246,7 +247,14 @@ router.patch('/users/:id', async (req, res) => {
 router.patch('/users/:id/password', async (req, res) => {
   const { password } = req.body;
   if (!password || password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
-  await run("UPDATE users SET password=$1 WHERE id=$2", [bcrypt.hashSync(password, 10), req.params.id]);
+  try {
+    if (!req.isAdmin && await isAdminUser(req.params.id, one)) return res.status(403).json({ error: ADMIN_ONLY_MESSAGE });
+    const r = await run("UPDATE users SET password=$1 WHERE id=$2", [bcrypt.hashSync(password, 10), req.params.id]);
+    if (!r.rowCount) return res.status(404).json({ error: 'User not found' });
+  } catch (e) {
+    console.error('[admin] password reset failed:', e.message);
+    return res.status(500).json({ error: 'Could not reset the password' });
+  }
   res.json({ success: true });
 });
 

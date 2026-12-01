@@ -35,6 +35,7 @@ import { createHash } from 'crypto';
 import { extractResumeText } from '../utils/cvReader.js';
 import * as HLC from '../utils/hiringLifecycle.js';
 import { ensureManagerRole } from '../utils/managerRole.js';
+import { isAdminUser, ADMIN_ONLY_MESSAGE } from '../utils/adminProtect.js';
 import { candidateAccess } from '../utils/candidateAccess.js';
 import { disableIfDue, reenableAccount } from '../utils/accountAccess.js';
 import { publicFence as geoPublicFence, isShaped as geoIsShaped, signedDistanceM as geoSignedDistanceM } from '../utils/geofenceShape.js';
@@ -3025,7 +3026,13 @@ router.post('/:name', async (req, res) => {
     }
 
     case 'initNewUser': {
+      // First sign-in of a brand-new self-registered account, for that account only. It used to accept any
+      // user id without a sign-in, which could turn an admin into an ordinary employee.
+      if (!cu) return res.status(401).json({ error: 'Unauthorized' });
       const { user_id, email, full_name } = p;
+      if (user_id !== cu.id) return res.status(403).json({ error: 'You can only set up your own account' });
+      const own = await one('SELECT role, custom_role FROM users WHERE id=$1', [cu.id]);
+      if (own?.role !== 'user' || (own.custom_role && own.custom_role !== 'user')) return res.status(403).json({ error: 'This account is already set up' });
       const ex = await one("SELECT id FROM entities WHERE type='Employee' AND user_id=$1", [user_id]);
       if (!ex) {
         const id = uuidv4();
@@ -3056,6 +3063,8 @@ router.post('/:name', async (req, res) => {
       if (!isCallerAdmin && !(await hasRole(cu, ['hr']))) return res.status(403).json({ error: 'HR/Admin access required' });
       const uid = p.userId || p.user_id || cu?.id;
       if (!uid) return res.status(400).json({ error: 'userId required' });
+      const wantsRole = p.role || p.custom_role || p.userUpdates?.role || p.userUpdates?.custom_role;
+      if (!isCallerAdmin && wantsRole && await isAdminUser(uid, one)) return res.status(403).json({ error: ADMIN_ONLY_MESSAGE });
 
       // Update users table
       const uFields = []; const uVals = []; let upi = 0;
@@ -14619,6 +14628,7 @@ Focus on actionable, specific insights. Flag critical issues first, then warning
       // against a hand-crafted request; only an existing admin may promote
       // straight to admin this way.
       if (role === 'admin' && !(await hasRole(cu, ['admin']))) role = 'employee';
+      if (!(await hasRole(cu, ['admin'])) && await isAdminUser(uid, one)) return res.status(403).json({ error: ADMIN_ONLY_MESSAGE });
 
       const eRow = await one("SELECT id,data FROM entities WHERE type='Employee' AND user_id=$1", [uid]);
 
