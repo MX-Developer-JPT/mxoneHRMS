@@ -9,11 +9,14 @@ import {
   CheckCircle2, Loader2, FileText, AlertCircle, Upload, Clock, XCircle, ShieldCheck, RotateCcw,
 } from 'lucide-react';
 
+// every item takes several files
 const DOC_TYPES = [
-  { key: 'aadhaar_card', label: 'Aadhaar Card', multi: false },
-  { key: 'salary_slips', label: "Last 3 Months' Salary Slips", multi: true },
-  { key: 'bank_statements', label: "Last 6 Months' Bank Statements", multi: true },
+  { key: 'aadhaar_card', label: 'Aadhaar Card', hint: 'Upload both sides: two photos (front and back), or one PDF with both.' },
+  { key: 'salary_slips', label: "Last 3 Months' Salary Slips", hint: 'You can select several files, for example 3 PDFs, one for each month.' },
+  { key: 'bank_statements', label: "Last 6 Months' Bank Statements", hint: 'One file for all 6 months, or several files, one for each month.' },
 ];
+const MAX_FILES = 20;
+const filesOf = (d) => (d?.files?.length ? d.files : d?.file_url ? [{ file_url: d.file_url, filename: d.filename }] : []);
 
 const STATUS_CONFIG = {
   pending:               { label: 'Pending',              color: 'bg-gray-100 text-gray-600',    icon: Clock },
@@ -50,28 +53,33 @@ export default function CandidateDocumentPortal() {
     }).catch(() => { setError('Failed to load. Please try again.'); setLoading(false); });
   }, [token]);
 
-  const handleFileSelect = async (docKey, multi, fileList) => {
-    const files = Array.from(fileList || []);
+  const handleFileSelect = async (docKey, fileList) => {
+    let files = Array.from(fileList || []);
     if (!files.length) return;
+    const d = candidate?.documents?.[docKey];
+    const room = MAX_FILES - (pending[docKey]?.files?.length || 0) - (d?.status === 'rejected' ? 0 : filesOf(d).length);
+    if (files.length > room) { toast.error(`At most ${MAX_FILES} files for one item.`); files = files.slice(0, Math.max(0, room)); }
     setUploading(u => ({ ...u, [docKey]: true }));
-    try {
-      const uploaded = [];
-      for (const file of files) {
+    let done = 0;
+    // each file is kept as soon as it is up, so one failure does not lose the others
+    for (const file of files) {
+      try {
         const { file_url } = await base44.integrations.Core.UploadFile({ file });
-        uploaded.push({ file_url, filename: file.name });
+        setPending(p => ({ ...p, [docKey]: { files: [...(p[docKey]?.files || []), { file_url, filename: file.name }] } }));
+        done += 1;
+      } catch (e) {
+        toast.error(`${file.name} could not be uploaded: ${e.message}`);
       }
-      setPending(p => ({
-        ...p,
-        [docKey]: multi
-          ? { files: [...(p[docKey]?.files || []), ...uploaded] }
-          : { file_url: uploaded[0].file_url, filename: uploaded[0].filename },
-      }));
-      toast.success(`${files.length > 1 ? `${files.length} files` : 'File'} uploaded`);
-    } catch (e) {
-      toast.error('Upload failed: ' + e.message);
     }
+    if (done) toast.success(`${done} file${done > 1 ? 's' : ''} added. Press "Submit Documents" to send.`);
     setUploading(u => ({ ...u, [docKey]: false }));
   };
+  const removeFile = (docKey, url) => setPending(p => {
+    const files = (p[docKey]?.files || []).filter(f => f.file_url !== url);
+    const next = { ...p, [docKey]: { files } };
+    if (!files.length) delete next[docKey];
+    return next;
+  });
 
   const handleSubmit = async () => {
     const someNewUpload = DOC_TYPES.some(t => pending[t.key]);
@@ -151,6 +159,9 @@ export default function CandidateDocumentPortal() {
           <p className="text-sm text-gray-500">
             Before we can proceed with your offer for <strong>{candidate?.position_applied || 'the role'}</strong>, please submit the documents below.
           </p>
+          <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <strong>You can upload more than one file under each item</strong> — for example a separate PDF for each month, and the front and back of your Aadhaar card. PDF, JPG and PNG files are accepted. Add all your files, then press <strong>Submit Documents</strong>.
+          </p>
         </div>
 
         {DOC_TYPES.map(t => {
@@ -158,42 +169,46 @@ export default function CandidateDocumentPortal() {
           const sc = STATUS_CONFIG[d.status] || STATUS_CONFIG.pending;
           const StatusIcon = sc.icon;
           const canUpload = d.status !== 'verified';
-          const newFiles = t.multi ? (pending[t.key]?.files || []) : (pending[t.key] ? [pending[t.key]] : []);
+          const newFiles = pending[t.key]?.files || [];
+          const sentBefore = d.status === 'rejected' ? [] : filesOf(d);
           return (
             <div key={t.key} className="bg-white rounded-2xl shadow-sm border p-6">
-              <div className="flex items-center justify-between gap-3 mb-3">
+              <div className="flex items-center justify-between gap-3 mb-1">
                 <h3 className="font-semibold text-gray-900">{t.label}</h3>
                 <span className={`inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full ${sc.color}`}>
                   <StatusIcon className="w-3.5 h-3.5" /> {sc.label}
                 </span>
               </div>
+              <p className="text-xs text-gray-500 mb-3">{t.hint}</p>
               {d.status === 'rejected' && d.rejection_reason && (
                 <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-red-700 mb-3 flex items-start gap-2">
                   <RotateCcw className="w-4 h-4 mt-0.5 flex-shrink-0" />
                   <span><strong>Resubmission needed:</strong> {d.rejection_reason}</span>
                 </div>
               )}
-              {t.multi && Array.isArray(d.files) && d.files.length > 0 && d.status !== 'rejected' && (
-                <p className="text-xs text-gray-500 mb-2">{d.files.length} file(s) previously submitted.</p>
-              )}
-              {!t.multi && d.file_url && d.status !== 'rejected' && (
-                <p className="text-xs text-gray-500 mb-2">Previously submitted: {d.filename || 'file'}</p>
+              {sentBefore.length > 0 && (
+                <p className="text-xs text-gray-500 mb-2 break-words">Already submitted ({sentBefore.length}): {sentBefore.map(f => f.filename || 'file').join(', ')}</p>
               )}
               {newFiles.length > 0 && (
-                <ul className="text-xs text-green-700 mb-2 space-y-0.5">
-                  {newFiles.map((f, i) => <li key={i}>✓ {f.filename}</li>)}
+                <ul className="text-xs text-green-700 mb-2 space-y-1">
+                  {newFiles.map(f => (
+                    <li key={f.file_url} className="flex items-center gap-2">
+                      <span className="min-w-0 break-all">✓ {f.filename} (not yet submitted)</span>
+                      <button type="button" aria-label={`Remove ${f.filename}`} onClick={() => removeFile(t.key, f.file_url)} className="text-red-600 underline flex-shrink-0">Remove</button>
+                    </li>
+                  ))}
                 </ul>
               )}
               {canUpload && (
                 <label className="cursor-pointer inline-block">
                   <input
-                    type="file" className="hidden" multiple={t.multi} accept=".pdf,.jpg,.jpeg,.png"
-                    onChange={e => handleFileSelect(t.key, t.multi, e.target.files)}
+                    type="file" className="hidden" multiple accept=".pdf,.jpg,.jpeg,.png" disabled={uploading[t.key]}
+                    onChange={e => { const picked = Array.from(e.target.files || []); e.target.value = ''; handleFileSelect(t.key, picked); }}
                   />
                   <Button type="button" variant="outline" size="sm" disabled={uploading[t.key]} asChild>
                     <span>
                       {uploading[t.key] ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Upload className="w-4 h-4 mr-1.5" />}
-                      {d.status === 'rejected' ? 'Resubmit' : 'Upload'}
+                      {newFiles.length || sentBefore.length ? 'Add more files' : d.status === 'rejected' ? 'Resubmit files' : 'Upload files'}
                     </span>
                   </Button>
                 </label>
@@ -233,7 +248,7 @@ export default function CandidateDocumentPortal() {
             </div>
           )}
 
-          <Button onClick={handleSubmit} disabled={submitting} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground py-3 text-base font-semibold">
+          <Button onClick={handleSubmit} disabled={submitting || Object.values(uploading).some(Boolean)} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground py-3 text-base font-semibold">
             {submitting ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Submitting...</> : 'Submit Documents'}
           </Button>
         </div>

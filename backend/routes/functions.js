@@ -26,6 +26,7 @@ import { computeOfferSalary as offerSalaryRules } from '../utils/offerSalary.js'
 import { buildOfferLetterDoc } from '../utils/offerLetterDoc.js';
 import { offerOverrides, addDays } from '../utils/offerRules.js';
 import { properCase } from '../utils/properCase.js';
+import { CANDIDATE_DOC_TYPES, blankCandidateDocs, deriveDocCollectionStatus, mergeSubmission, submissionMail } from '../utils/candidateDocs.js';
 import { letterStructure, breakup, annexureRows, comparisonRows, ceilingsFrom } from '../utils/letterSalary.js';
 import { validEmail } from '../utils/hrMail.js';
 import { loadOvertimeContext, decorateOvertime } from '../utils/overtimeData.js';
@@ -698,29 +699,29 @@ async function buildSalaryStructurePdf({ candidateName, employeeCode, designatio
 // on-screen breakdown, the preview and the sent letter can never compute different numbers for the same inputs.
 const computeOfferSalary = (annualCTC, medicalContribution = 0, overrides = {}) => offerSalaryRules(annualCTC, medicalContribution, offerOverrides(overrides), { pfCeiling: PF_WAGE_CEILING });
 
-// ── Shared: the 3 mandatory pre-offer documents every candidate must submit
-// and have HR-verified before an offer letter can be sent. Stored as
-// `documents.<key>` on the Candidate row (candidates have no user account,
-// so this can't go through the standard Document entity — see the plan's
-// data-model note).
-const CANDIDATE_DOC_TYPES = [
-  { key: 'aadhaar_card',    label: 'Aadhaar Card',                    multi: false },
-  { key: 'salary_slips',    label: "Last 3 Months' Salary Slips",     multi: true },
-  { key: 'bank_statements', label: "Last 6 Months' Bank Statements",  multi: true },
-];
-function blankCandidateDocs() {
-  const out = {};
-  for (const t of CANDIDATE_DOC_TYPES) out[t.key] = t.multi ? { status: 'pending', files: [] } : { status: 'pending', file_url: null };
-  return out;
-}
-// Recomputed after every submit/verify/reject — 'verified' only once every
-// mandatory document type is individually verified.
-function deriveDocCollectionStatus(documents) {
-  const statuses = CANDIDATE_DOC_TYPES.map(t => documents?.[t.key]?.status || 'pending');
-  if (statuses.every(s => s === 'verified')) return 'verified';
-  if (statuses.some(s => s === 'rejected')) return 'rejected';
-  if (statuses.every(s => s === 'pending')) return 'pending';
-  return 'partially_submitted';
+// Tells HR a candidate sent documents: an email to the HR mailboxes of the Admin Panel and to whoever asked for them,
+// and an in-app and push notification to every HR account and that person.
+async function notifyHrOfDocuments(cand, added) {
+  const { hrRecipients, HR_USERS_SQL } = await import('../utils/hrMail.js');
+  const asker = [...(cand.doc_audit_log || [])].reverse().find((a) => ['requested', 'reminded'].includes(a.action))?.by;
+  const askerRow = asker ? await one('SELECT id, email FROM users WHERE id=$1 AND disabled_at IS NULL', [asker]) : null;
+  const mail = submissionMail(cand, added, process.env.APP_URL || 'https://maxone.maxvoltenergy.com');
+  const { sendPushToUser } = await import('../utils/push.js');
+  const Offers = await import('./offers.js');
+  await Offers.offerAudit(cand.id, 'documents_submitted', { id: '', name: cand.full_name || 'Candidate' }, { files: mail.count });
+
+  const ids = new Set([...(await all(HR_USERS_SQL)).map((u) => u.id), ...(askerRow ? [askerRow.id] : [])]);
+  const title = `Documents submitted: ${cand.full_name || 'Candidate'}`;
+  const message = `${cand.full_name || 'A candidate'} sent ${mail.count ? `${mail.count} document file(s)` : 'their joining details'}. Review them in Offer Letters.`;
+  for (const id of ids) {
+    try {
+      await run('INSERT INTO notifications(id,user_id,title,message,type,link) VALUES($1,$2,$3,$4,$5,$6)', [uuidv4(), id, title, message, 'info', '/OfferLetters']);
+      sendPushToUser(id, { title, message, type: 'info', link: '/OfferLetters' });
+    } catch (e) { console.warn('[candidate-documents] notification failed:', e.message); }
+  }
+  const to = await hrRecipients(process.env.HR_EMAIL || 'hr@maxvoltenergy.com');
+  const all_ = [...to, ...(askerRow && validEmail(askerRow.email) && !to.includes(String(askerRow.email).toLowerCase()) ? [askerRow.email] : [])];
+  await sendEmail({ to: all_, subject: mail.subject, html: mail.html, meta: { source: 'candidate-documents-submitted' } });
 }
 
 // ── Shared: rejects one Candidate row and (best-effort) emails them —
@@ -12293,6 +12294,7 @@ router.post('/:name', async (req, res) => {
                 <li>Your expected/confirmed date of joining</li>
                 <li>Whether you currently hold any other offer</li>
               </ul>
+              <p style="background:#fff7ed;border-left:4px solid #ea580c;padding:10px 12px;"><strong>You can upload more than one file under each item.</strong> For example, a separate PDF for each month’s salary slip or bank statement, and two photos for the Aadhaar card (front and back). PDF, JPG and PNG files are accepted.</p>
               <div style="text-align:center;margin:24px 0;">
                 <a href="${link}" style="display:inline-block;background:#ea580c;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;">Submit Documents</a>
               </div>
@@ -12330,21 +12332,8 @@ router.post('/:name', async (req, res) => {
       const cand = JSON.parse(row.data);
 
       const now = new Date().toISOString();
-      const nextDocs = { ...(cand.documents || blankCandidateDocs()) };
-      for (const t of CANDIDATE_DOC_TYPES) {
-        const incoming = documents?.[t.key];
-        if (!incoming) continue;
-        // A previously-rejected document goes back to 'submitted' on
-        // resubmission — never silently stays 'rejected'.
-        if (t.multi) {
-          const files = Array.isArray(incoming.files) ? incoming.files.filter(f => f?.file_url) : [];
-          if (!files.length) continue;
-          nextDocs[t.key] = { ...nextDocs[t.key], files, status: 'submitted', submitted_at: now, rejection_reason: null };
-        } else {
-          if (!incoming.file_url) continue;
-          nextDocs[t.key] = { ...nextDocs[t.key], file_url: incoming.file_url, filename: incoming.filename || '', status: 'submitted', submitted_at: now, rejection_reason: null };
-        }
-      }
+      const { documents: nextDocs, added, error } = mergeSubmission(cand.documents, documents, now);
+      if (error) return res.json({ success: false, error });
 
       const updated = {
         ...cand,
@@ -12353,16 +12342,12 @@ router.post('/:name', async (req, res) => {
         expected_doj: expected_doj || cand.expected_doj || '',
         has_other_offer: !!has_other_offer,
         other_offer_details: has_other_offer ? (other_offer_details || {}) : null,
-        doc_audit_log: [...(cand.doc_audit_log || []), { action: 'submitted', by: 'candidate', by_name: cand.full_name, at: now }],
+        doc_audit_log: [...(cand.doc_audit_log || []), { action: 'submitted', by: 'candidate', by_name: cand.full_name, at: now, files: added.reduce((n, a) => n + a.files.length, 0) }],
       };
       await run("UPDATE entities SET data=$1 WHERE id=$2", [JSON.stringify(updated), row.id]);
 
-      const hrEmail = await (await import('../utils/hrMail.js')).hrRecipients(process.env.HR_EMAIL || 'hr@maxvoltenergy.com');
-      await sendEmail({
-        to: hrEmail,
-        subject: `Documents Submitted: ${cand.full_name || 'Candidate'}`,
-        html: `<p><strong>${cand.full_name || 'A candidate'}</strong> has submitted pre-offer documents for review. Please verify them in Offer Letters → Document Review.</p>`,
-      }).catch(() => {});
+      // the candidate is not kept waiting while HR is told
+      notifyHrOfDocuments({ ...updated, id: row.id }, added).catch((e) => console.error('[candidate-documents] HR notification failed:', e.message));
 
       return res.json({ success: true, doc_collection_status: updated.doc_collection_status });
     }
@@ -12426,7 +12411,7 @@ router.post('/:name', async (req, res) => {
           html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1a1a1a;">
             <p>Dear ${cand.full_name || 'Candidate'},</p>
             <p>Your submitted <strong>${docLabel}</strong> could not be verified: <em>${reason}</em></p>
-            <p>Please resubmit via your document submission link:</p>
+            <p>Please resubmit via your document submission link. You can upload several files (for example both sides of the Aadhaar card, or one file for each month); send the complete set again.</p>
             <div style="text-align:center;margin:20px 0;"><a href="${link}" style="display:inline-block;background:#ea580c;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;">Resubmit Document</a></div>
           </div>`,
         }).catch(() => {});
