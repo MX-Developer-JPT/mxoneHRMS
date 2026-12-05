@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
 import {
-  QrCode, UserPlus, ArrowLeft, Home, CheckCircle2, XCircle, Camera, Search, Loader2, LogOut, Clock, ShieldCheck, Keyboard, MapPin, RotateCcw, AlertCircle,
+  QrCode, UserPlus, ArrowLeft, Home, CheckCircle2, XCircle, Camera, Search, Loader2, LogOut, Clock, ShieldCheck, Keyboard, MapPin, RotateCcw, AlertCircle, Smartphone,
 } from 'lucide-react';
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -266,7 +266,9 @@ export function HomeScreen({ kiosk, now, go }) {
 /* ── invitation / check-out lookup ────────────────────────────────────────── */
 
 function CodeScreen({ intent, go, setFlow, goHome }) {
-  const [mode, setMode] = useState('scan');   // scan | type
+  // leaving visitors start with the mobile number: walk-ins have no pass to scan
+  const [mode, setMode] = useState(intent === 'checkout' ? 'mobile' : 'scan');   // mobile | scan | type
+  const [phone, setPhone] = useState('');
   const [code, setCode] = useState(''); const [mobile, setMobile] = useState('');
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [needMobile, setNeedMobile] = useState(false);
   const busyRef = useRef(false);
@@ -279,17 +281,34 @@ function CodeScreen({ intent, go, setFlow, goHome }) {
     if (r.data?.code === 'need_mobile') { setNeedMobile(true); setErr(r.data.error); return; }
     setErr(r.data?.error || 'Something went wrong. Please try again.'); setMode('type');
   };
+  const byMobile = async (e) => {
+    e.preventDefault();
+    if (busyRef.current) return; busyRef.current = true; setBusy(true); setErr('');
+    const r = await kapi('/lookup', { method: 'POST', body: { mobile: phone, intent: 'checkout' } });
+    busyRef.current = false; setBusy(false);
+    if (r.data?.success) { setFlow({ visit: r.data.visitor, ticket: r.data.ticket, intent }); go('confirm_out'); return; }
+    setErr(r.data?.error || 'Something went wrong. Please try again.');
+  };
+  const tab = (key, Icon, label) => <button onClick={() => { setMode(key); setErr(''); }} className={`flex-1 min-h-[64px] px-3 rounded-2xl text-xl font-semibold flex items-center justify-center gap-3 ${mode === key ? 'bg-primary text-primary-foreground' : 'bg-white border-2 border-slate-300 text-slate-700'}`}><Icon className="w-6 h-6 shrink-0" />{label}</button>;
   const title = intent === 'checkout' ? 'Check Out' : 'I Have an Invitation';
   return (
     <div className="min-h-screen px-8 py-8 max-w-4xl mx-auto">
       <TopBar title={title} onBack={goHome} onHome={goHome} />
-      <p className="text-2xl text-slate-600 mb-6">{intent === 'checkout' ? 'Scan the QR code on your visitor pass, or type your Pass ID.' : 'Hold the QR code on your invitation pass in front of the camera.'}</p>
+      <p className="text-2xl text-slate-600 mb-6">{intent === 'checkout' ? 'Enter the mobile number you registered with. If you have a visitor pass, you can scan it instead.' : 'Hold the QR code on your invitation pass in front of the camera.'}</p>
       {err && <div className="mb-6"><Banner>{err}</Banner></div>}
       <div className="flex gap-3 mb-6">
-        <button onClick={() => setMode('scan')} className={`flex-1 h-16 rounded-2xl text-xl font-semibold flex items-center justify-center gap-3 ${mode === 'scan' ? 'bg-primary text-primary-foreground' : 'bg-white border-2 border-slate-300 text-slate-700'}`}><QrCode className="w-6 h-6" />Scan QR code</button>
-        <button onClick={() => setMode('type')} className={`flex-1 h-16 rounded-2xl text-xl font-semibold flex items-center justify-center gap-3 ${mode === 'type' ? 'bg-primary text-primary-foreground' : 'bg-white border-2 border-slate-300 text-slate-700'}`}><Keyboard className="w-6 h-6" />Type my code</button>
+        {intent === 'checkout' && tab('mobile', Smartphone, 'Mobile number')}
+        {tab('scan', QrCode, 'Scan QR code')}
+        {tab('type', Keyboard, intent === 'checkout' ? 'Type Pass ID' : 'Type my code')}
       </div>
-      {mode === 'scan' ? (
+      {mode === 'mobile' ? (
+        <form onSubmit={byMobile} className="space-y-5">
+          <Field label="Your mobile number" hint="The 10-digit number you gave when you registered." required>
+            <input className={`${inputCls} tracking-widest`} inputMode="numeric" pattern="[0-9]*" value={phone} onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(-10))} autoComplete="off" autoFocus />
+          </Field>
+          <BigButton type="submit" tone="dark" className="w-full" disabled={busy || phone.length !== 10}>{busy ? <Spinner className="w-6 h-6" /> : 'Continue'}</BigButton>
+        </form>
+      ) : mode === 'scan' ? (
         <div className="space-y-4">
           {busy ? <div className="flex items-center justify-center gap-3 text-2xl text-slate-600 py-24"><Spinner className="w-8 h-8" />Checking your pass…</div>
             : <QrScanner key={err} onCode={(c) => submit(c, '')} />}
@@ -534,6 +553,7 @@ function DoneScreen({ flow, goHome, setFlow, go }) {
       <Icon className={`w-32 h-32 ${tone === 'green' ? 'text-emerald-500' : 'text-red-500'}`} />
       <div><h1 className="text-5xl font-bold text-slate-900">{title}</h1>{body && <p className="text-2xl text-slate-600 mt-5 leading-snug">{body}</p>}</div>
       {r.kind === 'checkin' && <p className="text-2xl text-slate-500">Welcome, {r.name}</p>}
+      {r.kind === 'checkin' && <p className="text-xl text-slate-500">When you leave, tap “Leaving? Check out here” and enter your mobile number.</p>}
       {r.kind === 'walkin' && status === 'pending_approval' && <div className="flex items-center gap-3 text-xl text-slate-500"><Spinner className="w-6 h-6" />Waiting for {r.host} to respond… If this takes long, please wait at the reception.</div>}
       {r.kind === 'walkin' && status === 'approved' && ticket && <BigButton tone="green" onClick={() => { setFlow({ visit: r.visit, ticket, intent: 'checkin' }); go('confirm'); }}><CheckCircle2 className="w-7 h-7" />Check me in</BigButton>}
       <BigButton tone="light" onClick={goHome}><Home className="w-6 h-6" />Done</BigButton>

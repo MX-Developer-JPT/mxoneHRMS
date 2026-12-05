@@ -180,6 +180,17 @@ async function findByCode(kiosk, parsed, mobile4) {
   return null;
 }
 
+// ── Check-out by mobile number: walk-ins are given no QR code or Pass ID. Only someone checked in at this location can be
+//    found, by the whole number; if they were left checked in before, the latest visit is the one.
+async function findInsideByMobile(kiosk, mobile) {
+  const rows = await all(
+    `SELECT id, data FROM entities WHERE type='Visitor' AND status='checked_in' AND data::jsonb->>'location_name'=$1
+        AND right(regexp_replace(data::jsonb->>'mobile_number','\\D','','g'),10)=$2`, [kiosk.location_name, mobile]);
+  const hits = rows.map((r) => ({ row: r, v: JSON.parse(r.data) }));
+  return hits.sort((a, b) => String(b.v.check_in_time || '').localeCompare(String(a.v.check_in_time || '')))[0] || null;
+}
+const NOT_INSIDE = 'No visitor with this mobile number is checked in here. Please check the number, or ask the reception.';
+
 kioskRouter.post('/lookup', async (req, res) => {
   const kiosk = req.kiosk; const ip = clientIp(req);
   try {
@@ -187,6 +198,14 @@ kioskRouter.post('/lookup', async (req, res) => {
     if (!codeTryLimiter.hit(kiosk.id) || codeFailLimiter.count(kiosk.id) >= 10) {
       await writeLog(kiosk, 'invite_lookup', { result: 'rate_limited', ip });
       return res.status(429).json({ success: false, code: 'rate_limited', error: 'Too many attempts. Please wait a few minutes or ask the reception for help.' });
+    }
+    if (intent === 'checkout' && !req.body?.code && req.body?.mobile) {
+      const mobile = last10(req.body.mobile);
+      if (mobile.length !== 10) return res.json({ success: false, code: 'invalid_input', error: 'Please enter your 10-digit mobile number.' });
+      const inside = await findInsideByMobile(kiosk, mobile);
+      if (!inside) { codeFailLimiter.hit(kiosk.id); await writeLog(kiosk, 'invite_lookup', { result: 'invalid', detail: 'checkout by mobile: not inside', ip }); return res.json({ success: false, code: 'not_checked_in', error: NOT_INSIDE }); }
+      await writeLog(kiosk, 'invite_lookup', { visitor_id: inside.v.id, result: 'valid', detail: 'checkout by mobile', ip });
+      return res.json({ success: true, visitor: publicVisit((await withVisitorNames([inside.v]))[0]), ticket: signTicket(kiosk, inside.v.id, intent, TICKET_MINUTES), intent });
     }
     const parsed = parseInvitationCode(req.body?.code);
     const mobile4 = String(req.body?.mobile_last4 || '').replace(/\D/g, '').slice(-4);
