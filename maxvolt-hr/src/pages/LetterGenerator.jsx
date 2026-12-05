@@ -17,6 +17,7 @@ import { safeDate } from '@/lib/dateUtils';
 import { Link } from 'react-router-dom';
 import SignatoryManager from '@/components/letters/SignatoryManager';
 import SendLetterDialog from '@/components/letters/SendLetterDialog';
+import ApprovalSection from '@/components/offers/ApprovalSection';
 
 // Letter types and the extra fields each one needs
 const LETTER_TYPES = [
@@ -336,6 +337,48 @@ export default function LetterGenerator() {
 
   // a fixed company template (the appointment letter): shown as its PDF, never edited as text
   const [fixedPdf, setFixedPdf] = useState('');
+  // internship offer letters can be sent for approval by email; once asked, saving and sending wait for it
+  const internship = letterType === 'internship_offer' && !!selectedEmp;
+  const [approval, setApproval] = useState(null);
+  const [approvalBusy, setApprovalBusy] = useState('');
+  const loadApproval = async () => {
+    if (!internship) { setApproval(null); return; }
+    try { const r = await base44.functions.invoke('internshipApprovalState', { user_id: selectedEmp.user_id }); setApproval((r?.data || r).current || null); }
+    catch { setApproval(null); }
+  };
+  useEffect(() => { loadApproval(); }, [letterType, selectedEmp?.user_id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const awaiting = internship && ['pending', 'rejected'].includes(approval?.status);
+  const requestApproval = async (approverId, note, ccIds = []) => {
+    setApprovalBusy('approval');
+    let done = false;
+    try {
+      const r = await base44.functions.invoke('requestInternshipApproval', { user_id: selectedEmp.user_id, letter_content: letter, ref, extra: generatedWith.extra, approver_user_id: approverId, approval_note: note, approval_cc_user_ids: ccIds });
+      const d = r?.data || r;
+      if (!d.success) toast.error(d.error || 'Could not request the approval');
+      else {
+        done = true; setApproval(d.approval);
+        toast.success(`Approval requested from ${d.approval.approver_name}`);
+        if (d.cc_error) toast.error(`The copy to the employees in CC could not be sent: ${d.cc_error}`);
+      }
+    } catch (e) { toast.error(e.message); }
+    setApprovalBusy('');
+    return done;
+  };
+  const cancelApproval = async () => {
+    const reason = window.prompt('Why is the approval request being withdrawn? (at least 10 characters)');
+    if (reason === null) return;
+    try {
+      const r = await base44.functions.invoke('cancelInternshipApproval', { user_id: selectedEmp.user_id, reason });
+      const d = r?.data || r;
+      if (d.success) { toast.success('Approval request withdrawn'); loadApproval(); } else toast.error(d.error);
+    } catch (e) { toast.error(e.message); }
+  };
+  // exactly the letter that was approved, so that it can be sent even after a day has passed
+  const loadApproved = () => {
+    setLetter(approval.letter_content); setIsHtml(true); setEditMode(false); setSaved(false); setApproveSent(false); setDocumentId(''); setFixedPdf('');
+    toast.success('The approved letter is loaded');
+  };
+
   const generate = async () => {
     if (!selectedEmp || !letterType) { toast.error('Select an employee and a letter type'); return; }
     setGenerating(true);
@@ -682,12 +725,12 @@ export default function LetterGenerator() {
                         </Button>
                         <Button size="sm" variant="outline" onClick={copyLetter}><Copy className="w-3.5 h-3.5 mr-1" /> Copy</Button>
                       </>}
-                      <Button size="sm" onClick={saveToDocuments} disabled={saving || saved}
+                      <Button size="sm" onClick={saveToDocuments} disabled={saving || saved || awaiting}
                         className={saved ? 'bg-green-600 hover:bg-green-600 text-white' : 'bg-emerald-600 hover:bg-emerald-600 hover:brightness-95 text-white'}>
                         {saving ? <RefreshCw className="w-3.5 h-3.5 mr-1 animate-spin" /> : saved ? <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> : <Save className="w-3.5 h-3.5 mr-1" />}
                         {saved ? 'Saved' : 'Save to Docs'}
                       </Button>
-                      <Button size="sm" onClick={() => setSendOpen(true)} disabled={approveSending || approveSent}
+                      <Button size="sm" onClick={() => setSendOpen(true)} disabled={approveSending || approveSent || awaiting}
                         className={approveSent ? 'bg-green-600 hover:bg-green-600 hover:brightness-95 text-white' : 'bg-primary hover:bg-primary/90 text-primary-foreground'}>
                         {approveSending ? <RefreshCw className="w-3.5 h-3.5 mr-1 animate-spin" /> : approveSent ? <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> : <Send className="w-3.5 h-3.5 mr-1" />}
                         {approveSent ? 'Sent' : 'Approve & Send'}
@@ -773,6 +816,17 @@ export default function LetterGenerator() {
       </Tabs>
 
       <SignatoryManager open={manageSignatories} onClose={() => setManageSignatories(false)} signatories={signatories} onChange={setSignatories} />
+      {internship && (letter || approval) && (
+        <Card>
+          <CardContent className="p-5 space-y-3">
+            <p className="text-sm font-semibold text-gray-800">Approval of this internship offer letter</p>
+            <ApprovalSection current={approval} canCancel busy={approvalBusy} disabled={!letter || editMode} onRequest={requestApproval} onCancel={cancelApproval} onRefresh={loadApproval} />
+            {!letter && <p className="text-xs text-gray-500">Generate the letter to ask for approval.</p>}
+            {approval?.status === 'approved' && approval.letter_content !== letter && <Button size="sm" variant="outline" onClick={loadApproved}>Load the approved letter</Button>}
+          </CardContent>
+        </Card>
+      )}
+
       <SendLetterDialog open={sendOpen} userId={selectedEmp?.user_id} employeeName={selectedEmp?.display_name} letterLabel={meta?.label || 'letter'}
         sending={approveSending} onClose={() => setSendOpen(false)} onSend={approveAndSend} />
     </div>

@@ -26,6 +26,12 @@ export function offerFingerprint(input = {}, salary = {}) {
   return createHash('sha256').update(JSON.stringify(terms)).digest('hex');
 }
 
+// an internship offer letter is approved as its wording: the same words give the same fingerprint however the HTML is laid out
+const ENTITIES = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”' };
+export const letterWords = (html) => String(html || '').replace(/<[^>]*>/g, ' ')
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&([a-z]+);/gi, (m, k) => ENTITIES[k.toLowerCase()] ?? m).replace(/\s+/g, '');
+export const letterFingerprint = (html) => createHash('sha256').update(letterWords(html)).digest('hex');
+
 /** The request that decides: the newest one that still counts. */
 export const currentApproval = (list = []) => [...list].filter((a) => LIVE.includes(a.status)).sort((a, b) => String(b.requested_at).localeCompare(String(a.requested_at)))[0] || null;
 

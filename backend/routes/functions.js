@@ -18652,6 +18652,40 @@ ${twSlabRows.map(s=>`<tr><td class="right">${s.income_from.toFixed(2)}</td><td c
     }
 
     /* ── Save generated letter to employee Documents ─── */
+    /* ── Internship offer letters: approval by email, as for candidate offers ── */
+    case 'internshipApprovalState':
+    case 'requestInternshipApproval':
+    case 'cancelInternshipApproval': {
+      if (!(await hasRole(cu, HR_ROLES))) return res.status(403).json({ success: false, error: 'HR/Admin access required' });
+      if (!p.user_id) return res.json({ success: false, error: 'user_id is required' });
+      const Approval = await import('./offerApproval.js');
+      const subject = `internship:${p.user_id}`;
+      if (name === 'internshipApprovalState') return res.json({ success: true, ...(await Approval.approvalState(subject)) });
+      const me = await (await import('./offers.js')).offerActor(cu);
+      if (name === 'cancelInternshipApproval') {
+        const reason = String(p.reason || '').trim().slice(0, 300);
+        if (reason.length < 10) return res.json({ success: false, error: 'Give a reason (at least 10 characters) for withdrawing the request.' });
+        return res.json((await Approval.cancelApproval(subject, me, reason)) ? { success: true } : { success: false, error: 'There is no approval request waiting for an answer.' });
+      }
+      const content = String(p.letter_content || '');
+      if (!content || content.includes('[____]')) return res.json({ success: false, error: 'Generate the letter and fill every blank before asking for approval.' });
+      if (!p.approver_user_id) return res.json({ success: false, error: 'Choose who should approve the letter.' });
+      const empRow = await one("SELECT data FROM entities WHERE type='Employee' AND user_id=$1", [p.user_id]);
+      const uRow = await one('SELECT email, full_name FROM users WHERE id=$1', [p.user_id]);
+      if (!empRow || !uRow) return res.json({ success: false, error: 'Employee not found' });
+      const emp = JSON.parse(empRow.data);
+      let pdf;
+      try { pdf = await buildLetterPdf('Internship Offer Letter', p.ref || '', content); }
+      catch (e) { console.error('[pdf] internship letter for approval failed:', e.message); return res.json({ success: false, error: 'The letter PDF could not be generated, so nothing was sent.' }); }
+      const extra = p.extra || {};
+      const out = await Approval.requestInternshipApproval({
+        intern: { user_id: p.user_id, emails: [uRow.email, emp.personal_email, emp.official_email].filter(Boolean) }, content, actor: me, approverId: p.approver_user_id, ccIds: p.approval_cc_user_ids, note: p.approval_note, pdf,
+        terms: { candidate_name: properCase(emp.display_name || uRow.full_name || ''), designation: properCase(emp.designation || 'Intern'), department: properCase(emp.department || ''), start_date: extra.start_date || '', end_date: extra.end_date || '', stipend: Number(extra.stipend) || 0 },
+      });
+      if (out.error) return res.json({ success: false, error: out.error });
+      return res.json({ success: true, approval: out.approval, cc_error: out.cc_error || '' });
+    }
+
     case 'approveAndSendLetter': {
       if (!(await hasRole(cu, HR_ROLES))) return res.status(403).json({ error: 'HR/Admin access required' });
       const { user_id, letter_type, letter_content, ref, employee_name, cc, performance_review_id } = p;
@@ -18675,6 +18709,10 @@ ${twSlabRows.map(s=>`<tr><td class="right">${s.income_from.toFixed(2)}</td><td c
       const ccList = String(cc || '').split(/[,;]/).map(x => x.trim()).filter(Boolean);
       const badCc = ccList.find(x => !validEmail(x));
       if (badCc) return res.status(400).json({ error: `CC address "${badCc}" is not valid.` });
+      if (letter_type === 'internship_offer') {
+        const waiting = await (await import('./offerApproval.js')).internshipProblem(user_id, letter_content);
+        if (waiting) return res.status(409).json({ success: false, needs_approval: true, error: waiting });
+      }
       // sending a letter that was already saved updates that document instead of creating a second copy
       const priorRow = p.document_id ? await one("SELECT data FROM entities WHERE type='Document' AND id=$1 AND user_id=$2", [p.document_id, user_id]) : null;
       const prior = priorRow ? JSON.parse(priorRow.data) : null;
@@ -18765,6 +18803,10 @@ ${twSlabRows.map(s=>`<tr><td class="right">${s.income_from.toFixed(2)}</td><td c
         experience: 'Experience Certificate', relieving: 'Relieving Letter',
         address_proof: 'Employment / Address Proof', warning: 'Warning Letter', resignation_acknowledgement: 'Resignation Acknowledgement', resignation_acceptance: 'Resignation Acceptance', notice_waiver: 'Notice Period Waiver', internship_offer: 'Internship Offer Letter', internship_experience: 'Internship Experience Certificate',
       };
+      if (letter_type === 'internship_offer') {
+        const waiting = await (await import('./offerApproval.js')).internshipProblem(user_id, letter_content);
+        if (waiting) return res.status(409).json({ success: false, needs_approval: true, error: waiting });
+      }
       const docId   = uuidv4();
       const label   = LETTER_LABELS[letter_type] || 'HR Letter';
       const today   = new Date().toISOString().slice(0, 10);

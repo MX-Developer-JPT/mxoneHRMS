@@ -37,7 +37,7 @@ export async function approvalsFor(candidateId) {
     .map((r) => ({ ...parse(r.data), id: r.id, status: r.status }));
 }
 /** What the app may see of a request: everything except the key of the email link. */
-export const publicView = ({ token, fingerprint, ...a }) => a;
+export const publicView = ({ token, fingerprint, pdf_base64, ...a }) => a;
 
 export async function approvalState(candidateId) {
   const list = (await approvalsFor(candidateId)).sort((a, b) => String(b.requested_at).localeCompare(String(a.requested_at)));
@@ -61,7 +61,14 @@ async function save(a, expected) {
 }
 
 const row = (k, v) => `<tr><td style="padding:8px 12px;border:1px solid #e5e7eb;font-weight:600;width:42%">${k}</td><td style="padding:8px 12px;border:1px solid #e5e7eb">${v}</td></tr>`;
-const summaryTable = (a) => `<table style="width:100%;border-collapse:collapse;font-size:13px;margin:14px 0">
+// the same approval covers candidate offers and internship offer letters
+const noun = (a) => (a.kind === 'internship' ? 'internship offer letter' : 'offer letter');
+const Noun = (a) => (a.kind === 'internship' ? 'Internship offer' : 'Offer');
+const internshipTable = (a) => `<table style="width:100%;border-collapse:collapse;font-size:13px;margin:14px 0">
+  ${row('Intern', esc(a.summary.candidate_name))}${row('Position', esc(a.summary.designation))}${row('Department', esc(a.summary.department))}
+  ${row('Training period', `${esc(day(a.summary.start_date))} to ${esc(day(a.summary.end_date))}`)}${row('Stipend', a.summary.stipend ? `${inr(a.summary.stipend)} per month` : '—')}</table>`;
+const summaryTable = (a) => (a.kind === 'internship' ? internshipTable(a) : offerTable(a));
+const offerTable = (a) => `<table style="width:100%;border-collapse:collapse;font-size:13px;margin:14px 0">
   ${row('Candidate', esc(a.summary.candidate_name))}${row('Position', esc(a.summary.designation))}${row('Department', esc(a.summary.department))}${row('Location', esc(a.summary.location))}
   ${row('Employment type', esc(a.summary.employment_type))}${row('Reporting manager', esc(a.summary.reporting_to || '—'))}${row('Date of joining', esc(day(a.summary.joining_date)))}
   ${row('Annual CTC', `<b>${inr(a.summary.annual_ctc)}</b>`)}${row('Monthly gross / net', `${inr(a.summary.gross_monthly)} / ${inr(a.summary.net_monthly)}`)}</table>`;
@@ -70,10 +77,10 @@ const button = (href, label, color) => `<a href="${href}" style="display:inline-
 function requestMail(a) {
   const link = (d) => `${appBase()}/api/offer-approval/${a.token}/${d}`;
   return `<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;color:#1a1a1a;font-size:14px">
-  <div style="background:#7a5a14;color:#fff;padding:18px 22px;border-radius:10px 10px 0 0;font-size:18px;font-weight:700">Offer letter approval needed</div>
+  <div style="background:#7a5a14;color:#fff;padding:18px 22px;border-radius:10px 10px 0 0;font-size:18px;font-weight:700">${Noun(a)} letter approval needed</div>
   <div style="border:1px solid #e5e7eb;border-top:0;border-radius:0 0 10px 10px;padding:22px">
     <p>Dear ${esc(a.approver_name)},</p>
-    <p><b>${esc(a.requested_by_name)}</b> asks you to approve this offer letter before it is sent to the candidate. The letter is attached.</p>
+    <p><b>${esc(a.requested_by_name)}</b> asks you to approve this ${noun(a)} before it is sent. The letter is attached.</p>
     ${summaryTable(a)}
     ${a.note ? `<p style="background:#f9fafb;border-left:4px solid #b8860b;padding:10px 12px"><b>Note from ${esc(a.requested_by_name)}:</b> ${esc(a.note)}</p>` : ''}
     <p style="margin:20px 0 8px">${button(link('approve'), 'Approve', '#15803d')}${button(link('reject'), 'Reject', '#b91c1c')}</p>
@@ -84,9 +91,9 @@ function requestMail(a) {
 // The employees in CC get the same details and letter, but never the Approve / Reject links: those are the approver's alone.
 function copyMail(a) {
   return `<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;color:#1a1a1a;font-size:14px">
-  <div style="background:#7a5a14;color:#fff;padding:18px 22px;border-radius:10px 10px 0 0;font-size:18px;font-weight:700">Offer letter sent for approval</div>
+  <div style="background:#7a5a14;color:#fff;padding:18px 22px;border-radius:10px 10px 0 0;font-size:18px;font-weight:700">${Noun(a)} letter sent for approval</div>
   <div style="border:1px solid #e5e7eb;border-top:0;border-radius:0 0 10px 10px;padding:22px">
-    <p><b>${esc(a.requested_by_name)}</b> has asked <b>${esc(a.approver_name)}</b> to approve this offer letter. You are copied for information; nothing is needed from you. The letter is attached.</p>
+    <p><b>${esc(a.requested_by_name)}</b> has asked <b>${esc(a.approver_name)}</b> to approve this ${noun(a)}. You are copied for information; nothing is needed from you. The letter is attached.</p>
     ${summaryTable(a)}
     ${a.note ? `<p style="background:#f9fafb;border-left:4px solid #b8860b;padding:10px 12px"><b>Note from ${esc(a.requested_by_name)}:</b> ${esc(a.note)}</p>` : ''}
     <p style="font-size:12px;color:#6b7280">In copy: ${a.cc.map((x) => esc(x.name)).join(', ')}</p>
@@ -143,6 +150,51 @@ export async function requestApproval({ candidate, input, salary, params, actor,
   return { approval: publicView(a), cc_error };
 }
 
+/**
+ * Asks one employee to approve an internship offer letter. The record keeps the letter as it was asked for (and its PDF),
+ * so that exactly that letter is what gets sent. Same rules and emails as a candidate offer.
+ */
+export async function requestInternshipApproval({ intern, content, terms, actor, approverId, ccIds, note, pdf }) {
+  const subject = `internship:${intern.user_id}`;
+  const list = await approvers(actor.id);
+  const approver = list.find((x) => x.id === approverId) || (approverId === actor.id ? { id: actor.id, name: actor.name } : null);
+  const requester = await one('SELECT email FROM users WHERE id=$1', [actor.id]);
+  const candidate_emails = intern.emails;
+  const problem = A.approverProblem(approver, { requester_id: actor.id, requester_email: requester?.email || '', candidate_emails });
+  if (problem) return { error: problem };
+  if (Array.isArray(ccIds) && new Set(ccIds).size > A.MAX_APPROVAL_CC) return { error: `Add at most ${A.MAX_APPROVAL_CC} employees in CC.` };
+  const cc = A.approvalCc(ccIds, list.filter((x) => x.id !== intern.user_id), { approver, candidate_emails });
+  if (approver.id === intern.user_id) return { error: 'The intern cannot approve their own offer.' };
+
+  const id = uuidv4(), at = nowIso();
+  const a = {
+    id, kind: 'internship', candidate_id: subject, status: 'pending', token: randomBytes(24).toString('hex'), cc,
+    approver_user_id: approver.id, approver_name: approver.name, approver_email: approver.email,
+    requested_by: actor.id, requested_by_name: actor.name, requested_at: at, note: String(note || '').trim().slice(0, 500),
+    fingerprint: A.letterFingerprint(content), letter_content: content, pdf_base64: pdf.toString('base64'), summary: terms,
+  };
+  await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'OfferApproval',NULL,'pending',$2)", [id, JSON.stringify(a)]);
+  const filename = 'Internship_Offer_Letter.pdf';
+  const what = `${a.summary.candidate_name} (${a.summary.department})`;
+  try {
+    await sendEmail({ to: approver.email, subject: `Approval needed: internship offer letter for ${what}`, html: requestMail(a), attachments: [{ filename, content: pdf }], meta: { source: 'offer-approval', confirm: true } });
+  } catch (e) {
+    await save({ ...a, status: 'failed', error: e.message });
+    return { error: `The approval email could not be sent (${e.message}). Nothing was changed.` };
+  }
+  for (const old of (await approvalsFor(subject)).filter((x) => x.id !== id && x.status === 'pending' && x.requested_at <= at)) await save({ ...old, status: 'replaced', replaced_at: nowIso() }, 'pending');
+  let cc_error = '';
+  if (cc.length) {
+    try { await sendEmail({ to: cc.map((x) => x.email), subject: `Copy: internship offer approval for ${what}`, html: copyMail(a), attachments: [{ filename, content: pdf }], meta: { source: 'offer-approval-cc' } }); }
+    catch (e) { cc_error = e.message; }
+  }
+  try { sendPushToUser(approver.id, { title: 'Internship offer approval needed', message: `${actor.name} sent you an internship offer letter to approve. Check your email.`, type: 'info' }); } catch { /* best effort */ }
+  return { approval: publicView(a), cc_error };
+}
+
+/** Why an internship offer letter may not be saved or sent ('' when it may). */
+export const internshipProblem = async (userId, content) => A.sendBlock(await approvalsFor(`internship:${userId}`), A.letterFingerprint(content));
+
 /** HR / admin withdraw an unanswered request; its link stops working. */
 export async function cancelApproval(candidateId, actor, reason) {
   const a = (await approvalsFor(candidateId)).find((x) => x.status === 'pending');
@@ -153,13 +205,14 @@ export async function cancelApproval(candidateId, actor, reason) {
 
 async function tellRequester(a) {
   const done = a.status === 'approved';
-  const title = `Offer ${done ? 'approved' : 'rejected'}: ${a.summary.candidate_name}`;
-  const message = `${a.approver_name} ${a.status} the offer letter for ${a.summary.candidate_name} (${a.summary.designation}).${a.remarks ? ` Remarks: ${a.remarks}` : ''}${done ? ' It can now be sent.' : ''}`;
-  try { await run('INSERT INTO notifications(id,user_id,title,message,type,link) VALUES($1,$2,$3,$4,$5,$6)', [uuidv4(), a.requested_by, title, message, done ? 'success' : 'warning', '/OfferLetters']); } catch (e) { console.warn('[offer-approval] notify failed:', e.message); }
-  try { sendPushToUser(a.requested_by, { title, message, type: done ? 'success' : 'warning', link: '/OfferLetters' }); } catch { /* best effort */ }
+  const title = `${Noun(a)} ${done ? 'approved' : 'rejected'}: ${a.summary.candidate_name}`;
+  const path = a.kind === 'internship' ? '/LetterGenerator' : '/OfferLetters';
+  const message = `${a.approver_name} ${a.status} the ${noun(a)} for ${a.summary.candidate_name} (${a.summary.designation}).${a.remarks ? ` Remarks: ${a.remarks}` : ''}${done ? ' It can now be sent.' : ''}`;
+  try { await run('INSERT INTO notifications(id,user_id,title,message,type,link) VALUES($1,$2,$3,$4,$5,$6)', [uuidv4(), a.requested_by, title, message, done ? 'success' : 'warning', path]); } catch (e) { console.warn('[offer-approval] notify failed:', e.message); }
+  try { sendPushToUser(a.requested_by, { title, message, type: done ? 'success' : 'warning', link: path }); } catch { /* best effort */ }
   try {
     const u = await one('SELECT email FROM users WHERE id=$1', [a.requested_by]);
-    if (validEmail(u?.email)) await sendEmail({ to: u.email, cc: (a.cc || []).map((x) => x.email), subject: title, html: `<div style="font-family:Arial,sans-serif;font-size:14px"><p>Dear ${esc(a.requested_by_name)},</p><p>${esc(message)}</p><p><a href="${appBase()}/OfferLetters">Open Offer Letters</a></p></div>`, meta: { source: 'offer-approval-result' } });
+    if (validEmail(u?.email)) await sendEmail({ to: u.email, cc: (a.cc || []).map((x) => x.email), subject: title, html: `<div style="font-family:Arial,sans-serif;font-size:14px"><p>Dear ${esc(a.requested_by_name)},</p><p>${esc(message)}</p><p><a href="${appBase()}${path}">Open ${a.kind === 'internship' ? 'Letter Generator' : 'Offer Letters'}</a></p></div>`, meta: { source: 'offer-approval-result' } });
   } catch (e) { console.warn('[offer-approval] result email failed:', e.message); }
 }
 
@@ -192,8 +245,8 @@ publicRouter.use(express.urlencoded({ extended: false, limit: '20kb' }));
 publicRouter.get('/:token/letter', async (req, res) => {
   const a = await open(req, res); if (!a) return;
   if (!['pending', 'approved', 'rejected'].includes(a.status) || A.linkExpired(a)) return notValid(res);
-  const r = await one("SELECT data FROM entities WHERE type='OfferLetterDispatch' AND id=$1", [a.dispatch_id]);
-  const d = r ? parse(r.data) : {};
+  const r = a.kind === 'internship' ? null : await one("SELECT data FROM entities WHERE type='OfferLetterDispatch' AND id=$1", [a.dispatch_id]);
+  const d = r ? parse(r.data) : a;
   let content = d.pdf_base64 ? Buffer.from(d.pdf_base64, 'base64') : null;
   if (!content && d.pdf_key) {
     const { getFromBucket } = await import('../utils/bucket.js');
@@ -231,7 +284,7 @@ publicRouter.post('/:token/:decision', async (req, res) => {
   // only a request that is still waiting can be answered, once
   if (!(await save(next, 'pending'))) return res.send(closed(await findByToken(a.token) || a) || page('Please try again', '<p>Your decision was not recorded.</p>', '#475569'));
   const { offerAudit } = await import('./offers.js');
-  await offerAudit(a.candidate_id, `approval_${status}`, { id: a.approver_user_id, name: a.approver_name }, remarks ? { remarks } : {});
-  res.send(page(status === 'approved' ? 'Offer approved' : 'Offer rejected', `<p>Thank you, ${esc(a.approver_name)}. You <b>${status}</b> the offer for <b>${esc(a.summary.candidate_name)}</b>. ${esc(a.requested_by_name)} has been told. You can close this page.</p>`, status === 'approved' ? '#15803d' : '#b91c1c'));
+  if (a.kind !== 'internship') await offerAudit(a.candidate_id, `approval_${status}`, { id: a.approver_user_id, name: a.approver_name }, remarks ? { remarks } : {});
+  res.send(page(status === 'approved' ? 'Offer approved' : 'Offer rejected', `<p>Thank you, ${esc(a.approver_name)}. You <b>${status}</b> the ${noun(a)} for <b>${esc(a.summary.candidate_name)}</b>. ${esc(a.requested_by_name)} has been told. You can close this page.</p>`, status === 'approved' ? '#15803d' : '#b91c1c'));
   tellRequester(next);
 });
