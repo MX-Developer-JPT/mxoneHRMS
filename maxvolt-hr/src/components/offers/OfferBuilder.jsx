@@ -413,6 +413,11 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
       </div>
 
       {awaiting && <p className="text-xs text-amber-700">{approval.status === 'pending' ? `Sending is on hold until ${approval.approver_name} approves.` : `${approval.approver_name} rejected this offer. Request approval again before sending.`}</p>}
+      {/* a greyed-out Send button always says what it is waiting for */}
+      {!joined && !verified && (!canOverride || String(form.override_reason || '').trim().length < 10) && (
+        <p role="status" className="text-xs font-medium text-amber-700">{canOverride ? '“Send to candidate” is off because the documents are not verified: type a reason (at least 10 characters) in the box above.' : '“Send to candidate” is off because the documents are not verified. HR or admin can send it.'}</p>
+      )}
+      {!joined && (salary?.problems?.length > 0 || badCc.length > 0 || badRecipient) && <p role="status" className="text-xs font-medium text-amber-700">Sending is off until the {badRecipient ? 'recipient address' : badCc.length ? 'CC address' : 'salary break-up'} above is corrected.</p>}
 
       <div className="border rounded-lg">
         <p className="px-3 py-2 text-xs font-semibold text-gray-600 bg-gray-50 flex items-center gap-1.5"><History className="w-3.5 h-3.5" />Offer letter history</p>
