@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { toast } from 'sonner';
-import { openLetterheadPrintWindow, fitOnOnePage, fitLetterAndAnnexure, fitLetter } from '../utils/letterhead';
+import { openLetterheadPrintWindow, fitOnOnePage, fitLetterAndAnnexure, fitLetter, openPdfBlob } from '../utils/letterhead';
 import MobileSelect from '@/components/MobileSelect';
 import { safeDate } from '@/lib/dateUtils';
 import { Link } from 'react-router-dom';
@@ -20,7 +20,7 @@ import SendLetterDialog from '@/components/letters/SendLetterDialog';
 
 // Letter types and the extra fields each one needs
 const LETTER_TYPES = [
-  { key: 'appointment',     label: 'Appointment Letter',      fields: [{ k: 'joining_date', label: 'Joining Date', type: 'date' }] },
+  { key: 'appointment',     label: 'Appointment Letter',      fields: [{ k: 'joining_date', label: 'Joining Date', type: 'date' }, { k: 'salutation', label: 'Title (Mr. / Ms. / Mrs.)' }, { k: 'posting_place', label: 'Place of posting (blank = work location)' }] },
   { key: 'confirmation',    label: 'Confirmation Letter',     fields: [{ k: 'effective_date', label: 'Confirmation Effective Date', type: 'date' }] },
   { key: 'increment',       label: 'Increment Letter',        fields: [{ k: 'old_annual_ctc', label: 'Previous Annual CTC (₹, blank = from salary structure)', type: 'number' }, { k: 'revised_annual_ctc', label: 'Revised Annual CTC (₹)', type: 'number' }, { k: 'effective_date', label: 'Effective Date', type: 'date' }] },
   { key: 'promotion',       label: 'Promotion Letter',        fields: [{ k: 'new_designation', label: 'New Designation' }, { k: 'effective_date', label: 'Effective Date', type: 'date' }] },
@@ -334,6 +334,8 @@ export default function LetterGenerator() {
 
   const meta = typeMeta(letterType);
 
+  // a fixed company template (the appointment letter): shown as its PDF, never edited as text
+  const [fixedPdf, setFixedPdf] = useState('');
   const generate = async () => {
     if (!selectedEmp || !letterType) { toast.error('Select an employee and a letter type'); return; }
     setGenerating(true);
@@ -355,6 +357,7 @@ export default function LetterGenerator() {
       if (d.success) {
         setLetter(d.letter);
         setIsHtml(!!d.isHtml);
+        setFixedPdf(d.fixed ? d.pdf_base64 : '');
         setRef(d.ref || '');
         setEditMode(false);
         setSaved(false);
@@ -399,6 +402,7 @@ export default function LetterGenerator() {
 
   const printLetter = () => {
     if (!letter) return;
+    if (fixedPdf) { openPdfBlob(fixedPdf, `Appointment_Letter_${(selectedEmp?.display_name || '').replace(/\s+/g, '_')}.pdf`); return; }
     const html = isHtml ? letter : `<div style="font-size:11px;line-height:1.8;color:#1a1a1a;white-space:pre-wrap;">${
       letter.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br/>')
     }</div>`;
@@ -672,10 +676,12 @@ export default function LetterGenerator() {
                   <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
                     <div className="text-xs text-gray-400">{ref && `Ref: ${ref}`}</div>
                     <div className="flex gap-2 flex-wrap">
-                      <Button size="sm" variant="outline" onClick={() => editMode ? exitEditMode() : enterEditMode()}>
-                        {editMode ? 'Done Editing' : 'Edit'}
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={copyLetter}><Copy className="w-3.5 h-3.5 mr-1" /> Copy</Button>
+                      {!fixedPdf && <>
+                        <Button size="sm" variant="outline" onClick={() => editMode ? exitEditMode() : enterEditMode()}>
+                          {editMode ? 'Done Editing' : 'Edit'}
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={copyLetter}><Copy className="w-3.5 h-3.5 mr-1" /> Copy</Button>
+                      </>}
                       <Button size="sm" onClick={saveToDocuments} disabled={saving || saved}
                         className={saved ? 'bg-green-600 hover:bg-green-600 text-white' : 'bg-emerald-600 hover:bg-emerald-600 hover:brightness-95 text-white'}>
                         {saving ? <RefreshCw className="w-3.5 h-3.5 mr-1 animate-spin" /> : saved ? <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> : <Save className="w-3.5 h-3.5 mr-1" />}

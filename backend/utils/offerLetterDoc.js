@@ -31,7 +31,7 @@ const PRINTABLE = /^[\x20-\x7E\xA0-\xFF\u2013\u2014\u2018\u2019\u201C\u201D\u202
 /** Whether a typed value can be printed on the letter as it is. */
 export const printable = (v) => PRINTABLE.test(flat(v));
 // nothing the font cannot draw: accents it lacks are dropped, anything else shows as "?"
-const safe = (v) => [...flat(v)].map((ch) => (PRINTABLE.test(ch) ? ch : ch.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '') || '?')).join('');
+export const safe = (v) => [...flat(v)].map((ch) => (PRINTABLE.test(ch) ? ch : ch.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '') || '?')).join('');
 
 /** Above this annual CTC the variable component is VPP, not bonus — the Salary Structure rule. */
 export const VPP_ABOVE = 1000000;
@@ -70,14 +70,14 @@ export function letterBlocks(o) {
 }
 
 // the page draws letter by letter without kerning, so text is measured the same way
-const widthOf = (font, t, size) => [...t].reduce((s, ch) => s + font.widthOfTextAtSize(ch, size), 0);
+export const widthOf = (font, t, size) => [...t].reduce((s, ch) => s + font.widthOfTextAtSize(ch, size), 0);
 
 /** Words of mixed-style text broken into lines no wider than `width`. */
-function wrap(runs, fonts, size, width) {
+export function wrap(runs, fonts, size, width) {
   const words = [];
   let open = false;   // the previous run ended inside a word
   for (const r of runs) {
-    const font = fonts[r.b ? 'bold' : 'regular'], s = r.sup ? size * 0.65 : size;
+    const font = fonts[r.f || (r.b ? 'bold' : 'regular')], s = r.sup ? size * 0.65 : size;
     // runs of spaces are kept: "Joining:  18th" has two
     for (const part of r.t.split(/( )/)) {
       if (part === ' ') { if (!open && words.length) words[words.length - 1].gap += widthOf(font, ' ', size); else if (words.length) words[words.length - 1].gap = widthOf(font, ' ', size); open = false; continue; }

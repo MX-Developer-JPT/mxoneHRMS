@@ -26,6 +26,7 @@ import { computeOfferSalary as offerSalaryRules } from '../utils/offerSalary.js'
 import { buildOfferLetterDoc } from '../utils/offerLetterDoc.js';
 import { offerOverrides, addDays } from '../utils/offerRules.js';
 import { properCase } from '../utils/properCase.js';
+import { buildAppointmentLetterDoc, appointmentContent, appointmentData } from '../utils/appointmentLetterDoc.js';
 import { CANDIDATE_DOC_TYPES, blankCandidateDocs, deriveDocCollectionStatus, mergeSubmission, submissionMail } from '../utils/candidateDocs.js';
 import { letterStructure, breakup, annexureRows, comparisonRows, ceilingsFrom } from '../utils/letterSalary.js';
 import { validEmail } from '../utils/hrMail.js';
@@ -491,6 +492,8 @@ async function letterSalaryContext(userId, employee) {
 
 /* ── Shared: build Maxvolt letterhead PDF with parsed HTML content ── */
 async function buildLetterPdf(label, ref, htmlContent, extraImages = {}) {
+  const appointment = appointmentData(arguments[2]);
+  if (appointment) return buildAppointmentLetterDoc(appointment);
   const logoDataUrl = getLogoDataUrl();
   const stampDataUrl = getStampDataUrl();
   const signers = await listSignatories();
@@ -12840,6 +12843,21 @@ router.post('/:name', async (req, res) => {
       const previousSS = revisedCTC && Number(ss.ctc) === revisedCTC ? ssHistory.find((x) => Number(x.ctc) !== revisedCTC) || ssCurrent : ssCurrent;
       const previousCTC = Number(extra.old_annual_ctc) || Number(previousSS?.ctc) || 0;
 
+      // the appointment letter is the company's fixed six-page letter: only these details are filled in
+      if (letterType === 'appointment') {
+        const iso = (d) => (/^\d{4}-\d{2}-\d{2}/.test(String(d || '')) ? String(d).slice(0, 10) : '');
+        const letter = {
+          salutation: ['Mr.', 'Ms.', 'Mrs.'].includes(extra.salutation) ? extra.salutation : sal,
+          name: emp.display_name || uRow?.full_name || '', designation: emp.designation || '', department: emp.department || '',
+          posting: String(extra.posting_place || '').trim().slice(0, 160) || emp.work_location || 'Ghaziabad, Uttar Pradesh',
+          issueDate: new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10), joiningDate: iso(extra.joining_date) || iso(emp.date_of_joining), annualCTC: Number(overrideAnnualCTC) || 0,
+        };
+        const missing = [['name', 'name'], ['designation', 'designation'], ['department', 'department'], ['joiningDate', 'joining date'], ['annualCTC', 'annual CTC (enter it in the CTC panel)']].filter(([k]) => !letter[k]).map(([, l]) => l);
+        if (missing.length) return res.json({ success: false, error: `The appointment letter needs the ${missing.join(', ')}.` });
+        const pdf = await buildAppointmentLetterDoc(letter);
+        return res.json({ success: true, letter: appointmentContent(letter), isHtml: true, fixed: true, pdf_base64: pdf.toString('base64'), ref });
+      }
+
       const chosenSignatory = extra.signatory || '';
 
       const wrap = body => `<div style="font-family:Arial,sans-serif;font-size:13.5px;line-height:1.75;color:#111;max-width:700px;">${body}</div>`;
@@ -12885,113 +12903,6 @@ router.post('/:name', async (req, res) => {
 </div>`;
 
       const templateLetters = {
-
-        appointment: () => {
-          const hodTitle = `Head of Department - ${department}`;
-          const LI = t => `<p style="margin:0 0 10px;text-align:justify;padding-left:22px;">${t}</p>`;
-          return wrap(`
-<p style="text-align:center;font-weight:bold;font-style:italic;font-size:13px;text-decoration:underline;margin:0 0 20px;">PRIVATE &amp; STRICTLY CONFIDENTIAL</p>
-<p style="margin:0 0 4px;">Date: - ${todayDate}</p>
-<p style="margin:0 0 20px;">To ${sal} ${empName},</p>
-<p style="text-align:center;font-weight:bold;font-size:17px;text-decoration:underline;margin:0 0 24px;">APPOINTMENT LETTER</p>
-${P(`Dear ${sal} ${empName},`)}
-${P(`With reference to your application and subsequent interview with us, we are pleased to appoint you as <strong>${designation}</strong> in Our Company <strong>Maxvolt Energy Industries Limited</strong>, on the following terms and conditions:`)}
-${H('1. Date of joining:')}
-${P(`Your employment with Our Company shall be effective from <strong>${joinDate}</strong>.`)}
-${P('This offer shall automatically stand revoked in the event of your not joining the Company on or before the date mentioned under this letter.')}
-${H('2. Employment:')}
-${LI('(a) Your position is a full-time employment with Our Company and you shall devote yourself exclusively to the business and vision of Our Company. You will not take up any other work for remuneration (part time or otherwise) or work in an advisory capacity, or be interested directly or indirectly, in any other trade or business during your employment with Our Company, without permission in writing of Our Company.')}
-${LI('(b) Your employment with Our Company is subject to you being medically fit. You may be required to undergo a medical examination certificate, if desired by Our Company.')}
-${LI('(c) You shall be entitled to such Leaves in accordance with the Leave policy of the Company.')}
-${LI('(d) This letter of appointment/employment is based on the information furnished in your application for employment and during the interviews you had with us. If, at any time in future, it comes to light that any of this information is incorrect or any relevant information has been withheld, then your employment is liable to be terminated without notice.')}
-${H('3. Place of Posting and Transfer:')}
-${P(`Your initial posting will be at <strong>${location}</strong>.`)}
-${P('However, your employment may be transferred, at the sole discretion of Our Company, in such other capacity as Our Company may determine, to any department / section, location, associate, sister concern or subsidiary, at any place in India or abroad, whether existing today or which may come up in future. Your remuneration will depend on the place of posting and may vary based on decision of the Management.')}
-${H('4. Probation:')}
-${LI('(a) You will be on probation for period of <strong>Six months</strong> from the date of your joining. Subject to your efficiency, punctuality, conduct, maintenance of discipline and in accordance with the &ldquo;performance criteria&rdquo; as decided by the management/ Our Company, being found satisfactory, your confirmation will be communicated to you in writing or can be extended beyond 6(Six) months on the discretion of the management/Our Company.')}
-${LI('(b) During the probation period, you are entitled to avail 01 Casual Leave per month. Approval for Casual Leave must be sought from your reporting manager in advance. This ensures proper planning and coordination within the team.')}
-${H('5. Compensation:')}
-${LI(`(a) Your annual CTC will be INR <strong>${overrideAnnualCTC ? Number(overrideAnnualCTC).toLocaleString('en-IN') : '[____]'}/-</strong>. The Salary shall be payable on a monthly basis in arrears on the 10th day of each calendar month.`)}
-${LI('(b) In addition to the Salary, per Our Company&rsquo;s discretion and incentive policy announced from time to time, you may also be entitled to a monthly performance-based performance incentive. This incentive payout, if payable, shall be based on actual performance over and above there should as per Our Company&rsquo;s incentive policy announced from time to time.')}
-${LI('(c) All payments as mentioned under this Section 5 shall be made in accordance with the relevant policies of Our Company in effect from time to time, including payroll practices, and shall be subject to income tax deductions at source, as applicable. All requirements under Indian tax laws, including tax compliance and filing of tax returns, assessment etc. of your personal income, shall be fulfilled by you.')}
-${H('6. Performance of duties:')}
-${LI(`(a) You shall be assigned with all the duties and responsibilities by your <strong>${hodTitle}</strong> from time to time.`)}
-${LI('(b) You shall, at all times, be required to carry out the duties and responsibilities assigned to you by the Company, faithfully and diligently and in compliance with the established policies and procedures, endeavoring to the best of your ability to protect and promote the interests of Our Company.')}
-${LI('(c) You are required to utilize the office premises and company assets assigned to you solely for the purpose of performing the services for which you have been appointed.')}
-${LI('(d) You are expected to attend office, except when traveling on business, during the working hours/shifts as may be decided by the Company. The Company practices a minimum of 48-hour workweek for all staff and management employees. Actual work timings and shifts may vary from time to time based on business and customer service requirements.')}
-${LI('(e) You shall strictly restrain to use any of Our Company resources for personal use. This includes usage of computer resources, information, internet service, and working time of the company for any personal use.')}
-${LI('(f) You will be required to comply with all such rules and regulations as the Company may frame from time to time.')}
-${H('7. Confidentiality')}
-${P('During the course of your employment with Our Company, you may have access to confidential/proprietary information about Our Company, its clients, its business transactions, and associated companies. You will not during the course of your employment with the company or at any time there after divulge or disclose to any person whomsoever, make any use whatsoever for your own purpose or for any other purpose other than that of the company, of any information or knowledge obtained by you during your employment as to the business or affairs of Our Company. In case of any breach of this section, Our Company shall be entitled to immediately terminate your employment, in addition to any other remedy/action that may be available to Our Company at law.')}
-${P('You agree and acknowledge that, upon request of Our Company or upon termination of your employment, as the case may be, you will return to our Company all Confidential Information including but not limited to all documents, data, plans, specifications, disks or computer media, as well as any duplicates or backups made therein, in whatever form or medium belonging to and/or acquired by you during your employment with Our Company.')}
-${H('8. Intellectual Property')}
-${P('You agree to assign to the Company any and all rights, title and interest, including, but not limited to, copyrights, trade secrets and proprietary rights to the Inventions, information, materials, products, software, programs, websites, databases and deliverables developed or acquired during your employment with Our Company. You agree to abide by the Intellectual Property Policy and procedures of Our Company.')}
-${H('9. Termination')}
-${LI('(a) During the period of probation, Our Company may at any time terminate your employment by giving 15 Days written notice to you, whereas you may terminate the employment by giving a notice of 15 Days in writing to Our Company. You may alternatively, exercise the option of exiting the employment of Our Company by payment of salary in lieu of notice periods per the terms and conditions of this employment letter and policies/procedures of Our company. The payment of salary during such notice period would be on the basis of cost to Our Company.')}
-${LI('(b) Upon confirmation, either party may at any time terminate the employment, without cause by giving in writing to the other party a notice period of 30 Days You may alternatively, exercise the option of buying out your notice period per the terms and conditions of this employment letter. The payment of salary during such notice period would be on the basis of cost to Our Company.')}
-${LI('(c) It is agreed between the Parties that where you exercise the option for buyout or where the notice period is not served, the amount payable for such buyout or the amount recoverable from you for not serving notice, shall be on the basis of cost to company.')}
-${LI('(d) You understand and agree that any unauthorized absence or absence without permission from duty for a continuous period of 2(two) days would make you lose your lien (i.e., claim) on employment. In such case your employment shall automatically come to an end without any notice of termination or notice pay. However, Our Company at its sole discretion may condone your unauthorized absence as aforesaid.')}
-${LI('(e) If your employment is terminated due to poor performance, Maxvolt Energy Industries Limited. holds within its discretion the right to provide no notice period.')}
-${LI('(f) The full and final settlement of the employee&rsquo;s salary account is been done after 45 days of the employee&rsquo;s last working day of services. The company will provide full and final settlement only in the condition that the employee has served Maxvolt Energy Industries Limited. with the notice period mentioned in appointment letter and worked fruitfully during the notice been served and has facilitated in the smooth transition. Employee&rsquo;s last salary and other benefits will be provided once the employee has been issued clearance letter from HR &amp; Administration department, IT, Accounts and the Reporting D&eacute;partement.')}
-${LI('(g) You understand that you will be governed by the code of conduct laid down by Our company and if there is any breach of the same or non-conformance of contractual obligations or with the terms and conditions laid down in this employment letter, your service can be terminated without any notice; notwithstanding any other terms and conditions stipulated herein the company reserves the right to invoke other legal remedies as it deems fit to protect its legitimate interest.')}
-${LI('(h) You understand and agree that upon termination of your employment, your full and final settlement (if any) shall be done in accordance with the policies and procedures of Our Company and subject to your return of Confidential Information to Our Company as stated above.')}
-${H('10. Representation:')}
-${P('You represent that you are not subject to any covenants or restrictions as a result of any prior employment or association that would be violated by the execution or performance of this appointment letter/order. You agree to hold us harmless and indemnify the Company from and against all loss, cost and expense, including attorney&rsquo;s fees, incurred by the Company arising from, through or under any claims, by any third party that the execution and/or performance of this appointment constitutes a violation of any prior covenants and restrictions to which you may be a subject.')}
-${H('11. Restrictive Covenants:')}
-${P('In recognition of the fact that the company is engaged in a service providing business involving business relationships with its customers, the success of which business is due to continuation of such relationships, the Employee does hereby covenant and agrees as follows:')}
-${P('During the term of employment and for a period of Thirty-Six (36) months after termination of employment, the Employee shall not:')}
-<p style="font-weight:bold;text-decoration:underline;margin:14px 0 6px;">Non-Disclosure:</p>
-${LI('(i) Publicize, announce or otherwise trade upon the existence of a business relationship between the company and the Employee; Without affecting the generality of the foregoing, it is hereby informed to you that the following information is always strictly confidential and exclusive property of the Company:')}
-${LI('(j) Names and contact details (including telephone numbers, email id&rsquo;s, fax numbers, websites, postal address) of the Company&rsquo;s Client(s) and all employees / officers / directors / partners / associates of the said Client(s).')}
-${LI('(k) Names and contact details (including telephone numbers, email id&rsquo;s, fax numbers, websites, postal address) of any Client(s) of the Company&rsquo;s Client(s) and all employees / officers / directors / partners / associates of the said Client(s) of the Company&rsquo;s Client(s).')}
-${LI('(l) Any data / software / information / intellectual property provided by either the Company or the Company&rsquo;s Client(s) or a client of the Company&rsquo;s Client(s) or by any person(s) acting on behalf of the foregoing.')}
-${LI('(m) By accepting this Offer, you accept in unequivocal terms your acceptance of the rights of the Company in respect of the exclusive property mentioned herein above and request the Company to entrust the said property to you in good faith based upon the assurances of keeping the trust and never committing any breach of trust.')}
-${LI('(n) As part of the job, you will be given or handle or come in contact with different types of data and information. Unless specifically authorized to do so, any information or data will not be disclosed or shared or transferred to any person / organization or used in any way (other than as specifically authorized). It is to be clearly understood by you that all information handled by you will be considered as confidential unless specified otherwise in writing. Any violation of this clause will invite severe civil and criminal liabilities for which you will be solely responsible.')}
-${LI('(o) In case any breach of trust is committed in respect of any part of the aforesaid entrusted property (by misusing the same or by converting it to your or any third person&rsquo;s use or by doing any action that ill enable misappropriation or unauthorized use of the said Property by you or by any third person), such an act will amount to a criminal breach of trust as defined under section 405 of Indian Penal Code, 1860 (IPC) and as punishable under section 406 and 408 of IPC.')}
-${LI('(p) In case of any misuse / misappropriation / unauthorized disclosure / violation of confidentiality of any part or whole of the aforesaid property, the Company will also have a right to proceed against you under the relevant provisions of The Information Technology Act, 2000 and other laws as applicable from time to time.')}
-${LI('(q) Disclose, disseminate, publish, reproduce, copy or duplicate to any extent, any proprietary information belonging to the company and/or any client or customer of the company, or provide to any person, firm, corporation, or any other entity, such proprietary information or use of any proprietary information for his/her own or another&rsquo;s benefit, or allow any other person or entity to use such proprietary information;')}
-${LI('(r) Due to the proprietary nature of our products, all employees are expected to maintain the highest level of confidentiality and will be required to sign an agreement not to discuss or disclose any company information.')}
-${LI('(s) Your salary details are confidential; failure to do so will invite disciplinary action and may even result in the termination of your services.')}
-${LI('(t) All documents, plans, drawings, prints, trade secrets, technical information, reports, statements, correspondence etc., written or unwritten and also information and instructions that pass through you or come to your knowledge shall be treated as confidential. You shall not utilize them for your own use or disclose to other persons during or after your employment.')}
-${LI('(u) During the course of employment with the Company, you will acquire, gain, generate, gather and develop knowledge of and be given access to business information about products activities, know &ndash; how, methods or refinements and business plans and business secrets and other information concerning the products / business of the Company, hereinafter called the &ldquo;SECRETS&rdquo;. You will be liable for prosecution for damages for divulgence, sharing or parting any of such information during course of employment and on cessation for at least 3 years period.')}
-${LI('(v) While you are in employment of the company, you may be given or handed over company&rsquo;s property and / or equipment for official use and you shall take care of them including their upkeep. On cessation of employment with the Company, you shall return all documents, books, papers relating to the affairs of the Company, purchased with the Company&rsquo;s money, which may have come to you, and also any property of the Company in your possession.')}
-${LI('(w) It is a condition of your employment that you do not use, divulge or disclose to any person (and that includes a business of any sort) any confidential commercial or confidential technical information relating to the business, finances or affairs of the Company including but not limited to names of clients, client&rsquo;s projects, fee, commission and / or hourly rate information, reports, records, project memoranda, work notes, operating methods and procedures, software and computer technology and data generated in connection therewith, plans for future development and the like and any or all business records.')}
-${LI('(x) This restriction continues indefinitely after your employment has ended but does not apply to information you have to disclose in the course of your employment.')}
-${H('12. New Intellectual Property Rights:')}
-${P('You and we understand that during your employment with us, you may discover or create Intellectual Property. You therefore agree that Intellectual Property created by you during tenure of your employment belongs to Company and you hereby assign, without limitation, all those rights and interests to the Company.')}
-${P('You also agree and confirm that if you are involved in any way with the creation or improvement or discovery of Intellectual Property you will:')}
-${LI('(a) do your utmost to ensure that the Company acquires or retains those rights;')}
-${LI('(b) tell us reasonably soon after any such creation or discovery;')}
-${LI('(c) provide to us whatever full specification description text or drawings as are together necessary to enable the Intellectual Property to be registered or protected by the Company;')}
-${LI('(d) do whatever we consider to be necessary or desirable to enable the Intellectual Property to be transferred in the name of the Company or otherwise to secure ownership by the Company;')}
-${P('The provisions of this paragraph shall continue indefinitely after the termination of this contract in respect of Intellectual Property made whilst you were an employee of the Company and shall be binding upon you and your legal heirs and representatives.')}
-${H('13. Reasonableness:')}
-${P('You acknowledge that the covenants and restrictions contained in this appointment letter are fair and reasonable and are subject to separate negotiation.')}
-${H('14. Non-Solicitation')}
-${P('During your employment with Our Company and for a period of 3 (Three) months thereafter, either by yourself of through any person, directly or indirectly in your own capacity or in the capacity of a partner, proprietor, agent, advisor, representative or other constituents, whether on your own or jointly with others, engage in a business same as or similar to that of Our Company or do any of the following acts:')}
-${LI('(a) Induce, persuade, endeavor to induce, any person who was an employee of or any other affiliates of our Company, to leave the employment of, or cease to provide services to Our Company.')}
-${LI('(b) Accept into employment, or otherwise engage or use the services of any person, who is, on the date of the termination of his employment, or was at any time in the 6(six) months preceding such date, an employee or consultant of, or under contract of services to the Company.')}
-${LI('(c) approach, solicit or deal with, in competition with the Company or any Person, that at any time during the 6(six) months immediately preceding such date:')}
-<p style="margin:0 0 8px;padding-left:44px;">i. Was a customer, client, distributor, agent or supplier of the Company with whom he had personal contact on behalf of the Company</p>
-<p style="margin:0 0 8px;padding-left:44px;">ii. Was a customer, client, distributor, agent or supplier of the Company with whom employees reporting to him or under his direct control had personal contact on behalf of the Company, or</p>
-<p style="margin:0 0 10px;padding-left:44px;">iii. Was a person with whom the Company had business dealings (whether or not personally involving you).</p>
-${LI('(d) Carry on, engage in or be concerned or interested in, any business or activity which competes with the business and activities of Our Company and/or its affiliates.')}
-${P('This appointment is subject to the condition that you indemnify and also certify that all the information (like educational qualifications, work experience, salary drawn and all other information) supplied by you to company. to get an employment with company. is accurate and nothing has been given untrue. If it is later found that you had supplied inaccurate/ untrue information, then company. reserves the right to terminate you without any notice. Further, in such an event, you shall be responsible to pay company. for all financial expense and damage incurred by company. in your training and or dislocation of customer project, and direct, indirect and consequential costs. You shall also not claim any compensation from company. in the above circumstance.')}
-${P('This document will succeed all the earlier documents issued to you, if any, and the previous terms of employment agreed shall be treated null and void. If in case there is any policy updates then, a copy of that shall be available with HR department and can be demanded in written for the same by the employee.')}
-${P('The above terms and conditions are based on the company&rsquo;s policy, procedures and other rules currently applicable in India and are subject to amendments and adjustments from time to time. In all matter including those not specifically covered here such as traveling, retirement, etc. you will be governed by the rules of Our Company as shall be in force from time to time.')}
-${P('You are required to sign and submit a copy of this letter of appointment/employment as a token of your acceptance of our terms and conditions, failing which this letter of appointment will be treated as withdrawn.')}
-${P('The relieving / resignation acceptance letter from your previous organization has to be submitted on your joining Our Company, along with the following documents within 5 (five) days from the date of this letter:')}
-${docList}
-${P('We welcome you to our organization and look forward to your contribution to the growth of the organization and yourself.')}
-${P('Yours faithfully,')}
-${signBlock('Manager - HR')}
-<p style="margin:0 0 24px;">Date:</p>
-<p style="margin:0 0 4px;">I accept the offer on the terms and conditions as described in this letter</p>
-<p style="margin:0 0 2px;">Employee Name_________________________________</p>
-<p style="margin:0 0 2px;">Date:</p>
-<p style="margin:0 0 20px;">Signature:</p>
-<p style="text-align:center;font-weight:bold;">(Confidential)</p>`);
-        },
 
         confirmation: () => wrap(`
 <p style="text-align:center;font-weight:bold;font-size:17px;margin:0 0 22px;">Letter of Confirmation</p>
