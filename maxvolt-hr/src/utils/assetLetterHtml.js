@@ -4,6 +4,8 @@ import { buildLetterheadHtml, fitOnOnePage } from './letterhead';
 
 const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const TD = 'padding:3px 7px;border:1px solid #ccc;vertical-align:top;';
+// letters saved before a fix may hold list items as { text } objects
+const pointText = (p) => (Array.isArray(p) ? p.map(pointText).join('') : p && typeof p === 'object' ? pointText(p.text) : String(p ?? ''));
 const lines = (rows) => rows.map(([k, v]) => `<div><span style="color:#555">${esc(k)} – </span>${esc(v)}</div>`).join('');
 
 export function assetLetterBody(m, signature = null) {
@@ -18,7 +20,7 @@ export function assetLetterBody(m, signature = null) {
     </tr>`).join('');
   const guide = m.guidelines.map((g) => `
     <li style="font-weight:bold;margin-bottom:3px;break-inside:avoid;">${esc(g.title)}
-      <ul style="font-weight:normal;margin:1px 0 4px;padding-left:14px;">${g.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+      <ul style="font-weight:normal;margin:1px 0 4px;padding-left:14px;">${g.points.map((p) => `<li>${esc(pointText(p))}</li>`).join('')}</ul>
     </li>`).join('');
   return `
     <h1 style="font-size:20px;font-weight:bold;text-align:center;margin:0 0 6px;">${esc(m.title)}</h1>

@@ -18,6 +18,8 @@ const EXTRA_USE = {
   vehicle: 'Drive only with a valid licence, follow all traffic rules, and report any accident, challan or breakdown to the Administration Department immediately; fines for violations are the driver\'s responsibility.',
   sim: 'Use the connection for official purposes only; report a lost SIM immediately so that it can be blocked.',
 };
+// pdfmake rewrites list items in place ("x" -> { text: "x" }); letters saved after a PDF was built hold those objects
+export const pointText = (p) => (Array.isArray(p) ? p.map(pointText).join('') : p && typeof p === 'object' ? pointText(p.text) : String(p ?? ''));
 function guidelines(categories) {
   const use = ['Use the provided assets exclusively for work-related purposes.', 'Exercise caution to prevent damage or loss.'];
   for (const c of categories) if (EXTRA_USE[c] && !use.includes(EXTRA_USE[c])) use.push(EXTRA_USE[c]);
@@ -102,7 +104,7 @@ export async function buildPdf(model, withLetterhead, chrome) {
     ]);
   }
   const half = Math.ceil(model.guidelines.length / 2);
-  const gl = (g, i) => ({ stack: [{ text: `${i + 1}. ${g.title}`, bold: true, margin: [0, 2, 0, 0.5] }, { ul: g.points, margin: [8, 0, 0, 1] }] });
+  const gl = (g, i) => ({ stack: [{ text: `${i + 1}. ${g.title}`, bold: true, margin: [0, 2, 0, 0.5] }, { ul: g.points.map(pointText), margin: [8, 0, 0, 1] }] });
   const stampNode = stamp ? [{ image: 'stamp', width: 40, opacity: 0.85, margin: [0, -1, 0, 0] }] : [];
   const sig = chrome.signature?.data_url;
   const content = [
