@@ -11472,6 +11472,18 @@ router.post('/:name', async (req, res) => {
         } catch (e) { console.warn('Attendance update on regularisation approval failed:', e.message); }
       }
 
+      // Who acted and when, per stage, for the approval trail in the export. Older requests have
+      // only the timestamps (no actor), so the export leaves the "by" column blank for them.
+      const actAt = new Date().toISOString();
+      const actName = cu.full_name || cu.email || '';
+      const stamp = (stage) => {
+        update[`${stage}_action`] = action; update[`${stage}_action_at`] = actAt;
+        update[`${stage}_action_by`] = cu.id; update[`${stage}_action_by_name`] = actName;
+        update.approval_history = [...(reg.approval_history || []), { stage, action, by: cu.id, by_name: actName, at: actAt, comment }];
+      };
+      if (isTeamManager && ['approve', 'reject', 'send_back'].includes(action)) stamp('manager');
+      else if ((isFullApprover || isManagementInHierarchy) && ['approve', 'reject'].includes(action)) stamp('hr');
+
       if (isTeamManager) {
         if (action === 'approve') {
           newStatus = 'manager_approved';

@@ -3,9 +3,47 @@ import { all } from '../db.js';
 import { sheetWithTitle, table, section, label, fmtD } from './misReport.js';
 
 const d10 = (v) => (v ? String(v).slice(0, 10) : '');
-const pj = (rows) => rows.map(r => { try { return { ...JSON.parse(r.data), id: r.id, _created: r.created_at ? String(r.created_at).slice(0, 10) : '' }; } catch { return null; } }).filter(Boolean);
+const pj = (rows) => rows.map(r => { try { return { ...JSON.parse(r.data), id: r.id, _created: r.created_at ? String(r.created_at).slice(0, 10) : '', _created_ts: r.created_at || '' }; } catch { return null; } }).filter(Boolean);
 const t12 = (v) => { if (!v) return ''; const s = String(v); const m = s.match(/(\d{1,2}):(\d{2})/); if (!m) return s; const h = +m[1]; return `${h % 12 || 12}:${m[2]} ${h >= 12 ? 'PM' : 'AM'}`; };
 const gapDays = (a, b) => { const x = Date.parse(d10(a)), y = Date.parse(d10(b)); return Number.isFinite(x) && Number.isFinite(y) ? Math.max(0, Math.round((y - x) / 86400000)) + 1 : 1; };
+
+// A stored instant (ISO string, or Postgres CURRENT_TIMESTAMP::TEXT which is UTC, e.g. "2026-12-07 04:30:12.1+00") as
+// "07-12-2026 10:00 AM" in India time. A bare date (no time part) is shown as the date only.
+const istMs = (v) => {
+  if (!v) return NaN;
+  if (v instanceof Date) return v.getTime();
+  let s = String(v).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return NaN;
+  s = s.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00');
+  if (!/(Z|[+-]\d{2}:?\d{2})$/.test(s)) s += 'Z';
+  return Date.parse(s);
+};
+const fmtIST = (v) => {
+  const ms = istMs(v);
+  if (!Number.isFinite(ms)) return v && /^\d{4}-\d{2}-\d{2}/.test(String(v)) ? fmtD(v) : '';
+  const d = new Date(ms + 5.5 * 3600000);
+  const p2 = (n) => String(n).padStart(2, '0'); const h = d.getUTCHours();
+  return `${p2(d.getUTCDate())}-${p2(d.getUTCMonth() + 1)}-${d.getUTCFullYear()} ${p2(h % 12 || 12)}:${p2(d.getUTCMinutes())} ${h >= 12 ? 'PM' : 'AM'}`;
+};
+const FINAL = { pending: 'Pending with manager', manager_approved: 'Pending with HR', completed: 'Approved', approved: 'Approved', rejected: 'Rejected', sent_back: 'Sent back to employee', cancelled: 'Cancelled' };
+const ACTION = { approve: 'Approved', reject: 'Rejected', send_back: 'Sent back' };
+// The approval trail of one request, one entry per stage. Requests acted on since the trail was added carry
+// <stage>_action / _action_at / _action_by_name. Older ones only have the times the old code saved
+// (manager_approved_at, hr_approved_at, rejected_at) and which comment field it wrote, so "by" stays blank for them.
+function stageTrail(r, stage, emp) {
+  const has = (k) => Object.prototype.hasOwnProperty.call(r, k);
+  const comment = r[`${stage}_comment`] || '';
+  if (r[`${stage}_action_at`]) {
+    const by = r[`${stage}_action_by`];
+    return { action: ACTION[r[`${stage}_action`]] || label(r[`${stage}_action`]), at: r[`${stage}_action_at`], by: (by && emp.byUser[by]?.display_name) || r[`${stage}_action_by_name`] || '', comment };
+  }
+  if (r[`${stage}_approved_at`]) return { action: 'Approved', at: r[`${stage}_approved_at`], by: '', comment };
+  const rejectedHere = r.status === 'rejected' && (stage === 'hr' ? has('hr_comment') : (has('manager_comment') && !has('hr_comment')));
+  if (rejectedHere) return { action: 'Rejected', at: r.rejected_at || '', by: '', comment };
+  if (stage === 'manager' && r.status === 'sent_back' && has('manager_comment')) return { action: 'Sent back', at: '', by: '', comment };
+  return { action: '', at: '', by: '', comment };
+}
+const historyText = (r) => (r.approval_history || []).map(h => `${fmtIST(h.at)} ${h.stage === 'hr' ? 'HR' : 'Manager'} ${(ACTION[h.action] || h.action).toLowerCase()}${h.by_name ? ' by ' + h.by_name : ''}${h.comment ? ' (' + h.comment + ')' : ''}`).join('; ');
 
 async function people() {
   const emps = pj(await all("SELECT id, data, created_at FROM entities WHERE type='Employee'"));
@@ -24,13 +62,19 @@ export async function buildRegularisationWorkbook({ from, to, department, status
   const wb = new ExcelJS.Workbook(); wb.creator = 'Maxvolt One';
   const sub = `Attendance dates ${fmtD(from)} to ${fmtD(to)}  |  ${department && department !== 'all' ? 'Department: ' + department : 'Entire company'}${status && status !== 'all' ? '  |  Status: ' + label(status) : ''}`;
   const ws = common(wb, 'Regularisation requests', sub);
-  table(ws, ['Code', 'Employee', 'Department', 'Attendance date', 'Applied on', 'Reason category', 'Reason', 'Was (status / in / out)', 'Requested in', 'Requested out', 'Status', 'Manager decision', 'HR decision', 'Days to decide'],
+  const who = { byUser: emp };
+  table(ws, ['Code', 'Employee', 'Department', 'Attendance date', 'Raised on (IST)', 'Reason category', 'Reason', 'Was (status / in / out)', 'Requested in', 'Requested out',
+    'Manager action', 'Manager action on (IST)', 'Manager action by', 'Manager remarks', 'HR action', 'HR action on (IST)', 'HR action by', 'HR remarks',
+    'Final status', 'Days to decide', 'Full trail'],
     rows.sort((a, b) => d10(b.attendance_date).localeCompare(d10(a.attendance_date))).map(r => {
-      const last = r.hr_approved_at || r.manager_approved_at || r.rejected_at;
-      return [r.e.employee_code || '', r.e.display_name || r.employee_name || '', r.e.department || '', fmtD(r.attendance_date || r.date), fmtD(r.created_at || r._created), label(r.reason_category), r.reason || '',
-        `${label(r.existing_status || 'absent')} ${t12(r.existing_check_in)}–${t12(r.existing_check_out)}`.trim(), t12(r.requested_check_in), t12(r.requested_check_out), label(r.status),
-        r.manager_approved_at ? `${fmtD(r.manager_approved_at)}${r.manager_comment ? ' — ' + r.manager_comment : ''}` : '', r.hr_approved_at ? `${fmtD(r.hr_approved_at)}${r.hr_comment ? ' — ' + r.hr_comment : ''}` : (r.rejected_at ? `Rejected ${fmtD(r.rejected_at)}` : ''), last ? gapDays(r.created_at || r._created, last) - 1 : ''];
-    }), [12, 24, 18, 14, 12, 18, 34, 28, 12, 12, 18, 30, 30, 10]);
+      const m = stageTrail(r, 'manager', who), h = stageTrail(r, 'hr', who);
+      const raised = r._created_ts || r.created_at;
+      const last = ['completed', 'rejected'].includes(r.status) ? (h.at || m.at) : '';
+      return [r.e.employee_code || '', r.e.display_name || r.employee_name || '', r.e.department || '', fmtD(r.attendance_date || r.date), fmtIST(raised), label(r.reason_category), r.reason || '',
+        `${label(r.existing_status || 'absent')} ${t12(r.existing_check_in)}–${t12(r.existing_check_out)}`.trim(), t12(r.requested_check_in), t12(r.requested_check_out),
+        m.action, fmtIST(m.at), m.by, m.comment, h.action, fmtIST(h.at), h.by, h.comment,
+        FINAL[r.status] || label(r.status), last ? gapDays(raised, last) - 1 : '', historyText(r)];
+    }), [12, 24, 18, 14, 20, 18, 34, 28, 12, 12, 14, 20, 22, 30, 14, 20, 22, 30, 16, 10, 60]);
 
   const ws2 = common(wb, 'Summary', sub);
   const by = (f) => { const m = {}; for (const r of rows) { const k = f(r); m[k] = (m[k] || 0) + 1; } return Object.entries(m).sort((a, b) => b[1] - a[1]); };
