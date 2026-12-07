@@ -23,6 +23,7 @@ import { overtimeForDay, workedFromPunches, otAmount } from '../utils/overtime.j
 import { resolveSigner, signatoryNode, signatoryHtml, parseSignatoryBlock } from '../utils/signatory.js';
 import { listSignatories } from '../utils/signatoryStore.js';
 import { computeOfferSalary as offerSalaryRules } from '../utils/offerSalary.js';
+import { bonusFor } from '../utils/salaryStructure.js';
 import { buildOfferLetterDoc } from '../utils/offerLetterDoc.js';
 import { offerOverrides, addDays, isInternship } from '../utils/offerRules.js';
 import { buildInternshipLetterDoc } from '../utils/internshipLetterDoc.js';
@@ -414,18 +415,7 @@ function letterSealNode() {
 /* ── Shared: derive Bonus/VPP per policy — same tiers used everywhere a
    salary structure is built (Salary Structure page, offer letter, HR
    letters). Kept as the one place this table lives. ── */
-function calcBonusVPP(annualCTC, basicAnnual) {
-  if (annualCTC <= 1000000) {
-    return { amount: Math.round(basicAnnual * 0.0833 / 12), type: 'Bonus (8.33% of Basic)' };
-  }
-  let vppPct;
-  if (annualCTC <= 1500000) vppPct = 0.05;
-  else if (annualCTC <= 2000000) vppPct = 0.08;
-  else if (annualCTC <= 2500000) vppPct = 0.12;
-  else vppPct = 0.15;
-  const slab = annualCTC <= 1500000 ? '10-15L' : annualCTC <= 2000000 ? '15-20L' : annualCTC <= 2500000 ? '20-25L' : '25L+';
-  return { amount: Math.round(annualCTC * vppPct / 12), type: `VPP (${Math.round(vppPct * 100)}% of CTC – ${slab} slab)` };
-}
+// Bonus up to ₹10L, else VPP as a share of the gross by CTC slab — see bonusFor in utils/salaryStructure.js.
 
 /* ── Shared: derive a full monthly salary structure from an annual CTC.
    Basic = 50% of CTC, HRA = 40% of Basic, Conveyance = balance to close
@@ -443,9 +433,6 @@ function calcSalaryBreakdown(annualCTC, medicalContribution = 0, ceilings = {}) 
   const hraAnnual = basicAnnual * 0.4;
   const basicM = basicAnnual / 12;
 
-  const bonus = calcBonusVPP(annualCTC, basicAnnual);
-  const bonusAnnual = bonus.amount * 12;
-
   const pfBase = Math.min(basicM, PF_CEILING);
   const employeePF = Math.round(pfBase * 0.12);
   const employerPF = Math.round(pfBase * 0.13);
@@ -453,6 +440,9 @@ function calcSalaryBreakdown(annualCTC, medicalContribution = 0, ceilings = {}) 
   const isESIApplicable = basicM <= ESI_CEILING_MONTHLY;
   const employeeESI = isESIApplicable ? Math.round(basicM * 0.0075) : 0;
   const employerESI = isESIApplicable ? Math.round(basicM * 0.0325) : 0;
+
+  const bonus = bonusFor(annualCTC, employerPF + employerESI + medicalContribution);
+  const bonusAnnual = bonus.amount * 12;
 
   const totalContribAnnual = (employerPF * 12) + (employerESI * 12) + bonusAnnual + (medicalContribution * 12);
   const grossAnnual = annualCTC - totalContribAnnual;
@@ -12318,8 +12308,14 @@ router.post('/:name', async (req, res) => {
                 <li>Last 3 months' salary slips</li>
                 <li>Last 6 months' bank statements</li>
                 <li>Aadhaar Card</li>
+                <li>PAN Card (a clear photo)</li>
                 <li>Your expected/confirmed date of joining</li>
                 <li>Whether you currently hold any other offer</li>
+              </ul>
+              <p>If you have them, please also upload <strong>(optional)</strong>:</p>
+              <ul>
+                <li>Your previous offer letter</li>
+                <li>Your previous appraisal letter</li>
               </ul>
               <p style="background:#fff7ed;border-left:4px solid #ea580c;padding:10px 12px;"><strong>You can upload more than one file under each item.</strong> For example, a separate PDF for each month’s salary slip or bank statement, and two photos for the Aadhaar card (front and back). PDF, JPG and PNG files are accepted.</p>
               <div style="text-align:center;margin:24px 0;">

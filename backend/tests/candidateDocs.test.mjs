@@ -27,4 +27,14 @@ t('the HR mail lists what arrived and what is still missing, with typed text esc
   assert.equal(m.subject, 'Documents submitted: Ravi <b> (2 files)');
   assert.ok(m.html.includes('2 new') && m.html.includes('Not received') && m.html.includes('2027-01-04') && m.html.includes('https://app/OfferLetters') && !m.html.includes('Ravi <b>') && !m.html.includes('<a>.pdf'));
 });
+await t('the PAN card is required; previous offer and appraisal letters count only if sent', () => {
+  const ok = { status: 'verified', files: [f('x')] };
+  const required = { aadhaar_card: ok, salary_slips: ok, bank_statements: ok };
+  assert.equal(D.deriveDocCollectionStatus(required), 'partially_submitted', 'no PAN card yet');
+  assert.equal(D.deriveDocCollectionStatus({ ...required, pan_card: ok }), 'verified', 'optional letters not sent');
+  assert.equal(D.deriveDocCollectionStatus({ ...required, pan_card: ok, previous_offer_letter: { status: 'submitted', files: [f('o')] } }), 'partially_submitted', 'a sent letter must be checked');
+  assert.equal(D.deriveDocCollectionStatus({ ...required, pan_card: ok, previous_appraisal_letter: ok }), 'verified');
+  assert.equal(D.deriveDocCollectionStatus({}), 'pending');
+  assert.ok(D.mergeSubmission({}, { previous_offer_letter: { files: [f('offer')] } }, 'now').documents.previous_offer_letter.status === 'submitted');
+});
 console.log(`\n${n} passed`);

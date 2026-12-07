@@ -23,19 +23,16 @@ let ESI_CEILING_MONTHLY = 21000;
 
 const fmt = (val) => (val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 });
 
-// Bonus/VPP calculation as per policy
-function calcBonus(annualCTC, basicAnnual) {
+// Bonus/VPP as per policy: Bonus 8.33% of Basic up to ₹10L CTC; above it VPP as a share of the GROSS salary by CTC slab
+// (10-15L 5%, 15-20L 8%, 20-25L 12%, 25L+ 15%). VPP is part of the CTC, so Gross = CTC/12 − other contributions − VPP and
+// VPP = pct × Gross gives VPP = pct × (CTC/12 − other contributions) / (1 + pct). Same rule as backend/utils/salaryStructure.js.
+function calcBonus(annualCTC, basicAnnual, otherContribMonthly = 0) {
   if (annualCTC <= 1000000) {
     return { amount: Math.round(basicAnnual * 0.0833 / 12), type: 'Bonus (8.33% of Basic)' };
   }
-  let vppPct = 0;
-  if (annualCTC <= 1500000) vppPct = 0.05;
-  else if (annualCTC <= 2000000) vppPct = 0.08;
-  else if (annualCTC <= 2500000) vppPct = 0.12;
-  else if (annualCTC <= 3000000) vppPct = 0.15;
-  else vppPct = 0.15;
-  const slab = annualCTC <= 1500000 ? '10-15L' : annualCTC <= 2000000 ? '15-20L' : annualCTC <= 2500000 ? '20-25L' : '25-30L';
-  return { amount: Math.round(annualCTC * vppPct / 12), type: `VPP (${Math.round(vppPct * 100)}% of CTC – ${slab} slab)` };
+  const vppPct = annualCTC <= 1500000 ? 0.05 : annualCTC <= 2000000 ? 0.08 : annualCTC <= 2500000 ? 0.12 : 0.15;
+  const slab = annualCTC <= 1500000 ? '10-15L' : annualCTC <= 2000000 ? '15-20L' : annualCTC <= 2500000 ? '20-25L' : '25L+';
+  return { amount: Math.round(vppPct * (annualCTC / 12 - otherContribMonthly) / (1 + vppPct)), type: `VPP (${Math.round(vppPct * 100)}% of Gross – ${slab} slab)` };
 }
 
 // Salary structure:
@@ -51,9 +48,6 @@ function calcStructure(annualCTC, medicalContribution = 0) {
   const hraAnnual = basicAnnual * 0.4;
   const basicM = basicAnnual / 12;
 
-  const bonus = calcBonus(annualCTC, basicAnnual);
-  const bonusAnnual = bonus.amount * 12;
-
   // PF: 12% on min(basic, ₹25,000) — applicable to ALL employees
   const pfBase = Math.min(basicM, PF_CEILING);
   const employeePF = Math.round(pfBase * 0.12);
@@ -65,6 +59,8 @@ function calcStructure(annualCTC, medicalContribution = 0) {
   const employerESI = isESIApplicable ? Math.round(basicM * 0.0325) : 0;
 
   const medContribM = medicalContribution;
+  const bonus = calcBonus(annualCTC, basicAnnual, employerPF + employerESI + medContribM);
+  const bonusAnnual = bonus.amount * 12;
   const totalContribAnnual = (employerPF * 12) + (employerESI * 12) + bonusAnnual + (medContribM * 12);
   const grossAnnual = annualCTC - totalContribAnnual;
   const grossM = grossAnnual / 12;

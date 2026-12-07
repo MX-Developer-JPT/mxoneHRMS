@@ -1,9 +1,13 @@
 // The documents a candidate sends before the offer (pure). Every item takes several files — a PDF per month, the two
 // sides of the Aadhaar card — stored as documents.<key>.files. Older records hold one Aadhaar file as file_url.
+// `optional` items are sent only if the candidate has them; one that was sent must still be verified.
 export const CANDIDATE_DOC_TYPES = [
   { key: 'aadhaar_card', label: 'Aadhaar Card', hint: 'Front and back: two photos, or one PDF with both sides' },
+  { key: 'pan_card', label: 'PAN Card', hint: 'A clear photo of the PAN card' },
   { key: 'salary_slips', label: "Last 3 Months' Salary Slips", hint: 'For example 3 PDFs, one for each month' },
   { key: 'bank_statements', label: "Last 6 Months' Bank Statements", hint: 'One file for all months, or a separate file for each month' },
+  { key: 'previous_offer_letter', label: 'Previous Offer Letter', hint: 'Optional: only if you have one', optional: true },
+  { key: 'previous_appraisal_letter', label: 'Previous Appraisal Letter', hint: 'Optional: only if you have one', optional: true },
 ];
 export const MAX_FILES = 20;
 
@@ -17,9 +21,11 @@ export function filesOf(d) {
   return list.filter((f) => safeUrl(f?.file_url)).map((f) => ({ file_url: f.file_url, filename: String(f.filename || '').slice(0, 160) }));
 }
 
-// 'verified' only once every item is verified
+// 'verified' only once every required item is verified, and every optional item that was sent
 export function deriveDocCollectionStatus(documents) {
-  const statuses = CANDIDATE_DOC_TYPES.map((t) => documents?.[t.key]?.status || 'pending');
+  const statuses = CANDIDATE_DOC_TYPES
+    .filter((t) => !t.optional || (documents?.[t.key]?.status || 'pending') !== 'pending')
+    .map((t) => documents?.[t.key]?.status || 'pending');
   if (statuses.every((s) => s === 'verified')) return 'verified';
   if (statuses.some((s) => s === 'rejected')) return 'rejected';
   if (statuses.every((s) => s === 'pending')) return 'pending';
@@ -57,7 +63,7 @@ export function submissionMail(c, added, appBase) {
   const cell = (v, extra = '') => `<td style="padding:7px 10px;border:1px solid #e5e7eb;vertical-align:top;${extra}">${v}</td>`;
   const rows = CANDIDATE_DOC_TYPES.map((t) => {
     const d = c.documents?.[t.key] || {}, now = added.find((a) => a.key === t.key)?.files || [], total = filesOf(d).length;
-    return `<tr>${cell(`<b>${esc(t.label)}</b>`)}${cell(now.length ? `${now.length} new: ${now.map((f) => esc(f.filename || 'file')).join(', ')}` : 'Nothing new')}${cell(`${total} file(s) · ${STATE[d.status] || STATE.pending}`)}</tr>`;
+    return `<tr>${cell(`<b>${esc(t.label)}</b>${t.optional ? ' (optional)' : ''}`)}${cell(now.length ? `${now.length} new: ${now.map((f) => esc(f.filename || 'file')).join(', ')}` : 'Nothing new')}${cell(`${total} file(s) · ${STATE[d.status] || STATE.pending}`)}</tr>`;
   }).join('');
   const other = c.has_other_offer ? `Yes — ${esc(c.other_offer_details?.company_name)}, CTC ₹${esc(c.other_offer_details?.offered_ctc)}${c.other_offer_details?.joining_date ? `, joining ${esc(c.other_offer_details.joining_date)}` : ''}` : 'No';
   const count = added.reduce((n, a) => n + a.files.length, 0);

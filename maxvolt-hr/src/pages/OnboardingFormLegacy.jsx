@@ -120,6 +120,7 @@ export default function OnboardingForm() {
       const docs = res?.data?.documents || {};
       setCarriedOverDocs({
         ...(docs.aadhaar_card ? { aadhar: docs.aadhaar_card } : {}),
+        ...(docs.pan_card ? { pan: docs.pan_card } : {}),
         ...(docs.salary_slips ? { prev_payslips: docs.salary_slips } : {}),
         ...(docs.bank_statements ? { bank_statements: docs.bank_statements } : {}),
       });

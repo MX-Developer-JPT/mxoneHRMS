@@ -43,10 +43,14 @@ const STATUS_CONFIG = {
   interview_done: { label: 'Interviewed',  color: 'bg-purple-100 text-purple-800',  icon: Clock },
 };
 
+// the same list as backend/utils/candidateDocs.js
 const CANDIDATE_DOC_TYPES = [
   { key: 'aadhaar_card', label: 'Aadhaar Card' },
+  { key: 'pan_card', label: 'PAN Card' },
   { key: 'salary_slips', label: "Last 3 Months' Salary Slips" },
   { key: 'bank_statements', label: "Last 6 Months' Bank Statements" },
+  { key: 'previous_offer_letter', label: 'Previous Offer Letter', optional: true },
+  { key: 'previous_appraisal_letter', label: 'Previous Appraisal Letter', optional: true },
 ];
 const DOC_STATUS_CONFIG = {
   pending:    { label: 'Pending',    color: 'bg-gray-100 text-gray-600',   icon: Clock },
@@ -86,18 +90,19 @@ function CandidateDocReviewDialog({ candidate, onClose, onRefresh, onRemind, rem
   return (
     <div className="space-y-3">
       <p className="text-sm text-gray-500">
-        Review each mandatory document for <strong>{candidate.full_name}</strong>. All three must be verified before the offer letter can be sent.
+        Review the documents of <strong>{candidate.full_name}</strong>. Every required document, and any optional one the candidate sent, must be verified before the offer letter can be sent.
       </p>
       {CANDIDATE_DOC_TYPES.map(t => {
         const d = docs[t.key] || { status: 'pending' };
-        const sc = DOC_STATUS_CONFIG[d.status] || DOC_STATUS_CONFIG.pending;
+        const notSentOptional = t.optional && (!d.status || d.status === 'pending');
+        const sc = notSentOptional ? { ...DOC_STATUS_CONFIG.pending, label: 'Optional' } : DOC_STATUS_CONFIG[d.status] || DOC_STATUS_CONFIG.pending;
         const StatusIcon = sc.icon;
         const files = Array.isArray(d.files) ? d.files : (d.file_url ? [{ file_url: d.file_url, filename: d.filename }] : []);
         return (
           <div key={t.key} className="border rounded-lg p-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div>
-                <p className="font-medium text-sm">{t.label}</p>
+                <p className="font-medium text-sm">{t.label}{t.optional && <span className="ml-1 text-xs font-normal text-gray-500">(optional, only if the candidate has it)</span>}</p>
                 {files.length > 0 ? (
                   <div className="flex flex-wrap gap-2 mt-1">
                     {files.map((f, i) => (

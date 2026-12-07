@@ -1,7 +1,9 @@
 // Salary structure of an offer from an annual CTC (pure). Defaults match the organisation's Salary Structure rules:
 // Basic 50% of CTC, HRA 40% of Basic, Conveyance = balance, PF on Basic up to the wage ceiling, ESI when Basic is within
-// the ESI ceiling, Bonus 8.33% of Basic up to ₹10L else VPP by slab. HR may fix components; whatever is left goes into one
-// balancing component, so that Gross × 12 + Contributions × 12 is always exactly the CTC.
+// the ESI ceiling, Bonus 8.33% of Basic up to ₹10L else VPP by slab on the Gross. HR may fix components; whatever is left
+// goes into one balancing component, so that Gross × 12 + Contributions × 12 is always exactly the CTC.
+import { bonusFor, vppSlab } from './salaryStructure.js';
+
 export const ESI_CEILING = 21000;
 export const GRATUITY_RATE = 0.0481;   // 15/26 of a month's Basic per year
 
@@ -25,12 +27,11 @@ export function computeOfferSalary(annualCTC, medicalContribution = 0, overrides
   const esiEmpM = isESI ? Math.round(basicM * 0.0075) : 0;
   const esiEmployerM = isESI ? Math.round(basicM * 0.0325) : 0;
   const medicalM = money(medicalContribution);
-  let bonusM, bonusType;
-  const isVpp = ctc > 1000000;
-  if (!isVpp) { bonusM = Math.round(basicM * 0.0833); bonusType = 'Bonus (8.33% of Basic)'; }
-  else { const vp = ctc <= 1500000 ? 0.05 : ctc <= 2000000 ? 0.08 : ctc <= 2500000 ? 0.12 : 0.15; bonusM = Math.round(ctc * vp / 12); bonusType = `VPP (${Math.round(vp * 100)}% of CTC)`; }
-  if (given(o.bonus)) { bonusM = money(o.bonus); bonusType = isVpp ? 'VPP' : 'Bonus'; }
   const gratuityM = o.gratuity ? Math.round(basicM * GRATUITY_RATE) : 0;
+  const isVpp = !!vppSlab(ctc);
+  // up to ₹10L a Bonus of 8.33% of Basic; above it VPP as a share of the gross, by CTC slab (the Salary Structure rule)
+  let { amount: bonusM, type: bonusType } = bonusFor(ctc, pfEmployerM + esiEmployerM + medicalM + gratuityM, basicM);
+  if (given(o.bonus)) { bonusM = money(o.bonus); bonusType = isVpp ? 'VPP' : 'Bonus'; }
   const contribM = pfEmployerM + esiEmployerM + bonusM + medicalM + gratuityM;
 
   const convFixed = Number(o.conveyance) > 0 || o.conveyance === 0 || o.conveyance === '0';

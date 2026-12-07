@@ -319,7 +319,7 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
             <p className="text-xs text-gray-600 flex-1 min-w-[16rem]">
               {candidate?.doc_collection_sent_at
                 ? <>Last requested on {serverDate(candidate.doc_collection_sent_at, true)} · <b className="capitalize">{String(candidate.doc_collection_status || 'pending').replace(/_/g, ' ')}</b>. {verified ? 'All documents are verified.' : 'Check them with “Review Documents” on the candidate’s row.'}</>
-                : <>Emails the candidate a secure link to send salary slips, bank statements and Aadhaar. The HR addresses set in the Admin Panel are copied. Only the name, email and contact number are needed.</>}
+                : <>Emails the candidate a secure link to send salary slips, bank statements, Aadhaar and a PAN card photo (and, if they have them, their previous offer and appraisal letters). The HR addresses set in the Admin Panel are copied. Only the name, email and contact number are needed.</>}
             </p>
             {!verified && (
               <Button type="button" size="sm" variant="outline" onClick={requestDocuments} disabled={!!busy || joined || !canRequest} className="border-indigo-300 text-indigo-700 hover:bg-indigo-50">

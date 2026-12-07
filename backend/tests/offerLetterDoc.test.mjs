@@ -67,7 +67,10 @@ await t('a letter from capitals reads normally, and above 10 lakh the row is VPP
   const [one, two] = await read({ ...offer, designation: 'SR TERRITORY MANAGER', department: 'SALES', location: 'NOIDA', annualCTC: 1020000, sal: computeOfferSalary(1020000, 599) });
   has(one, 'position of Sr Territory Manager in the Sales Department in Noida location'); has(two, 'Sr Territory Manager'); has(two, 'VPP');
   assert.ok(!two.text.includes('Bonus') && !`${one.text}${two.text}`.includes('SALES'));
-  assert.equal(computeOfferSalary(1020000).bonus_monthly, 4250);
+  // VPP is 5% of the gross: (85,000 − 3,250 employer PF) / 1.05 × 5% = 3,893, and the gross 77,857 × 5% ≈ 3,893
+  const v = computeOfferSalary(1020000);
+  assert.equal(v.bonus_monthly, 3893); assert.equal(v.gross_monthly, 77857);
+  assert.ok(Math.abs(v.bonus_monthly - v.gross_monthly * 0.05) < 1);
   const [, atLimit] = await read({ ...offer, annualCTC: 1000000, sal: computeOfferSalary(1000000) });
   has(atLimit, 'Bonus'); assert.ok(!atLimit.text.includes('VPP'));
 });

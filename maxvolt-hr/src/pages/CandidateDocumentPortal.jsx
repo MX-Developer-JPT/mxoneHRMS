@@ -9,11 +9,14 @@ import {
   CheckCircle2, Loader2, FileText, AlertCircle, Upload, Clock, XCircle, ShieldCheck, RotateCcw,
 } from 'lucide-react';
 
-// every item takes several files
+// every item takes several files; the same list as backend/utils/candidateDocs.js
 const DOC_TYPES = [
   { key: 'aadhaar_card', label: 'Aadhaar Card', hint: 'Upload both sides: two photos (front and back), or one PDF with both.' },
+  { key: 'pan_card', label: 'PAN Card', hint: 'Upload a clear photo of your PAN card.' },
   { key: 'salary_slips', label: "Last 3 Months' Salary Slips", hint: 'You can select several files, for example 3 PDFs, one for each month.' },
   { key: 'bank_statements', label: "Last 6 Months' Bank Statements", hint: 'One file for all 6 months, or several files, one for each month.' },
+  { key: 'previous_offer_letter', label: 'Previous Offer Letter', hint: 'Only if you have one: the offer letter from your current or last employer.', optional: true },
+  { key: 'previous_appraisal_letter', label: 'Previous Appraisal Letter', hint: 'Only if you have one: your latest appraisal or increment letter.', optional: true },
 ];
 const MAX_FILES = 20;
 const filesOf = (d) => (d?.files?.length ? d.files : d?.file_url ? [{ file_url: d.file_url, filename: d.filename }] : []);
@@ -166,7 +169,7 @@ export default function CandidateDocumentPortal() {
 
         {DOC_TYPES.map(t => {
           const d = docs[t.key] || {};
-          const sc = STATUS_CONFIG[d.status] || STATUS_CONFIG.pending;
+          const sc = t.optional && (!d.status || d.status === 'pending') ? { ...STATUS_CONFIG.pending, label: 'Optional' } : STATUS_CONFIG[d.status] || STATUS_CONFIG.pending;
           const StatusIcon = sc.icon;
           const canUpload = d.status !== 'verified';
           const newFiles = pending[t.key]?.files || [];
@@ -174,7 +177,7 @@ export default function CandidateDocumentPortal() {
           return (
             <div key={t.key} className="bg-white rounded-2xl shadow-sm border p-6">
               <div className="flex items-center justify-between gap-3 mb-1">
-                <h3 className="font-semibold text-gray-900">{t.label}</h3>
+                <h3 className="font-semibold text-gray-900">{t.label} <span className={`ml-1 text-xs font-normal ${t.optional ? 'text-gray-500' : 'text-red-600'}`}>{t.optional ? '(optional)' : '*'}</span></h3>
                 <span className={`inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full ${sc.color}`}>
                   <StatusIcon className="w-3.5 h-3.5" /> {sc.label}
                 </span>
