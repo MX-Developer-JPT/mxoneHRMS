@@ -419,7 +419,7 @@ export default function OfferLetters() {
                             </div>
                             <div className="flex items-center gap-1.5">
                               <FileText className="w-3 h-3 text-gray-400" />
-                              <span>{terms.annual_ctc ? <>CTC: <strong>₹{fmt(terms.annual_ctc)}/yr</strong></> : terms.expected_ctc ? <>Expected CTC: <strong>₹{fmt(terms.expected_ctc)}/yr</strong></> : <>CTC: <strong>Not entered</strong></>}</span>
+                              <span>{terms.internship ? <>Internship · stipend: <strong>{terms.stipend ? `₹${fmt(terms.stipend)}/month` : 'Not entered'}</strong></> : terms.annual_ctc ? <>CTC: <strong>₹{fmt(terms.annual_ctc)}/yr</strong></> : terms.expected_ctc ? <>Expected CTC: <strong>₹{fmt(terms.expected_ctc)}/yr</strong></> : <>CTC: <strong>Not entered</strong></>}</span>
                             </div>
                           </div>
 

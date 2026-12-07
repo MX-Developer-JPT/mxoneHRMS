@@ -35,8 +35,13 @@ export const SOURCE_LABEL = { direct: 'Direct', mrf: 'MRF', recruitment: 'Recrui
 export const cleanAttachments = (list) => (Array.isArray(list) ? list : []).map((a) => ({ url: clean(a?.url, 600), name: clean(a?.name, 120) || 'Attachment' }))
   .filter((a) => /\/api\/upload\/file\/[0-9a-f-]{36}(\.[A-Za-z0-9]{1,8})?$/.test(a.url)).slice(0, MAX_ATTACHMENTS);
 
-const TEXT_FIELDS = { salutation: 6, full_name: 100, email: 160, phone: 20, current_address: 400, department: 100, designation: 120, employment_type: 40, location: 160, reporting_manager_id: 60, reporting_to: 120, joining_date: 10, issue_date: 10, working_schedule: 200, benefits: 2000, variable_pay: 600, other_terms: 3000, special_clauses: 3000, notes: 1000, signatory_id: 60, recipient_email: 160 };
-const NUMBER_FIELDS = ['annual_ctc', 'probation_months', 'notice_period_days', 'offer_valid_days', 'medical_contribution'];
+const TEXT_FIELDS = { salutation: 6, full_name: 100, email: 160, phone: 20, current_address: 400, department: 100, designation: 120, employment_type: 40, location: 160, reporting_manager_id: 60, reporting_to: 120, joining_date: 10, issue_date: 10, working_schedule: 200, benefits: 2000, variable_pay: 600, other_terms: 3000, special_clauses: 3000, notes: 1000, signatory_id: 60, recipient_email: 160, letter_kind: 12, internship_end_date: 10, internship_benefit: 120 };
+const NUMBER_FIELDS = ['annual_ctc', 'probation_months', 'notice_period_days', 'offer_valid_days', 'medical_contribution', 'stipend_monthly'];
+
+/** An internship offer: the company's one-page internship letter, with a stipend instead of a salary. */
+export const LETTER_KINDS = ['offer', 'internship'];
+export const isInternship = (o) => o?.letter_kind === 'internship';
+export const INTERN_TYPE = 'Intern';
 
 /** Only the offer fields from a request, trimmed; absent fields stay absent. */
 export function cleanOffer(p = {}) {
@@ -76,7 +81,13 @@ export function offerProblems(o = {}, masters = {}, today = '') {
   if (o.issue_date && !isDate(o.issue_date)) e.push('The offer issue date is not valid');
   const issue = isDate(o.issue_date) ? o.issue_date : today;
   if (isDate(o.joining_date) && issue && o.joining_date < issue) e.push('Date of joining cannot be before the offer issue date');
-  if (!(Number(o.annual_ctc) > 0)) e.push('Annual CTC is required');
+  if (o.letter_kind && !LETTER_KINDS.includes(o.letter_kind)) e.push('Choose an offer letter or an internship offer letter');
+  if (isInternship(o)) {
+    if (!(Number(o.stipend_monthly) > 0)) e.push('Monthly stipend is required');
+    if (!isDate(o.internship_end_date)) e.push('The last day of the internship is required');
+    else if (isDate(o.joining_date) && o.internship_end_date <= o.joining_date) e.push('The internship must end after it starts');
+    if (!printable(o.internship_benefit)) e.push('Type the benefit in English letters, so that it can be printed on the letter');
+  } else if (!(Number(o.annual_ctc) > 0)) e.push('Annual CTC is required');
   for (const [k, label] of [['probation_months', 'Probation period'], ['notice_period_days', 'Notice period']]) if (o[k] !== undefined && !(Number(o[k]) >= 0 && Number(o[k]) <= 365)) e.push(`${label} is not valid`);
   if (o.offer_valid_days !== undefined && !(Number(o.offer_valid_days) >= 1 && Number(o.offer_valid_days) <= 180)) e.push('Offer validity must be between 1 and 180 days');
   else if (issue && today && addDays(issue, Number(o.offer_valid_days) || 7) < today) e.push('With this issue date the offer would already have expired');
@@ -108,6 +119,7 @@ export function offerPrefill(c = {}, mrf = null, { offices = [], today = '' } = 
     probation_months: pick(c.probation_months, 6), notice_period_days: pick(c.offer_notice_period_days, 30), offer_valid_days: 7,
     annual_ctc: pick(c.offer_ctc_annual, c.offered_ctc, c.expected_ctc),
     medical_contribution: c.salary?.medical_monthly || 0,
+    letter_kind: 'offer', internship_end_date: '', stipend_monthly: '', internship_benefit: 'Medical Insurance',
     salary_overrides: null, working_schedule: '', benefits: '', variable_pay: '', other_terms: '', special_clauses: '', notes: '', signatory_id: '', recipient_email: '', attachments: [],
   };
   // the saved draft wins, except the issue date, which is today again whenever the saved one has passed

@@ -24,7 +24,8 @@ import { resolveSigner, signatoryNode, signatoryHtml, parseSignatoryBlock } from
 import { listSignatories } from '../utils/signatoryStore.js';
 import { computeOfferSalary as offerSalaryRules } from '../utils/offerSalary.js';
 import { buildOfferLetterDoc } from '../utils/offerLetterDoc.js';
-import { offerOverrides, addDays } from '../utils/offerRules.js';
+import { offerOverrides, addDays, isInternship } from '../utils/offerRules.js';
+import { buildInternshipLetterDoc } from '../utils/internshipLetterDoc.js';
 import { properCase } from '../utils/properCase.js';
 import { buildAppointmentLetterDoc, appointmentContent, appointmentData } from '../utils/appointmentLetterDoc.js';
 import { CANDIDATE_DOC_TYPES, blankCandidateDocs, deriveDocCollectionStatus, mergeSubmission, submissionMail } from '../utils/candidateDocs.js';
@@ -775,18 +776,29 @@ function buildOfferPdfParams(cand, p) {
   const jDate = joining_date || '';
   const issueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(p.issue_date || '')) ? p.issue_date : new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
   const validDate = addDays(issueDate, Number(offer_valid_days) || 7);
+  const internship = isInternship(p), stipend = Math.round(Number(p.stipend_monthly) || 0);
   return {
+    kind: internship ? 'internship' : 'offer',
     salutation: p.salutation || cand.salutation || '', name: properCase(cand.full_name || cand.name || 'Candidate'),
     designation: properCase(designation || cand.position_applied || 'Position'), department: properCase(department || cand.department || ''),
     location: properCase(location || 'Ghaziabad, Uttar Pradesh'), employmentType: String(p.employment_type || '').trim().slice(0, 60) || 'Full time',
     noticeDays: Number(p.notice_period_days) > 0 ? Number(p.notice_period_days) : 30,
     issueDate, validDate, joiningDate: jDate,
-    annualCTC: ctc, sal: computeOfferSalary(ctc, Number(medical_contribution) || 0, salary_overrides),
+    annualCTC: internship ? 0 : ctc,
+    // an intern is paid a stipend: there is no salary break-up
+    sal: internship ? { problems: [], rows: {}, annual_ctc: 0, gross_monthly: stipend, net_monthly: stipend, monthly_ctc: stipend, stipend_monthly: stipend } : computeOfferSalary(ctc, Number(medical_contribution) || 0, salary_overrides),
+    internship: internship ? { startDate: jDate, endDate: p.internship_end_date || '', stipend, benefit: p.internship_benefit ?? '' } : null,
     reportingTo: properCase(reporting_to || ''),
     // validity runs from the offer issue date, to the end of that day in India
     _jDate: jDate, _validTill: new Date(`${validDate}T23:59:00+05:30`), _probation: probation_months,
   };
 }
+
+/** The letter for these params: the offer letter, or the internship offer letter. */
+const buildCandidateLetter = (params) => (params.kind === 'internship'
+  ? buildInternshipLetterDoc({ salutation: params.salutation, name: params.name, designation: params.designation, department: params.department, issueDate: params.issueDate, ...params.internship })
+  : buildOfferLetterDoc(params));
+const letterFilename = (params, name) => `${params.kind === 'internship' ? 'Internship_Offer_Letter' : 'Offer_Letter'}_${String(name || 'Candidate').replace(/\s+/g, '_')}.pdf`;
 
 // One entry in the candidate's offer letter history: what was generated or sent, to whom, with the exact PDF.
 async function recordOfferVersion({ candidate_id, cand, params, input, pdfBuffer, filename, status, error = '', offerRef = '', cu, overrideReason = '', recipient = '', cc = [], source = '' }) {
@@ -12434,8 +12446,8 @@ router.post('/:name', async (req, res) => {
       try {
         const params = buildOfferPdfParams(cand, input);
         if (params.sal.problems.length) return res.json({ success: false, error: params.sal.problems.join(' ') });
-        const pdfBuffer = await buildOfferLetterDoc(params);
-        const filename = `Offer_Letter_${(cand.full_name || 'Candidate').replace(/\s+/g, '_')}.pdf`;
+        const pdfBuffer = await buildCandidateLetter(params);
+        const filename = letterFilename(params, cand.full_name);
         // "Generate" saves the form and keeps this version in the offer history; a plain preview changes nothing
         if (p.record) {
           if (cand.status !== 'joined') await run("UPDATE entities SET data=$1, updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify(cand), candidate_id]);
@@ -12462,9 +12474,9 @@ router.post('/:name', async (req, res) => {
       const params = buildOfferPdfParams(cand, input);
       if (params.sal.problems.length) return res.json({ success: false, error: params.sal.problems.join(' ') });
       let pdf;
-      try { pdf = await buildOfferLetterDoc(params); }
+      try { pdf = await buildCandidateLetter(params); }
       catch (e) { console.error('[pdf] offer letter for approval failed:', e.message); return res.json({ success: false, error: 'The offer letter PDF could not be generated, so nothing was sent.' }); }
-      const filename = `Offer_Letter_${(cand.full_name || 'Candidate').replace(/\s+/g, '_')}.pdf`;
+      const filename = letterFilename(params, cand.full_name);
       await run("UPDATE entities SET data=$1, updated_at=NOW()::TEXT WHERE type='Candidate' AND id=$2", [JSON.stringify(cand), candidate_id]);
       const Approval = await import('./offerApproval.js');
       const out = await Approval.requestApproval({
@@ -12507,10 +12519,11 @@ router.post('/:name', async (req, res) => {
       const jDate      = joining_date || '';
       const probation  = probation_months;
       const validTill  = buildOfferPdfParams(cand, input)._validTill;
+      const internship = isInternship(input), what = internship ? 'internship offer letter' : 'offer letter';
 
-      // Canonical salary math — same helper previewOfferLetterPdf uses, so
+      // Canonical salary math — the same params previewOfferLetterPdf uses, so
       // the two can never compute different numbers for the same inputs.
-      const sal = computeOfferSalary(ctc, medical_contribution, salary_overrides);
+      const sal = buildOfferPdfParams(cand, input).sal;
       if (sal.problems.length) return res.json({ success: false, error: sal.problems.join(' ') });
 
       // once approval has been asked for, the offer waits for it, and goes out only with the terms that were approved
@@ -12530,12 +12543,12 @@ router.post('/:name', async (req, res) => {
       const emailHtml = `
 <div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;color:#1a1a1a;">
   <div style="background:#ea580c;color:#fff;padding:24px;border-radius:12px 12px 0 0;text-align:center;">
-    <h1 style="margin:0;font-size:22px;">Offer Letter</h1>
+    <h1 style="margin:0;font-size:22px;">${internship ? 'Internship Offer Letter' : 'Offer Letter'}</h1>
     <p style="margin:4px 0 0;opacity:.9;font-size:13px;">Maxvolt Energy Industries Limited</p>
   </div>
   <div style="background:#fff;padding:32px;border:1px solid #e5e7eb;border-top:none;">
     <p style="margin:0 0 16px;">Dear <strong>${esc([input.salutation, properCase(name)].filter(Boolean).join(' '))}</strong>,</p>
-    <p style="margin:0 0 16px;"><strong>Congratulations!</strong> Please find attached your offer letter for the post of <strong>${esc(properCase(pos))}</strong> with Maxvolt Energy Industries Limited.</p>
+    <p style="margin:0 0 16px;"><strong>Congratulations!</strong> Please find attached your ${what} for the post of <strong>${esc(properCase(pos))}</strong> with Maxvolt Energy Industries Limited.</p>
     <p style="margin:0 0 16px;">This offer is valid until <strong>${validTillStr}</strong>.</p>
     <div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:16px;margin:20px 0;">
       <p style="margin:0 0 8px;font-weight:600;font-size:14px;">Action Required: Accept Your Offer</p>
@@ -12559,7 +12572,7 @@ router.post('/:name', async (req, res) => {
       if (attached.error) return res.json({ success: false, error: attached.error });
       const pdfParams = buildOfferPdfParams(cand, input);
       let pdfBuffer;
-      try { pdfBuffer = await buildOfferLetterDoc(pdfParams); }
+      try { pdfBuffer = await buildCandidateLetter(pdfParams); }
       catch (pdfErr) {
         console.error('[pdf] offer letter generation failed:', pdfErr.message);
         return res.json({ success: false, error: 'The offer letter PDF could not be generated, so nothing was sent.' });
@@ -12573,8 +12586,10 @@ router.post('/:name', async (req, res) => {
         offer_ref: offerRef,
         offer_accept_token: acceptToken,
         offer_letter_date: new Date().toISOString(),
-        offer_ctc: ctc,
-        offer_ctc_annual: ctc,
+        offer_ctc: internship ? 0 : ctc,
+        offer_ctc_annual: internship ? 0 : ctc,
+        offer_kind: internship ? 'internship' : 'offer',
+        ...(internship ? { stipend_monthly: sal.stipend_monthly, internship_end_date: input.internship_end_date, internship_benefit: input.internship_benefit || '' } : {}),
         joining_date: jDate,
         designation: pos,
         department: dept,
@@ -12602,10 +12617,10 @@ router.post('/:name', async (req, res) => {
           to:      recipient,
           cc,
           meta:    { source: 'offer-letter', confirm: true },
-          subject: `Offer Letter – ${properCase(pos)} at Maxvolt Energy Industries Limited`,
+          subject: `${internship ? 'Internship Offer Letter' : 'Offer Letter'} – ${properCase(pos)} at Maxvolt Energy Industries Limited`,
           html:    emailHtml,
           attachments: [{
-            filename: `Offer_Letter_${name.replace(/\s+/g, '_')}.pdf`,
+            filename: letterFilename(pdfParams, name),
             content:  pdfBuffer,
           }, ...attached.files],
         });
@@ -12615,11 +12630,11 @@ router.post('/:name', async (req, res) => {
       }
 
       await recordOfferVersion({
-        candidate_id, cand, params: pdfParams, input, pdfBuffer, recipient, cc, source, filename: `Offer_Letter_${name.replace(/\s+/g, '_')}.pdf`,
+        candidate_id, cand, params: pdfParams, input, pdfBuffer, recipient, cc, source, filename: letterFilename(pdfParams, name),
         status: emailError ? 'failed' : 'sent', error: emailError, offerRef, cu: { id: actor.id, full_name: actor.name }, overrideReason: cand.doc_collection_status !== 'verified' ? overrideReason : '',
       });
 
-      await Offers.offerAudit(candidate_id, emailError ? 'send_failed' : 'sent', actor, { recipient_email: recipient, cc, offer_ref: offerRef, annual_ctc: ctc, ...(emailError ? { error: emailError } : {}), ...(overrideReason && cand.doc_collection_status !== 'verified' ? { override_reason: overrideReason } : {}) });
+      await Offers.offerAudit(candidate_id, emailError ? 'send_failed' : 'sent', actor, { recipient_email: recipient, cc, offer_ref: offerRef, ...(internship ? { stipend_monthly: sal.stipend_monthly } : { annual_ctc: ctc }), ...(emailError ? { error: emailError } : {}), ...(overrideReason && cand.doc_collection_status !== 'verified' ? { override_reason: overrideReason } : {}) });
       return res.json({ success: true, accept_link: acceptLink, offer_ref: offerRef, recipient_email: recipient, cc, email_error: emailError });
     }
 
@@ -12646,6 +12661,8 @@ router.post('/:name', async (req, res) => {
         probation_months: cand.probation_months,
         offer_ref: cand.offer_ref,
         salary: cand.salary,
+        offer_kind: cand.offer_kind || 'offer',
+        ...(cand.offer_kind === 'internship' ? { stipend_monthly: cand.stipend_monthly, internship_end_date: cand.internship_end_date } : {}),
         // Prefill from whatever the candidate already gave us at the
         // document-collection stage, so the consent form never re-asks —
         // still editable on the candidate's side (see requirement #5).

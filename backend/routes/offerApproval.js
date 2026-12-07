@@ -62,12 +62,14 @@ async function save(a, expected) {
 
 const row = (k, v) => `<tr><td style="padding:8px 12px;border:1px solid #e5e7eb;font-weight:600;width:42%">${k}</td><td style="padding:8px 12px;border:1px solid #e5e7eb">${v}</td></tr>`;
 // the same approval covers candidate offers and internship offer letters
-const noun = (a) => (a.kind === 'internship' ? 'internship offer letter' : 'offer letter');
-const Noun = (a) => (a.kind === 'internship' ? 'Internship offer' : 'Offer');
+// (an internship letter from the Letter Generator, or an internship offer made in Offer Letters)
+const intern = (a) => a.kind === 'internship' || a.summary?.letter_kind === 'internship';
+const noun = (a) => (intern(a) ? 'internship offer letter' : 'offer letter');
+const Noun = (a) => (intern(a) ? 'Internship offer' : 'Offer');
 const internshipTable = (a) => `<table style="width:100%;border-collapse:collapse;font-size:13px;margin:14px 0">
   ${row('Intern', esc(a.summary.candidate_name))}${row('Position', esc(a.summary.designation))}${row('Department', esc(a.summary.department))}
   ${row('Training period', `${esc(day(a.summary.start_date))} to ${esc(day(a.summary.end_date))}`)}${row('Stipend', a.summary.stipend ? `${inr(a.summary.stipend)} per month` : '—')}</table>`;
-const summaryTable = (a) => (a.kind === 'internship' ? internshipTable(a) : offerTable(a));
+const summaryTable = (a) => (intern(a) ? internshipTable(a) : offerTable(a));
 const offerTable = (a) => `<table style="width:100%;border-collapse:collapse;font-size:13px;margin:14px 0">
   ${row('Candidate', esc(a.summary.candidate_name))}${row('Position', esc(a.summary.designation))}${row('Department', esc(a.summary.department))}${row('Location', esc(a.summary.location))}
   ${row('Employment type', esc(a.summary.employment_type))}${row('Reporting manager', esc(a.summary.reporting_to || '—'))}${row('Date of joining', esc(day(a.summary.joining_date)))}
@@ -125,12 +127,13 @@ export async function requestApproval({ candidate, input, salary, params, actor,
       candidate_name: params.name, designation: params.designation, department: params.department, location: params.location, employment_type: input.employment_type,
       reporting_to: properCase(input.reporting_to || ''), joining_date: input.joining_date, annual_ctc: Number(input.annual_ctc) || 0, gross_monthly: salary.gross_monthly, net_monthly: salary.net_monthly,
       probation_months: Number(input.probation_months ?? 6), notice_period_days: Number(input.notice_period_days ?? 30),
+      ...(params.kind === 'internship' ? { letter_kind: 'internship', start_date: input.joining_date, end_date: input.internship_end_date, stipend: Number(input.stipend_monthly) || 0 } : {}),
     },
   };
   a.dispatch_id = (await store(approver.email)) || '';
   await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'OfferApproval',NULL,'pending',$2)", [id, JSON.stringify(a)]);
   try {
-    await sendEmail({ to: approver.email, subject: `Approval needed: offer letter for ${a.summary.candidate_name} (${a.summary.designation})`, html: requestMail(a), attachments: [{ filename, content: pdf }], meta: { source: 'offer-approval', confirm: true } });
+    await sendEmail({ to: approver.email, subject: `Approval needed: ${noun(a)} for ${a.summary.candidate_name} (${a.summary.designation})`, html: requestMail(a), attachments: [{ filename, content: pdf }], meta: { source: 'offer-approval', confirm: true } });
   } catch (e) {
     console.warn('[offer-approval] request email failed:', e.message);
     await save({ ...a, status: 'failed', error: e.message });
@@ -143,10 +146,10 @@ export async function requestApproval({ candidate, input, salary, params, actor,
   let cc_error = '';
   if (cc.length) {
     try {
-      await sendEmail({ to: cc.map((x) => x.email), subject: `Copy: offer letter approval for ${a.summary.candidate_name} (${a.summary.designation})`, html: copyMail(a), attachments: [{ filename, content: pdf }], meta: { source: 'offer-approval-cc' } });
+      await sendEmail({ to: cc.map((x) => x.email), subject: `Copy: ${noun(a)} approval for ${a.summary.candidate_name} (${a.summary.designation})`, html: copyMail(a), attachments: [{ filename, content: pdf }], meta: { source: 'offer-approval-cc' } });
     } catch (e) { cc_error = e.message; console.warn('[offer-approval] copy email failed:', e.message); }
   }
-  try { sendPushToUser(approver.id, { title: 'Offer letter approval needed', message: `${actor.name} sent you an offer letter to approve. Check your email.`, type: 'info' }); } catch { /* best effort */ }
+  try { sendPushToUser(approver.id, { title: `${Noun(a)} letter approval needed`, message: `${actor.name} sent you an ${noun(a)} to approve. Check your email.`, type: 'info' }); } catch { /* best effort */ }
   return { approval: publicView(a), cc_error };
 }
 

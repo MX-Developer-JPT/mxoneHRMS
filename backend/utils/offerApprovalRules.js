@@ -22,6 +22,7 @@ export function offerFingerprint(input = {}, salary = {}) {
     attachments: (input.attachments || []).map((a) => a.url).sort(),
     // only when set, so that offers approved before these fields existed keep their fingerprint
     ...(input.salutation ? { salutation: input.salutation } : {}), ...(input.is_remote ? { is_remote: true } : {}),
+    ...(input.letter_kind === 'internship' ? { internship: [text(input.internship_end_date), Number(input.stipend_monthly) || 0, text(input.internship_benefit)] } : {}),
   };
   return createHash('sha256').update(JSON.stringify(terms)).digest('hex');
 }

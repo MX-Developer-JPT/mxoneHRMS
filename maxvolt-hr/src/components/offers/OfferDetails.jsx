@@ -54,7 +54,7 @@ export default function OfferDetails({ candidate, canEdit, onEdit, onClose }) {
       ]);
       const c = context.candidate;
       const t = offerTerms(c);
-      const salary = t.annual_ctc > 0
+      const salary = t.annual_ctc > 0 && !t.internship
         ? (c.status !== 'selected' && c.status !== 'interview_done' && c.salary) || (await call('of_calculate', { annual_ctc: t.annual_ctc, medical_contribution: c.offer_draft?.medical_contribution || 0, salary_overrides: c.offer_draft?.salary_overrides || {} })).salary
         : null;
       setData({ c, options, history: history.history || [], audit: audit.audit || [], approval: approval.current || null, salary, terms: t });
@@ -79,9 +79,10 @@ export default function OfferDetails({ candidate, canEdit, onEdit, onClose }) {
   const details = [
     ['Title and name', [draft.salutation || c.salutation, c.full_name].filter(Boolean).join(' ')], ['Email', c.email], ['Contact number', c.phone],
     ['Designation', terms.designation], ['Department', terms.department], ['Office / location', terms.location && `${terms.location}${draft.is_remote ?? c.is_remote ? ' (remote)' : ''}`],
-    ['Employment type', draft.employment_type || c.employment_type], ['Reporting manager', manager], ['Date of joining', day(terms.joining_date)],
+    ['Employment type', draft.employment_type || c.employment_type], ['Reporting manager', manager],
+    ...(terms.internship ? [['Letter', 'Internship offer letter'], ['Internship', `${day(terms.joining_date)} to ${day(terms.end_date)}`], ['Monthly stipend', terms.stipend ? `₹${fmt(terms.stipend)}` : '']] : [['Date of joining', day(terms.joining_date)]]),
     ['Offer issue date', day(c.offer_issue_date || draft.issue_date)], ['Valid for', draft.offer_valid_days ? `${draft.offer_valid_days} days` : ''], ['Reference', c.offer_ref],
-    ['Annual CTC', terms.annual_ctc ? `₹${fmt(terms.annual_ctc)}` : ''], ['Expected by candidate', terms.expected_ctc ? `₹${fmt(terms.expected_ctc)}` : ''], ['CC on the offer email', copies.join(', ')],
+    ...(terms.internship ? [] : [['Annual CTC', terms.annual_ctc ? `₹${fmt(terms.annual_ctc)}` : '']]), ['Expected by candidate', terms.expected_ctc ? `₹${fmt(terms.expected_ctc)}` : ''], ['CC on the offer email', copies.join(', ')],
   ].filter(([k, v]) => v || !['Reference', 'Expected by candidate'].includes(k));
 
   return (
@@ -116,7 +117,7 @@ export default function OfferDetails({ candidate, canEdit, onEdit, onClose }) {
         {history.length === 0 ? <p className="p-3 text-xs text-gray-400">Nothing generated or sent yet.</p> : history.map((h) => (
           <div key={h.id} className="px-3 py-2 border-t flex items-center gap-3 text-xs">
             <span className={`px-2 py-0.5 rounded-full capitalize ${h.status === 'sent' ? 'bg-green-100 text-green-700' : h.status === 'failed' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600'}`}>{h.status.replace(/_/g, ' ')}</span>
-            <span className="flex-1 min-w-0 break-words">v{h.version} · {serverDate(h.created_at, true)} · ₹{fmt(h.annual_ctc)} · {h.by_name}{h.recipient_email ? ` · to ${h.recipient_email}` : ''}{h.cc?.length ? ` · CC ${h.cc.join(', ')}` : ''}{h.error ? ` · ${h.error}` : ''}</span>
+            <span className="flex-1 min-w-0 break-words">v{h.version} · {serverDate(h.created_at, true)} · {h.annual_ctc ? `₹${fmt(h.annual_ctc)}` : `₹${fmt(h.monthly_gross)} a month`} · {h.by_name}{h.recipient_email ? ` · to ${h.recipient_email}` : ''}{h.cc?.length ? ` · CC ${h.cc.join(', ')}` : ''}{h.error ? ` · ${h.error}` : ''}</span>
             {h.has_pdf && <button type="button" onClick={() => download(h.id)} className="text-primary flex items-center gap-1"><Download className="w-3 h-3" />PDF</button>}
           </div>
         ))}

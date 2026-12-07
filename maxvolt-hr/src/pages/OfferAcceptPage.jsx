@@ -116,6 +116,8 @@ export default function OfferAcceptPage() {
   );
 
   const sal = offer?.salary || {};
+  const intern = offer?.offer_kind === 'internship';
+  const longDay = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' }) : '—');
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -138,14 +140,14 @@ export default function OfferAcceptPage() {
               <FileText className="w-6 h-6 text-orange-600" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-gray-900">Offer of Employment</h2>
+              <h2 className="text-xl font-bold text-gray-900">{intern ? 'Offer of Internship' : 'Offer of Employment'}</h2>
               <p className="text-sm text-gray-500">Ref: {offer?.offer_ref}</p>
             </div>
           </div>
 
           <div className="text-sm text-gray-700 mb-4">
             <p className="font-medium text-lg mb-1">Dear {offer?.full_name},</p>
-            <p>Congratulations! We are pleased to offer you the following position at Maxvolt Energy Industries Limited.</p>
+            <p>Congratulations! We are pleased to offer you the following {intern ? 'internship' : 'position'} at Maxvolt Energy Industries Limited.</p>
           </div>
 
           <div className="grid sm:grid-cols-2 gap-3 text-sm">
@@ -153,7 +155,8 @@ export default function OfferAcceptPage() {
               [User, 'Designation', offer?.designation],
               [Building2, 'Department', offer?.department],
               [MapPin, 'Work Location', offer?.location],
-              [Calendar, 'Date of Joining', offer?.joining_date ? new Date(offer.joining_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' }) : '—'],
+              [Calendar, intern ? 'Internship starts' : 'Date of Joining', longDay(offer?.joining_date)],
+              ...(intern ? [[Calendar, 'Internship ends', longDay(offer?.internship_end_date)], [FileText, 'Monthly stipend', offer?.stipend_monthly ? `₹${Number(offer.stipend_monthly).toLocaleString('en-IN')}` : '']] : []),
               [User, 'Reporting To', offer?.reporting_to],
             ].map(([Icon, label, value]) => (
               <div key={label} className="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">

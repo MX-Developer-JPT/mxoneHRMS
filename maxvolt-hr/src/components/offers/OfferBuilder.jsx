@@ -19,7 +19,17 @@ const today = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 
 const blank = () => ({
   salutation: '', full_name: '', email: '', phone: '', department: '', designation: '', employment_type: 'Permanent', location: '', is_remote: false, reporting_manager_id: '',
   joining_date: '', issue_date: today(), offer_valid_days: 7, annual_ctc: '', medical_contribution: 0, recipient_email: '', cc_emails: [], attachments: [],
+  letter_kind: 'offer', internship_end_date: '', stipend_monthly: '', internship_benefit: 'Medical Insurance',
 });
+/** "6 Months", "1 Month 15 Days": as the internship letter prints it. */
+const tenure = (start, end) => {
+  const a = /^(\d{4})-(\d{2})-(\d{2})$/.exec(start || ''), b = /^(\d{4})-(\d{2})-(\d{2})$/.exec(end || '');
+  if (!a || !b || end <= start) return '';
+  let months = (b[1] - a[1]) * 12 + (b[2] - a[2]), days = b[3] - a[3];
+  if (days < 0) { months -= 1; days += new Date(Date.UTC(Number(b[1]), Number(b[2]) - 1, 0)).getUTCDate(); }
+  const unit = (n, w) => (n ? `${n} ${w}${n === 1 ? '' : 's'}` : '');
+  return [unit(months, 'Month'), unit(days, 'Day')].filter(Boolean).join(' ');
+};
 const blankComp = (o) => ({ basic: o?.basic ?? '', hra: o?.hra ?? '', bonus: o?.bonus ?? '', pf: o?.pf !== false });
 const ACTIONS = { direct_created: 'Direct offer created', edited: 'Offer details edited', generated: 'Letter generated', sent: 'Offer sent', send_failed: 'Sending failed', accepted: 'Accepted by the candidate', declined: 'Marked declined', onboarding_started: 'Onboarding started', onboarding_cancelled: 'Onboarding cancelled', joined: 'Joined', employee_linked: 'Linked to an employee profile', documents_requested: 'Documents requested', documents_reminded: 'Document reminder sent', documents_request_failed: 'Document request email failed', approval_requested: 'Approval requested', approval_approved: 'Approved', approval_rejected: 'Approval rejected', approval_cancelled: 'Approval request withdrawn' };
 const call = async (name, args) => { const r = await base44.functions.invoke(name, args); return r?.data || r; };
@@ -54,6 +64,13 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const setC = (k, v) => setComp((c) => ({ ...c, [k]: v }));
   const direct = source === 'direct';
+  const intern = form.letter_kind === 'internship';
+  const letterName = intern ? 'Internship offer letter' : 'Offer letter';
+  // an internship offer is for an intern; the stipend takes the place of the salary
+  const chooseKind = (kind) => setForm((f) => ({
+    ...f, letter_kind: kind,
+    ...(kind === 'internship' ? { employment_type: 'Intern', designation: f.designation || 'Intern' } : f.employment_type === 'Intern' ? { employment_type: 'Permanent' } : {}),
+  }));
   const verified = candidate?.doc_collection_status === 'verified';
   const managerLabel = (m) => `${m.name}${m.code ? ` (${m.code})` : ''}`;
 
@@ -93,7 +110,7 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
   const overrides = { basic: num(comp.basic), hra: num(comp.hra), bonus: num(comp.bonus), pf: comp.pf };
   const payload = (cid) => ({
     ...form, candidate_id: cid || undefined,
-    annual_ctc: Number(form.annual_ctc) || 0,
+    annual_ctc: Number(form.annual_ctc) || 0, stipend_monthly: Number(form.stipend_monthly) || 0,
     offer_valid_days: Number(form.offer_valid_days), medical_contribution: Number(form.medical_contribution) || 0, salary_overrides: overrides, cc_emails: ccAll(),
   });
 
@@ -125,10 +142,13 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
   const missing = [
     !form.salutation && 'title (Mr. / Ms. / Mrs.)', !form.full_name.trim() && 'full name', !EMAIL.test(form.email.trim()) && 'a valid personal email', !PHONE.test(String(form.phone).trim()) && 'a valid contact number',
     !form.department && 'department', !form.designation.trim() && 'designation', !form.location.trim() && 'office / location', !form.employment_type && 'employment type',
-    !form.reporting_manager_id && 'reporting manager (pick from the list)', !form.joining_date && 'date of joining', !(Number(form.annual_ctc) > 0) && 'annual CTC',
+    !form.reporting_manager_id && 'reporting manager (pick from the list)', !form.joining_date && (intern ? 'internship start date' : 'date of joining'),
+    ...(intern
+      ? [!(Number(form.stipend_monthly) > 0) && 'monthly stipend', !form.internship_end_date && 'internship end date', !!form.internship_end_date && !!form.joining_date && form.internship_end_date <= form.joining_date && 'an end date after the start date']
+      : [!(Number(form.annual_ctc) > 0) && 'annual CTC']),
   ].filter(Boolean);
   const badRecipient = !!form.recipient_email.trim() && !EMAIL.test(form.recipient_email.trim());
-  const blocked = !options || missing.length > 0 || badRecipient || badCc.length > 0 || ccAll().length > 10 || !salary || salary.problems.length > 0;
+  const blocked = !options || missing.length > 0 || badRecipient || badCc.length > 0 || ccAll().length > 10 || (!intern && (!salary || salary.problems.length > 0));
   const joined = candidate?.status === 'joined';
 
   // A new direct offer gets its record the first time it is saved, previewed or sent.
@@ -162,20 +182,20 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
     const d = await call('previewOfferLetterPdf', { ...payload(cid), record });
     if (!d.success) { setProblems(d.problems || []); toast.error(d.error || 'Could not generate the letter'); return; }
     openPdfBlob(d.base64, d.filename, { download: record });
-    if (record) { toast.success('Offer letter generated and saved to the history'); loadTrail(cid); onRefresh?.(); }
+    if (record) { toast.success(`${letterName} generated and saved to the history`); loadTrail(cid); onRefresh?.(); }
   });
 
   const send = () => {
     const to = form.recipient_email.trim() || form.email.trim();
     const copies = [...new Set([...hrCc, ...ccAll()])].filter((x) => x !== to.toLowerCase());
-    if (!window.confirm(`Send this offer letter to ${to}?${copies.length ? `\n\nIn CC: ${copies.join(', ')}` : ''}`)) return;
+    if (!window.confirm(`Send this ${letterName.toLowerCase()} to ${to}?${copies.length ? `\n\nIn CC: ${copies.join(', ')}` : ''}`)) return;
     run('send', async () => {
       const cid = await ensureRecord(); if (!cid) return;
       const d = await call('sendOfferLetter', payload(cid));
       if (!d.success) { setProblems(d.problems || []); toast.error(d.error || 'Failed to send'); }
       else {
         if (d.email_error) toast.error(`The email could not be sent: ${d.email_error}`);
-        else toast.success(`Offer letter sent to ${d.recipient_email || to}`);
+        else toast.success(`${letterName} sent to ${d.recipient_email || to}`);
         setSent(d); setCandidate((c) => ({ ...c, status: 'offered' })); onRefresh?.();
       }
       loadTrail(cid);
@@ -269,7 +289,15 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
           {sent.accept_link && <p className="flex items-center gap-2 text-xs"><code className="truncate text-primary">{sent.accept_link}</code><button type="button" aria-label="Copy link" onClick={() => { navigator.clipboard.writeText(sent.accept_link); toast.success('Copied'); }}><Copy className="w-3 h-3" /></button></p>}
         </div>
       )}
-      {requisition && (
+      <div role="radiogroup" aria-label="Letter" className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold text-gray-700">Letter:</span>
+        {[['offer', 'Offer letter'], ['internship', 'Internship offer letter']].map(([k, l]) => (
+          <button key={k} type="button" role="radio" aria-checked={form.letter_kind === k} disabled={joined || !!busy} onClick={() => chooseKind(k)}
+            className={`px-3 py-1 rounded-full border text-xs font-medium ${form.letter_kind === k ? 'bg-amber-100 border-amber-400 text-amber-900' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>{l}</button>
+        ))}
+        {intern && <span className="text-xs text-gray-500">The company’s one-page internship letter, with a monthly stipend. Approval and documents work as for an offer letter.</span>}
+      </div>
+      {requisition && !intern && (
         <div className={`rounded-md border p-2.5 text-xs ${over ? 'border-red-300 bg-red-50 text-red-800' : 'border-blue-200 bg-blue-50 text-blue-900'}`}>
           Hiring against <b>{requisition.requisition_id}</b>. {requisition.ctc_min != null || requisition.ctc_max != null ? <>Approved CTC range: <b>₹{fmt(requisition.ctc_min ?? 0)} – ₹{fmt(requisition.ctc_max ?? requisition.ctc_min)}</b> a year.</> : 'No CTC range was set on the requisition.'}
           {over && <b> This offer is above the approved range.</b>}
@@ -306,18 +334,29 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
         <div className="grid md:grid-cols-3 gap-3">
           {choose('Department *', 'department', options.departments)}
           <div><Label className="text-xs">Designation *</Label><Input list="offer-designations" placeholder="Type to search" value={form.designation} onChange={(e) => set('designation', e.target.value)} /><datalist id="offer-designations">{options.designations.map((d) => <option key={d} value={d} />)}</datalist></div>
-          {choose('Employment type *', 'employment_type', options.employment_types)}
+          {intern ? <div><Label className="text-xs">Employment type</Label><Input readOnly className="bg-gray-100" value="Intern" /></div> : choose('Employment type *', 'employment_type', options.employment_types)}
           <div><Label className="text-xs">Office / location *</Label>
             <WorkLocationSelect value={form.location} remote={form.is_remote} offices={options.offices} onChange={(location, is_remote) => setForm((f) => ({ ...f, location, is_remote }))} /></div>
           <div><Label className="text-xs">Reporting manager *</Label><Input list="offer-managers" placeholder="Type a name or code" value={manager} onChange={(e) => pickManager(e.target.value)} />
             <datalist id="offer-managers"><option value={NO_MANAGER} />{options.managers.map((m) => <option key={m.id} value={managerLabel(m)}>{m.designation}</option>)}</datalist>
             {manager && !form.reporting_manager_id && <p className="text-xs text-amber-700 mt-0.5">Pick a name from the list.</p>}</div>
-          {field('Date of joining *', 'joining_date', 'date')}
+          {field(intern ? 'Internship starts on *' : 'Date of joining *', 'joining_date', 'date')}
+          {intern && field('Internship ends on *', 'internship_end_date', 'date', { min: form.joining_date || undefined })}
           {field('Offer issue date', 'issue_date', 'date')}
           {field('Offer valid for (days)', 'offer_valid_days', 'number', { min: 1, max: 180 })}
         </div>
       </Section>
 
+      {intern ? (
+        <Section title="C. Stipend">
+          <div className="grid md:grid-cols-3 gap-3">
+            {field('Monthly stipend (₹) *', 'stipend_monthly', 'number', { min: 0 })}
+            <div><Label className="text-xs">Training tenure (from the dates)</Label><Input readOnly className="bg-gray-100" value={tenure(form.joining_date, form.internship_end_date)} /></div>
+            {field('Benefit', 'internship_benefit', 'text', { placeholder: 'Leave blank to leave the line out' })}
+          </div>
+          <p className="text-xs text-gray-500">The letter states the stipend per month, the training tenure and period, and the benefit. There is no salary break-up for an intern.</p>
+        </Section>
+      ) : (
       <Section title="C. Compensation">
         <div className="grid md:grid-cols-2 gap-3">
           {field('Annual CTC (₹) *', 'annual_ctc', 'number', { min: 0 })}
@@ -350,6 +389,7 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
           </div>
         )}
       </Section>
+      )}
 
       <Section title="D. Email attachments">
         <div className="space-y-1">
@@ -391,7 +431,7 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
           <datalist id="offer-cc-people">{people.map((x) => <option key={x.id} value={x.email}>{x.name}</option>)}</datalist>
           {badCc.length > 0 && <p className="text-xs text-red-600">Not yet a valid email address: {badCc.join(', ')}. Correct it or clear the box.</p>}
           {ccAll().length > 10 &&<p className="text-xs text-red-600">Add at most 10 addresses in CC.</p>}
-          <p className="text-xs text-gray-500">Everyone in CC receives the letter, the salary details and the candidate’s acceptance link.</p>
+          <p className="text-xs text-gray-500">Everyone in CC receives the letter, the {intern ? 'stipend' : 'salary details'} and the candidate’s acceptance link.</p>
         </div>
         {!verified && (
           <div className="border border-amber-300 bg-amber-50 rounded-lg p-3 text-xs text-amber-900 space-y-2">
@@ -417,14 +457,14 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
       {!joined && !verified && (!canOverride || String(form.override_reason || '').trim().length < 10) && (
         <p role="status" className="text-xs font-medium text-amber-700">{canOverride ? '“Send to candidate” is off because the documents are not verified: type a reason (at least 10 characters) in the box above.' : '“Send to candidate” is off because the documents are not verified. HR or admin can send it.'}</p>
       )}
-      {!joined && (salary?.problems?.length > 0 || badCc.length > 0 || badRecipient) && <p role="status" className="text-xs font-medium text-amber-700">Sending is off until the {badRecipient ? 'recipient address' : badCc.length ? 'CC address' : 'salary break-up'} above is corrected.</p>}
+      {!joined && ((!intern && salary?.problems?.length > 0) || badCc.length > 0 || badRecipient) && <p role="status" className="text-xs font-medium text-amber-700">Sending is off until the {badRecipient ? 'recipient address' : badCc.length ? 'CC address' : 'salary break-up'} above is corrected.</p>}
 
       <div className="border rounded-lg">
         <p className="px-3 py-2 text-xs font-semibold text-gray-600 bg-gray-50 flex items-center gap-1.5"><History className="w-3.5 h-3.5" />Offer letter history</p>
         {history.length === 0 ? <p className="p-3 text-xs text-gray-400">Nothing generated or sent yet.</p> : history.map((h) => (
           <div key={h.id} className="px-3 py-2 border-t flex items-center gap-3 text-xs">
             <span className={`px-2 py-0.5 rounded-full capitalize ${h.status === 'sent' ? 'bg-green-100 text-green-700' : h.status === 'failed' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600'}`}>{h.status.replace(/_/g, ' ')}</span>
-            <span className="flex-1 min-w-0">v{h.version} · {serverDate(h.created_at, true)} · ₹{fmt(h.annual_ctc)} · {h.by_name}{h.recipient_email ? ` · to ${h.recipient_email}` : ''}{h.cc?.length ? ` · CC ${h.cc.join(', ')}` : ''}{h.error ? ` · ${h.error}` : ''}</span>
+            <span className="flex-1 min-w-0">v{h.version} · {serverDate(h.created_at, true)} · {h.annual_ctc ? `₹${fmt(h.annual_ctc)}` : `₹${fmt(h.monthly_gross)} a month`} · {h.by_name}{h.recipient_email ? ` · to ${h.recipient_email}` : ''}{h.cc?.length ? ` · CC ${h.cc.join(', ')}` : ''}{h.error ? ` · ${h.error}` : ''}</span>
             {h.has_pdf && <button type="button" onClick={() => download(h.id)} className="text-primary flex items-center gap-1"><Download className="w-3 h-3" />PDF</button>}
           </div>
         ))}
