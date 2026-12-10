@@ -1,6 +1,6 @@
 // Comp Off entitlement / states and the potential-LOP calculation. Run: node backend/tests/compOffLop.test.mjs
 import assert from 'node:assert/strict';
-import { entitlementFor, workedAttendance, dayState, applicationStatus, groupApplications, splitBalance } from '../utils/compOffRules.js';
+import { entitlementFor, workedAttendance, dayState, applicationStatus, groupApplications, splitBalance, compOffChangeSince } from '../utils/compOffRules.js';
 import { lopForMonth, holidayMapFor } from '../utils/lopRules.js';
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok  ', name); };
 
@@ -102,4 +102,17 @@ t('a Sunday off between two absences is charged, as in payroll', () => {
   assert.equal(waiting.days[7].kind, 'week_off');
 });
 t('an attendance-exempt employee has no charge', () => assert.equal(lopForMonth({ month: '2026-11', today: '2026-11-30', exempt: true }).totals.lop, 0));
+t('restoring a leave backup keeps comp off credited or taken back after it was taken', () => {
+  const since = Date.parse('2026-11-20T00:00:00Z');
+  const claim = (status, decided, extra = {}) => ({ status, decided_at: `${decided}T05:00:00.000Z`, days: 1, ...extra });
+  const change = (...claims) => compOffChangeSince(claims, since, 2026);
+  assert.equal(change(claim('approved', '2026-11-23')), 1);                                   // approved after the backup: kept
+  assert.equal(change(claim('approved', '2026-11-11', { days: 0.5 })), 0);                    // already in the backup
+  assert.equal(change(claim('rejected', '2026-11-23'), claim('pending', '2026-11-23')), 0);
+  assert.equal(change(claim('cancelled', '2026-11-11', { days: 0.5, credit_reversed: 0.5, cancelled_at: '2026-11-28T06:00:00Z' })), -0.5);
+  assert.equal(change(claim('cancelled', '2026-11-23', { credit_reversed: 1, cancelled_at: '2026-11-27T10:00:00Z' })), 0);
+  assert.equal(change(claim('cancelled', '2026-11-23', { cancelled_at: '2026-11-27T10:00:00Z' })), 0);   // cancelled while pending
+  assert.equal(change(claim('approved', '2026-11-11', { days: 0.5, approval_history: [{ action: 'corrected', note: '1 → 0.5: short day', at: '2026-11-25T05:00:00Z' }] })), -0.5);
+  assert.equal(compOffChangeSince([claim('approved', '2026-11-23')], since, 2025), 0);
+});
 console.log(`\n${n} passed`);

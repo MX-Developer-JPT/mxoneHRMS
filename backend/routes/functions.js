@@ -14,7 +14,8 @@ import { snapshotBefore } from '../utils/regularisationRestore.js';
 import { withName } from '../utils/actorName.js';
 import { withCredited } from '../utils/leaveBalance.js';
 import { handleCompOff, COMP_OFF_LEGACY } from './compOff.js';
-import { auditCompOffLeave } from '../utils/compOffData.js';
+import { auditCompOffLeave, compOffPolicy } from '../utils/compOffData.js';
+import { compOffChangeSince } from '../utils/compOffRules.js';
 import { applyGeofencePunch } from '../utils/geofencePunch.js';
 import { withVisitorNames } from '../utils/visitorNames.js';
 import { withEvent, visitTimeline, exitTime, istText, EVENT_LABELS } from '../utils/visitorRecord.js';
@@ -3613,8 +3614,8 @@ router.post('/:name', async (req, res) => {
 
     /* ── Restore leave balances and history from a backup file (the Excel read from a database backup).
        preview = dry run, nothing is written; apply only runs with the hash of the preview that was shown.
-       Leave approved / cancelled after the backup moment is kept on top of the restored figures, and the live
-       "pending approval" amount is kept. The restore saves a copy of what it replaces, so it can be undone. ── */
+       Leave approved / cancelled and comp off credited after the backup moment are kept on top of the restored
+       figures, and the live "pending approval" amount is kept. The restore saves a copy of what it replaces, so it can be undone. ── */
     case 'restoreLeaveFromBackup': {
       if (!(await hasRole(cu, ['hr', 'admin']))) return res.status(403).json({ error: 'HR or admin access required' });
       const { fileUrl, mode = 'preview', preview_hash } = p;
@@ -3657,6 +3658,11 @@ router.post('/:name', async (req, res) => {
         else if (l.status === 'cancelled' && l.cancelled_after_approval && after(l.cancelled_at) && l.approved_date && !after(l.approved_date)) delta.set(k, (delta.get(k) || 0) - d);
       }
 
+      // comp off credited (or taken back) since the backup is not in the file, so it is kept on top as well
+      const coPol = await compOffPolicy();
+      const coIds = coPol ? [coPol.id, coPol.rowId].filter(Boolean) : [];
+      const coClaims = coPol && userIds.length ? (await all("SELECT user_id, data FROM entities WHERE type='CompOff' AND user_id = ANY($1)", [userIds])).map((r) => ({ ...(jparseSafe(r.data) || {}), user_id: r.user_id })) : [];
+
       const plan = []; const unmatched = [];
       for (const w of wanted) {
         const emp = empOf(w); const pol = polByKey.get(w.type);
@@ -3666,11 +3672,14 @@ router.post('/:name', async (req, res) => {
         const base = { user_id: emp.user_id, employee_code: emp.employee_code || w.code, employee_name: emp.display_name || '', policy: pol.code || pol.name, policy_id: pol.id, year: w.year };
         const bk = { total_allocated: num(b['Total allocated']), accrued_this_year: num(b['Accrued this year']), carried_forward: num(b['Carried forward']), used: num(b['Used']), pending_approval: num(b['Pending approval']), available: num(b['Available']) };
         const dUsed = delta.get(`${emp.user_id}|${pol.id}`) || 0;
-        if (!live) { plan.push({ ...base, newId: w.rowId || undefined, action: 'recreate', current: null, restored: { ...bk, used: Math.max(0, bk.used + dUsed), available: Math.max(0, bk.available + bk.pending_approval - dUsed), pending_approval: 0 }, note: 'Balance row is missing now — it will be re-created' }); continue; }
+        const dCo = coIds.includes(pol.id) ? compOffChangeSince(coClaims.filter((c) => c.user_id === emp.user_id), cut, w.year) : 0;
+        if (dCo) for (const f of ['total_allocated', 'accrued_this_year', 'available']) bk[f] += dCo;
+        const coNote = dCo ? `Comp off changed since the backup (${dCo > 0 ? '+' : ''}${dCo} day(s)) is kept on top` : '';
+        if (!live) { plan.push({ ...base, newId: w.rowId || undefined, action: 'recreate', current: null, restored: { ...bk, used: Math.max(0, bk.used + dUsed), available: Math.max(0, bk.available + bk.pending_approval - dUsed), pending_approval: 0 }, note: ['Balance row is missing now — it will be re-created', coNote].filter(Boolean).join('. ') }); continue; }
         const livePend = num(live.d.pending_approval);
         const restored = { ...live.d, total_allocated: bk.total_allocated, accrued_this_year: bk.accrued_this_year, carried_forward: bk.carried_forward, used: Math.max(0, bk.used + dUsed), pending_approval: livePend, available: Math.max(0, bk.available + bk.pending_approval - livePend - dUsed) };
         const same = ['total_allocated', 'accrued_this_year', 'carried_forward', 'used', 'pending_approval', 'available'].every((f) => num(restored[f]) === num(live.d[f]));
-        plan.push({ ...base, id: live.id, action: same ? 'same' : 'restore', current: live.d, restored, note: dUsed ? `Leave changed since the backup (${dUsed > 0 ? '+' : ''}${dUsed} day(s) used) is kept on top` : '' });
+        plan.push({ ...base, id: live.id, action: same ? 'same' : 'restore', current: live.d, restored, note: [dUsed ? `Leave changed since the backup (${dUsed > 0 ? '+' : ''}${dUsed} day(s) used) is kept on top` : '', coNote].filter(Boolean).join('. ') });
       }
 
       // leave history (summary + month by month sheets)

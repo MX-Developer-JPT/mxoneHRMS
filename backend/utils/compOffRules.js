@@ -64,6 +64,29 @@ export function dayState({ date, today, rec, claims = [], workingDays, holidays,
   return { ...base, state: rejected ? 'rejected' : 'eligible', claimable: true, reason: rejected?.decision_note || '' };
 }
 
+/**
+ * How much the comp off balance of a year changed after a moment (a backup being restored): days credited by approvals
+ * since then, less days taken back by cancellations, plus HR corrections. Leave taken is counted separately.
+ */
+export function compOffChangeSince(claims, since, year) {
+  const later = (at) => stamp(at) !== null && stamp(at) > since;
+  let total = 0;
+  for (const c of claims) {
+    if (String(c.decided_at || '').slice(0, 4) !== String(year)) continue;
+    const reversed = Number(c.credit_reversed) || 0;
+    const cancelled = c.status === 'cancelled' && reversed + (Number(c.credit_not_recovered) || 0) > 0;   // it had been approved
+    if (!['approved', 'redeemed'].includes(c.status) && !cancelled) continue;
+    if (later(c.decided_at)) total += Number(c.days) || 1;
+    else for (const h of c.approval_history || []) {
+      if (h.action !== 'corrected' || !later(h.at)) continue;
+      const change = /^([\d.]+) → ([\d.]+)/.exec(h.note || '');
+      if (change) total += Number(change[2]) - Number(change[1]);
+    }
+    if (cancelled && later(c.cancelled_at)) total -= reversed;
+  }
+  return Math.round(total * 100) / 100;
+}
+
 export function applicationStatus(items) {
   const states = new Set(items.map((i) => (i.status === 'redeemed' ? 'approved' : i.status)));
   if (states.has('pending')) return states.size > 1 ? 'partially_decided' : 'pending';
