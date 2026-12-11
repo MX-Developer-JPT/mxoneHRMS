@@ -68,7 +68,8 @@ const noun = (a) => (intern(a) ? 'internship offer letter' : 'offer letter');
 const Noun = (a) => (intern(a) ? 'Internship offer' : 'Offer');
 const internshipTable = (a) => `<table style="width:100%;border-collapse:collapse;font-size:13px;margin:14px 0">
   ${row('Intern', esc(a.summary.candidate_name))}${row('Position', esc(a.summary.designation))}${row('Department', esc(a.summary.department))}
-  ${row('Training period', `${esc(day(a.summary.start_date))} to ${esc(day(a.summary.end_date))}`)}${row('Stipend', a.summary.stipend ? `${inr(a.summary.stipend)} per month` : '—')}</table>`;
+  ${row('Training period', `${esc(day(a.summary.start_date))} to ${esc(day(a.summary.end_date))}`)}${row('Stipend', a.summary.stipend ? `${inr(a.summary.stipend)} per month` : '—')}
+  ${a.summary.offer_note ? row('Note on the letter', esc(a.summary.offer_note)) : ''}</table>`;
 const summaryTable = (a) => (intern(a) ? internshipTable(a) : offerTable(a));
 const offerTable = (a) => `<table style="width:100%;border-collapse:collapse;font-size:13px;margin:14px 0">
   ${row('Candidate', esc(a.summary.candidate_name))}${row('Position', esc(a.summary.designation))}${row('Department', esc(a.summary.department))}${row('Location', esc(a.summary.location))}

@@ -40,7 +40,7 @@ export const NOTE_MAX = 400;
 export const printableNote = (v) => printable(String(v ?? '').replace(/\u20B9/g, ''));
 
 /** "Note: …" as the company letter writes it, rupee amounts in bold. Times has no rupee sign: it comes from another font. */
-function noteRuns(note) {
+export function noteRuns(note) {
   const text = flat(note).replace(/^note\s*[:\-]\s*/i, '');
   const runs = [{ t: 'Note: ', b: true }];
   text.split(/(\u20B9\s?[\d,]*(?:\.\d+)?(?:\/-)?)/).forEach((part, i) => {

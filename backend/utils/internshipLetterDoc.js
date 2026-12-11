@@ -5,13 +5,15 @@ import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { PDFDocument, StandardFonts, BlendMode, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
-import { wrap, widthOf, safe, ordinal } from './offerLetterDoc.js';
+import { wrap, widthOf, safe, ordinal, noteRuns } from './offerLetterDoc.js';
 import { properCase } from './properCase.js';
 
 const asset = (p) => readFileSync(fileURLToPath(new URL(`../assets/${p}`, import.meta.url)));
 const W = 612, H = 792, LEFT = 80, RIGHT = 530;
 // the company letter is set in Aptos; Helvetica is about 4.5% wider, so it is set that much smaller to break lines alike
 const SIZE = 9.9, LEAD = 14.7;
+// the title stays put; "MaxVolt Energy…", the last line, may not go below BOTTOM (the footer artwork starts under it)
+const TOP = 152.4, LAST = 659.6, BOTTOM = 700;
 const BLACK = rgb(0, 0, 0);
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -47,12 +49,13 @@ export function internshipValues(o) {
     tenure: tenure(o.startDate, o.endDate),
     stipend: rupees(o.stipend),
     benefit: v(o.benefit),
+    note: String(o.note || '').replace(/\s+/g, ' ').trim(),
   };
 }
 
 /**
  * The internship offer letter as a PDF. `o` = { salutation, name, designation, department, issueDate, startDate,
- * endDate (YYYY-MM-DD), stipend (per month), benefit }.
+ * endDate (YYYY-MM-DD), stipend (per month), benefit, note (optional) }.
  */
 export async function buildInternshipLetterDoc(o) {
   const v = internshipValues(o);
@@ -72,17 +75,18 @@ export async function buildInternshipLetterDoc(o) {
   const R = (t) => ({ t }), B = (t) => ({ t, f: 'bold' }), RS = { t: '₹', f: 'rupee' };
   const text = (t, x, y, f, size) => page.drawText(t, { x, y: H - y, font: fonts[f], size, color: BLACK });
   let shift = 0;
+  const lines = [];   // drawn at the end, once the height of the whole letter is known
   /** Mixed-style text at its place on the letter; returns how many lines it took. */
   const para = (runs, y, { size = SIZE, lead = LEAD, x = LEFT } = {}) => {
-    const lines = wrap(runs, fonts, size, RIGHT - x);
-    lines.forEach((words, n) => {
+    const wrapped = wrap(runs, fonts, size, RIGHT - x);
+    wrapped.forEach((words, n) => {
       let at = x;
       for (const w of words) {
-        for (const p of w.pieces) { page.drawText(p.t, { x: at, y: H - (y + shift + n * lead - p.rise), font: p.font, size: p.size, color: BLACK }); at += p.w; }
+        for (const p of w.pieces) { lines.push({ t: p.t, x: at, y: y + shift + n * lead - p.rise, font: p.font, size: p.size }); at += p.w; }
         at += w.gap;
       }
     });
-    return lines.length;
+    return wrapped.length;
   };
   /** A block the company letter has on `lines` lines: anything longer moves what follows down. */
   const block = (runs, y, lines = 1) => { const n = para(runs, y); shift += Math.max(0, n - lines) * LEAD; };
@@ -107,14 +111,20 @@ export async function buildInternshipLetterDoc(o) {
   if (v.benefit) block([B('Benefit: '), R(v.benefit)], 469.4);
   else shift -= 22;
   block([B('Training Period: '), ...date(v.startDate, 'bold'), R(' and will conclude on '), ...date(v.endDate, 'bold'), R('.')], 491.6);
+  // HR's note sits between the training details and the closing paragraph, as on the offer letter
+  if (v.note) shift += para(noteRuns(v.note), 520.9) * LEAD + 8;
   block([R('As a trainee, you will be working under the supervision of the '), B(`${v.department},`), R(' and you will be expected to adhere to the company\'s policies and regulations.')], 520.9, 2);
 
   // the stamp is the company's own (signed) stamp from its letter, laid over the end of "Yours sincerely" as there
-  const y = (n) => n + shift;
+  // when a long note or department would push the signature into the footer, the line spacing closes up to fit
+  const k = Math.min(1, (BOTTOM - TOP) / (LAST + shift - TOP));
+  const fit = (n) => TOP + (n - TOP) * k;
+  for (const l of lines) page.drawText(l.t, { x: l.x, y: H - fit(l.y), font: l.font, size: l.size, color: BLACK });
+  const y = (n) => fit(n + shift);
   text('Yours sincerely', LEFT, y(581.5), 'times', 11.83);   // as wide as on the company letter
   page.drawImage(stamp, { x: 133.3, y: H - y(556.4) - 86.4, width: 87.6, height: 86.4, blendMode: BlendMode.Multiply });
   text('HR Manager', LEFT, y(639.6), 'bold', 8.9);
-  text('MaxVolt Energy Industries Ltd', 80.2, y(659.6), 'timesBold', 11.26);
+  text('MaxVolt Energy Industries Ltd', 80.2, y(LAST), 'timesBold', 11.26);
 
   pdf.setTitle(`Internship Offer Letter - ${v.person}`);
   return Buffer.from(await pdf.save());

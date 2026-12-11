@@ -191,12 +191,13 @@ export default function AssetTracking() {
   const getEmployeeName = (userId) => {
     if (!userId) return '—';
     if (userId === '__common__') return 'Common asset';
-    return employees.find(e => e.user_id === userId)?.display_name || userId;
+    return getEmployee(userId)?.display_name || 'Not in employee records';
   };
 
   const getEmployee = (userId) => {
     if (userId === '__common__') return { display_name: 'Common Asset', employee_code: 'SHARED', department: 'All', designation: 'Shared Asset' };
-    return employees.find(e => e.user_id === userId);
+    // imported rows can carry the employee record's id instead of the login id
+    return employees.find(e => e.user_id === userId) || employees.find(e => e.id === userId);
   };
 
   const getTypeName = (typeId) => {

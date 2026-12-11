@@ -780,7 +780,7 @@ function buildOfferPdfParams(cand, p) {
     sal: internship ? { problems: [], rows: {}, annual_ctc: 0, gross_monthly: stipend, net_monthly: stipend, monthly_ctc: stipend, stipend_monthly: stipend } : computeOfferSalary(ctc, Number(medical_contribution) || 0, salary_overrides),
     internship: internship ? { startDate: jDate, endDate: p.internship_end_date || '', stipend, benefit: p.internship_benefit ?? '' } : null,
     reportingTo: properCase(reporting_to || ''),
-    note: internship ? '' : String(p.offer_note || '').trim().slice(0, 400),
+    note: String(p.offer_note || '').trim().slice(0, 400),
     // validity runs from the offer issue date, to the end of that day in India
     _jDate: jDate, _validTill: new Date(`${validDate}T23:59:00+05:30`), _probation: probation_months,
   };
@@ -788,7 +788,7 @@ function buildOfferPdfParams(cand, p) {
 
 /** The letter for these params: the offer letter, or the internship offer letter. */
 const buildCandidateLetter = (params) => (params.kind === 'internship'
-  ? buildInternshipLetterDoc({ salutation: params.salutation, name: params.name, designation: params.designation, department: params.department, issueDate: params.issueDate, ...params.internship })
+  ? buildInternshipLetterDoc({ salutation: params.salutation, name: params.name, designation: params.designation, department: params.department, issueDate: params.issueDate, note: params.note, ...params.internship })
   : buildOfferLetterDoc(params));
 const letterFilename = (params, name) => `${params.kind === 'internship' ? 'Internship_Offer_Letter' : 'Offer_Letter'}_${String(name || 'Candidate').replace(/\s+/g, '_')}.pdf`;
 

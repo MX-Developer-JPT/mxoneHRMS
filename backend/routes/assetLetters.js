@@ -104,7 +104,7 @@ const HANDLERS = {
     const amap = Object.fromEntries(everything.map((a) => [a.id, a]));
     const byName = await nameOfUser(cx.cu.id);
     const wb = buildAssetWorkbook(ExcelJS, {
-      assets, types: Object.values(types), employees: (await all("SELECT user_id, data FROM entities WHERE type='Employee'")).map((r) => ({ ...jparse(r.data), user_id: r.user_id || jparse(r.data)?.user_id })),
+      assets, types: Object.values(types), employees: (await all("SELECT id, user_id, data FROM entities WHERE type='Employee'")).map((r) => ({ ...jparse(r.data), id: r.id, user_id: jparse(r.data)?.user_id || r.user_id, row_user_id: r.user_id })),
       users: await all('SELECT id, full_name, email FROM users'), activity: await recordsOf('AssetActivityLog'), maintenance: await recordsOf('MaintenanceLog'),
       letters: letters.map((l) => ({ ...l, acknowledged_at: summarise(l, amap, types).acknowledged_at })),
       generatedBy: byName, scope: wanted ? 'Selected assets' : 'All assets',

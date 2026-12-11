@@ -13,6 +13,7 @@ const STATUS_FILL = { available: 'FFDCFCE7', assigned: 'FFDBEAFE', signed: 'FFCC
 const str = (v) => String(v ?? '').trim();
 const title = (v) => { const s = str(v).replace(/_/g, ' '); return s ? s[0].toUpperCase() + s.slice(1) : ''; };
 const statusLabel = (s) => STATUS_LABEL[s] || title(s) || 'Available';
+export const NOT_FOUND = 'Not in employee records';
 const money = (v) => (str(v) === '' || !Number.isFinite(Number(v)) || Number(v) === 0 ? null : Number(v));
 
 // A date-only value ("2026-11-17") as a real Excel date; anything unreadable is kept as the text that was entered.
@@ -82,14 +83,20 @@ const C = (header, key, width, extra = {}) => ({ header, key, width, ...extra })
 export function buildAssetWorkbook(ExcelJS, input) {
   const { assets = [], types = [], employees = [], users = [], activity = [], maintenance = [], letters = [], generatedBy = '', scope = 'All assets', today = istToday() } = input;
   const typeById = new Map(types.map((t) => [t.id, t]));
-  const empById = new Map(employees.map((e) => [e.user_id, e]));
+  // an asset's holder is normally the employee's login id; imported rows can carry another id of the same person, so every
+  // id the employee record has is accepted, the login id first
+  const empById = new Map();
+  for (const key of ['user_id', 'id', 'row_user_id']) for (const e of employees) if (e[key] && !empById.has(e[key])) empById.set(e[key], e);
+  // names written down while the holder was still known
+  const knownName = new Map();
+  for (const x of [...letters.map((l) => [l.user_id, l.employee_name]), ...activity.map((l) => [l.assigned_to_user_id, l.assigned_to_name])]) if (x[0] && str(x[1]) && x[1] !== x[0]) knownName.set(x[0], x[1]);
   const userById = new Map(users.map((u) => [u.id, u]));
   const assetById = new Map(assets.map((a) => [a.id, a]));
   const person = (id) => {
     if (!id) return {};
     if (id === HOLDER_COMMON) return { name: 'Common asset', code: 'SHARED' };
     const e = empById.get(id); const u = userById.get(id);
-    return { name: e?.display_name || u?.full_name || u?.email || id, code: e?.employee_code || '', department: e?.department || '', designation: e?.designation || '',
+    return { name: e?.display_name || u?.full_name || u?.email || knownName.get(id) || NOT_FOUND, code: e?.employee_code || '', department: e?.department || '', designation: e?.designation || '',
       location: e?.work_location || e?.location || '', empStatus: e?.status || '' };
   };
   const codeOf = (a) => a.asset_id || '';

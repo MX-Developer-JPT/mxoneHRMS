@@ -88,7 +88,7 @@ export function offerProblems(o = {}, masters = {}, today = '') {
     else if (isDate(o.joining_date) && o.internship_end_date <= o.joining_date) e.push('The internship must end after it starts');
     if (!printable(o.internship_benefit)) e.push('Type the benefit in English letters, so that it can be printed on the letter');
   } else if (!(Number(o.annual_ctc) > 0)) e.push('Annual CTC is required');
-  if (!isInternship(o) && !printableNote(o.offer_note)) e.push('Type the note in English letters, so that it can be printed on the letter');
+  if (!printableNote(o.offer_note)) e.push('Type the note in English letters, so that it can be printed on the letter');
   for (const [k, label] of [['probation_months', 'Probation period'], ['notice_period_days', 'Notice period']]) if (o[k] !== undefined && !(Number(o[k]) >= 0 && Number(o[k]) <= 365)) e.push(`${label} is not valid`);
   if (o.offer_valid_days !== undefined && !(Number(o.offer_valid_days) >= 1 && Number(o.offer_valid_days) <= 180)) e.push('Offer validity must be between 1 and 180 days');
   else if (issue && today && addDays(issue, Number(o.offer_valid_days) || 7) < today) e.push('With this issue date the offer would already have expired');

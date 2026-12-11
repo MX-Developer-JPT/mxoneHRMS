@@ -345,12 +345,10 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
           {field('Offer issue date', 'issue_date', 'date')}
           {field('Offer valid for (days)', 'offer_valid_days', 'number', { min: 1, max: 180 })}
         </div>
-        {!intern && (
-          <div><Label className="text-xs">Note on the offer letter (optional)</Label>
+          <div><Label className="text-xs">Note on the letter (optional)</Label>
             <textarea className="w-full border rounded-md px-2 py-1.5 text-sm bg-white" rows={2} maxLength={400} value={form.offer_note || ''} onChange={(e) => set('offer_note', e.target.value)}
               placeholder="e.g. Additionally, we are offering a one-time retention bonus of ₹1,20,000/- upon completion of one year with MaxVolt Energy Industries Limited." />
-            <p className="text-xs text-gray-500">Printed on page 1 as “Note: …”, above the validity line. Leave blank to leave it out. {(form.offer_note || '').length}/400</p></div>
-        )}
+            <p className="text-xs text-gray-500">Printed as “Note: …” {intern ? 'below the training details' : 'on page 1, above the validity line'}. Leave blank to leave it out. {(form.offer_note || '').length}/400</p></div>
       </Section>
 
       {intern ? (

@@ -138,5 +138,16 @@ await t('a filtered export leaves out other assets’ history, and an empty regi
   assert.equal(empty.getWorksheet('Asset Register').getCell('A5').value, 'No records');
 });
 
+await t('a holder stored under any of the employee’s ids is named; an unknown id is never printed', async () => {
+  const ids = ['e4f1a2b3-0000-4000-8000-000000000001', 'e4f1a2b3-0000-4000-8000-000000000002', 'e4f1a2b3-0000-4000-8000-000000000003', 'e4f1a2b3-0000-4000-8000-000000000004'];
+  const book = await reload({ today: '2026-12-11',
+    employees: [{ id: ids[0], user_id: 'login-1', display_name: 'By Record Id', employee_code: 'E1' }, { id: 'rec-2', user_id: 'login-2', row_user_id: ids[1], display_name: 'By Row Id', employee_code: 'E2' }],
+    activity: [{ asset_id: 'a3', field_changed: 'created', assigned_to_user_id: ids[2], assigned_to_name: 'Left Person', created_date: '2026-08-04 10:00:00' }],
+    assets: ids.map((h, i) => ({ id: `a${i + 1}`, asset_id: `A-${i + 1}`, asset_name: `Item ${i + 1}`, status: 'assigned', assigned_to_user_id: h })),
+  });
+  assert.deepEqual(read(book.getWorksheet('Asset Register')).map((r) => r['Held by']), ['By Record Id', 'By Row Id', 'Left Person', 'Not in employee records']);
+  for (const ws of book.worksheets) ws.eachRow((r) => r.eachCell((c) => assert.ok(!String(c.value).includes('e4f1a2b3'), `${ws.name}: ${c.value}`)));
+});
+
 if (process.env.OUT_DIR) { const fs = await import('fs'); fs.writeFileSync(`${process.env.OUT_DIR}/assets-sample.xlsx`, Buffer.from(await buildAssetWorkbook(ExcelJS, data).xlsx.writeBuffer())); }
 console.log(`\n${n} tests passed`);
