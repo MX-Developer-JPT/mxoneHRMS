@@ -35,7 +35,7 @@ function steps(c, approval) {
 function changedSinceSent(terms, history) {
   const last = history.find((h) => h.status === 'sent')?.terms;
   if (!last || !terms) return [];
-  const names = { salutation: 'title', designation: 'designation', department: 'department', location: 'location', joining_date: 'joining date', annual_ctc: 'CTC', medical_contribution: 'medical', offer_valid_days: 'validity' };
+  const names = { salutation: 'title', designation: 'designation', department: 'department', location: 'location', joining_date: 'joining date', annual_ctc: 'CTC', medical_contribution: 'medical', offer_valid_days: 'validity', offer_note: 'note' };
   return Object.entries(names).filter(([k]) => terms[k] !== undefined && String(terms[k] ?? '') !== String(last[k] ?? '')).map(([, v]) => v);
 }
 
@@ -81,6 +81,7 @@ export default function OfferDetails({ candidate, canEdit, onEdit, onClose }) {
     ['Designation', terms.designation], ['Department', terms.department], ['Office / location', terms.location && `${terms.location}${draft.is_remote ?? c.is_remote ? ' (remote)' : ''}`],
     ['Employment type', draft.employment_type || c.employment_type], ['Reporting manager', manager],
     ...(terms.internship ? [['Letter', 'Internship offer letter'], ['Internship', `${day(terms.joining_date)} to ${day(terms.end_date)}`], ['Monthly stipend', terms.stipend ? `₹${fmt(terms.stipend)}` : '']] : [['Date of joining', day(terms.joining_date)]]),
+    ...(terms.internship || !(draft.offer_note || c.offer_note) ? [] : [['Note on the letter', draft.offer_note ?? c.offer_note]]),
     ['Offer issue date', day(c.offer_issue_date || draft.issue_date)], ['Valid for', draft.offer_valid_days ? `${draft.offer_valid_days} days` : ''], ['Reference', c.offer_ref],
     ...(terms.internship ? [] : [['Annual CTC', terms.annual_ctc ? `₹${fmt(terms.annual_ctc)}` : '']]), ['Expected by candidate', terms.expected_ctc ? `₹${fmt(terms.expected_ctc)}` : ''], ['CC on the offer email', copies.join(', ')],
   ].filter(([k, v]) => v || !['Reference', 'Expected by candidate'].includes(k));

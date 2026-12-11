@@ -19,7 +19,7 @@ const today = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 
 const blank = () => ({
   salutation: '', full_name: '', email: '', phone: '', department: '', designation: '', employment_type: 'Permanent', location: '', is_remote: false, reporting_manager_id: '',
   joining_date: '', issue_date: today(), offer_valid_days: 7, annual_ctc: '', medical_contribution: 0, recipient_email: '', cc_emails: [], attachments: [],
-  letter_kind: 'offer', internship_end_date: '', stipend_monthly: '', internship_benefit: 'Medical Insurance',
+  letter_kind: 'offer', internship_end_date: '', stipend_monthly: '', internship_benefit: 'Medical Insurance', offer_note: '',
 });
 /** "6 Months", "1 Month 15 Days": as the internship letter prints it. */
 const tenure = (start, end) => {
@@ -345,6 +345,12 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
           {field('Offer issue date', 'issue_date', 'date')}
           {field('Offer valid for (days)', 'offer_valid_days', 'number', { min: 1, max: 180 })}
         </div>
+        {!intern && (
+          <div><Label className="text-xs">Note on the offer letter (optional)</Label>
+            <textarea className="w-full border rounded-md px-2 py-1.5 text-sm bg-white" rows={2} maxLength={400} value={form.offer_note || ''} onChange={(e) => set('offer_note', e.target.value)}
+              placeholder="e.g. Additionally, we are offering a one-time retention bonus of ₹1,20,000/- upon completion of one year with MaxVolt Energy Industries Limited." />
+            <p className="text-xs text-gray-500">Printed on page 1 as “Note: …”, above the validity line. Leave blank to leave it out. {(form.offer_note || '').length}/400</p></div>
+        )}
       </Section>
 
       {intern ? (

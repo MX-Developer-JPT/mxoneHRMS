@@ -1,9 +1,10 @@
 // The offer letter: one fixed two-page template (US Letter), reproduced from the company's own offer letter. Page 1 is the
-// letter, page 2 the salary break-up. Only the candidate's details and figures change; nothing else is ever added.
+// letter, page 2 the salary break-up. Only the candidate's details and figures change; the one thing HR can add is a note.
 // All positions are in points from the top-left of the page, measured on the company's letter.
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
 import { properCase } from './properCase.js';
 
 const asset = (p) => readFileSync(fileURLToPath(new URL(`../assets/${p}`, import.meta.url)));
@@ -33,6 +34,25 @@ export const printable = (v) => PRINTABLE.test(flat(v));
 // nothing the font cannot draw: accents it lacks are dropped, anything else shows as "?"
 export const safe = (v) => [...flat(v)].map((ch) => (PRINTABLE.test(ch) ? ch : ch.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '') || '?')).join('');
 
+/** The longest note that still fits on page 1. */
+export const NOTE_MAX = 400;
+/** Whether the note can be printed: the Times characters, and the rupee sign. */
+export const printableNote = (v) => printable(String(v ?? '').replace(/\u20B9/g, ''));
+
+/** "Note: …" as the company letter writes it, rupee amounts in bold. Times has no rupee sign: it comes from another font. */
+function noteRuns(note) {
+  const text = flat(note).replace(/^note\s*[:\-]\s*/i, '');
+  const runs = [{ t: 'Note: ', b: true }];
+  text.split(/(\u20B9\s?[\d,]*(?:\.\d+)?(?:\/-)?)/).forEach((part, i) => {
+    if (!part) return;
+    // safe() trims, and the spaces around an amount matter
+    const keep = (x) => (x.trim() ? `${/^\s/.test(x) ? ' ' : ''}${safe(x)}${/\s$/.test(x) ? ' ' : ''}` : x);
+    if (i % 2) runs.push({ t: '\u20B9', f: 'rupee' }, { t: keep(part.slice(1)), b: true });
+    else runs.push({ t: keep(part) });
+  });
+  return runs;
+}
+
 /** Above this annual CTC the variable component is VPP, not bonus — the Salary Structure rule. */
 export const VPP_ABOVE = 1000000;
 
@@ -51,6 +71,7 @@ export function letterBlocks(o) {
   const department = /\bdepartment$/i.test(safe(o.department)) ? safe(o.department) : `${safe(o.department)} Department`;
   const B = (t) => ({ t, b: true }), R = (t) => ({ t });
   const P = (y, runs, extra = {}) => ({ y, runs, size: 10.4, lead: 12, lines: 1, ...extra });
+  const note = flat(o.note);
   return [
     P(177, longDate(o.issueDate), { size: 9.5 }),
     P(202, [R('Dear '), B([safe(o.salutation), safe(o.name)].filter(Boolean).join(' '))], { size: 9.5 }),
@@ -61,6 +82,8 @@ export function letterBlocks(o) {
     P(351, [B(`Salary: Annual CTC- INR ${Math.round(Number(o.annualCTC) || 0).toLocaleString('en-US')}/-`)], { x: 121, bullet: 'dot' }),
     P(363, [B('Date of Joining:  '), ...longDate(o.joiningDate)], { x: 121, bullet: 'dot' }),
     P(375, [B('Documentation:  '), ...longDate(o.joiningDate)], { x: 121, bullet: 'dot' }),
+    // the note takes its own lines (none are reserved for it) and a gap; what follows moves down
+    ...(note ? [P(395, noteRuns(note), { lines: 0, after: 8 })] : []),
     P(395, [R('This offer letter is valid until '), ...longDate(o.validDate), R('. Please send a signed copy of this letter indicating your acceptance to join and a resignation acceptance letter from your current employer to our HR.')], { lines: 2 }),
     P(427, [R('The joining formalities and induction will be carried out in our Ghaziabad office. Please submit the following documents to HR at the time of your joining:')], { lines: 2 }),
     ...JOINING_DOCUMENTS.map((t, i) => P([462, 472.6, 483.4, 494.2, 505, 515.8][i], [R(t)], { x: 114, size: 9.5, lead: 10.8, bullet: 'arrow' })),
@@ -107,7 +130,7 @@ function layoutLetter(o, fonts, k) {
     const x = b.x || LEFT, size = b.size * k, lead = b.lead * k;
     const lines = wrap(b.runs, fonts, size, b.justify ? JUSTIFIED : LEFT + WIDTH - x);
     out.push({ ...b, x, size, lead, wrapped: lines, y: b.y + shift });
-    shift += lines.length * lead - b.lines * b.lead;
+    shift += lines.length * lead - b.lines * b.lead + (b.after || 0);
   }
   return { blocks: out, shift };
 }
@@ -233,13 +256,17 @@ function drawSalary(page, fonts, art, o) {
 
 /**
  * The offer letter as a PDF. `o` = { salutation, name, designation, department, location, issueDate, joiningDate,
- * validDate (all YYYY-MM-DD), annualCTC, sal (from computeOfferSalary) }.
+ * validDate (all YYYY-MM-DD), annualCTC, sal (from computeOfferSalary), note (optional) }.
  */
 export async function buildOfferLetterDoc(offer) {
   const o = { ...offer, ...Object.fromEntries(['name', 'designation', 'department', 'location'].map((k) => [k, properCase(offer[k])])) };
   const pdf = await PDFDocument.create();
   const fonts = {};
   for (const [k, name] of Object.entries(FONTS)) fonts[k] = await pdf.embedFont(name);
+  if (String(o.note || '').includes('\u20B9')) {
+    pdf.registerFontkit(fontkit);
+    fonts.rupee = await pdf.embedFont(asset('fonts/Poppins-SemiBold.ttf'), { subset: true });
+  }
   const image = (file) => pdf.embedPng(asset(file));
   const letterhead = await image('offer-letterhead.png');
   const art = { title: await image('offer-title.png'), confidential: await image('offer-confidential.png'), stamp: await image('company-stamp.png') };

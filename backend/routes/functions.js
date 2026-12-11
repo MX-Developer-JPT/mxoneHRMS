@@ -780,6 +780,7 @@ function buildOfferPdfParams(cand, p) {
     sal: internship ? { problems: [], rows: {}, annual_ctc: 0, gross_monthly: stipend, net_monthly: stipend, monthly_ctc: stipend, stipend_monthly: stipend } : computeOfferSalary(ctc, Number(medical_contribution) || 0, salary_overrides),
     internship: internship ? { startDate: jDate, endDate: p.internship_end_date || '', stipend, benefit: p.internship_benefit ?? '' } : null,
     reportingTo: properCase(reporting_to || ''),
+    note: internship ? '' : String(p.offer_note || '').trim().slice(0, 400),
     // validity runs from the offer issue date, to the end of that day in India
     _jDate: jDate, _validTill: new Date(`${validDate}T23:59:00+05:30`), _probation: probation_months,
   };
@@ -12606,6 +12607,7 @@ router.post('/:name', async (req, res) => {
         offer_ctc: internship ? 0 : ctc,
         offer_ctc_annual: internship ? 0 : ctc,
         offer_kind: internship ? 'internship' : 'offer',
+        offer_note: pdfParams.note,
         ...(internship ? { stipend_monthly: sal.stipend_monthly, internship_end_date: input.internship_end_date, internship_benefit: input.internship_benefit || '' } : {}),
         joining_date: jDate,
         designation: pos,

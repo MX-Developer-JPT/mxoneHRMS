@@ -73,7 +73,8 @@ const summaryTable = (a) => (intern(a) ? internshipTable(a) : offerTable(a));
 const offerTable = (a) => `<table style="width:100%;border-collapse:collapse;font-size:13px;margin:14px 0">
   ${row('Candidate', esc(a.summary.candidate_name))}${row('Position', esc(a.summary.designation))}${row('Department', esc(a.summary.department))}${row('Location', esc(a.summary.location))}
   ${row('Employment type', esc(a.summary.employment_type))}${row('Reporting manager', esc(a.summary.reporting_to || '—'))}${row('Date of joining', esc(day(a.summary.joining_date)))}
-  ${row('Annual CTC', `<b>${inr(a.summary.annual_ctc)}</b>`)}${row('Monthly gross / net', `${inr(a.summary.gross_monthly)} / ${inr(a.summary.net_monthly)}`)}</table>`;
+  ${row('Annual CTC', `<b>${inr(a.summary.annual_ctc)}</b>`)}${row('Monthly gross / net', `${inr(a.summary.gross_monthly)} / ${inr(a.summary.net_monthly)}`)}
+  ${a.summary.offer_note ? row('Note on the letter', esc(a.summary.offer_note)) : ''}</table>`;
 const button = (href, label, color) => `<a href="${href}" style="display:inline-block;background:${color};color:#ffffff;padding:13px 34px;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px;margin:0 10px 8px 0">${label}</a>`;
 
 function requestMail(a) {
@@ -126,7 +127,7 @@ export async function requestApproval({ candidate, input, salary, params, actor,
     summary: {
       candidate_name: params.name, designation: params.designation, department: params.department, location: params.location, employment_type: input.employment_type,
       reporting_to: properCase(input.reporting_to || ''), joining_date: input.joining_date, annual_ctc: Number(input.annual_ctc) || 0, gross_monthly: salary.gross_monthly, net_monthly: salary.net_monthly,
-      probation_months: Number(input.probation_months ?? 6), notice_period_days: Number(input.notice_period_days ?? 30),
+      probation_months: Number(input.probation_months ?? 6), notice_period_days: Number(input.notice_period_days ?? 30), offer_note: params.note,
       ...(params.kind === 'internship' ? { letter_kind: 'internship', start_date: input.joining_date, end_date: input.internship_end_date, stipend: Number(input.stipend_monthly) || 0 } : {}),
     },
   };
