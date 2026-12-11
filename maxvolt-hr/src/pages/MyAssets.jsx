@@ -45,7 +45,7 @@ export default function MyAssets() {
       const currentUser = await base44.auth.me();
       setUser(currentUser);
       const [assetData, typeData, empData] = await Promise.all([
-        base44.entities.Asset.filter({ assigned_to_user_id: currentUser.id, status: { $in: ['assigned', 'signed'] } }, '-assignment_date', 500),
+        base44.entities.Asset.filter({ assigned_to_user_id: currentUser.id, status: { $in: ['assigned', 'signed', 'under_repair'] } }, '-assignment_date', 500),
         base44.entities.AssetType.list(),
         base44.entities.Employee.filter({ user_id: currentUser.id }, '', 1),
       ]);
@@ -246,7 +246,7 @@ export default function MyAssets() {
                         <div>
                           <div className="flex items-center gap-2 flex-wrap mb-1">
                             <h3 className="font-semibold text-lg">{asset.asset_name}</h3>
-                            <Badge className={STATUS_COLORS[asset.status]}>{asset.status === 'signed' ? 'Signed' : 'Assigned'}</Badge>
+                            <Badge className={STATUS_COLORS[asset.status]}>{asset.status === 'signed' ? 'Signed' : asset.status === 'under_repair' ? 'Under repair' : 'Assigned'}</Badge>
                             {asset.is_temporary && <Badge className="bg-orange-100 text-orange-700"><Clock className="w-3 h-3 mr-0.5" />Temporary</Badge>}
                             {isOverdue && <Badge className="bg-red-100 text-red-700"><AlertTriangle className="w-3 h-3 mr-1" />Return Overdue</Badge>}
                           </div>

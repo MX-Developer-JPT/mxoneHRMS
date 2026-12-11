@@ -688,21 +688,27 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
                 const today = new Date().toISOString().slice(0, 10);
                 const updatedAssets = assets.map(a =>
                   (a.id === asset.id || a.asset_entity_id === asset.asset_entity_id)
-                    ? { ...a, status: condition === 'good' ? 'returned' : condition, returned_date: today, returned_by: currentUser.full_name, condition, notes: notes || a.notes }
+                    ? { ...a, status: condition === 'good' ? 'returned' : condition, returned_date: condition === 'missing' ? '' : today, returned_by: currentUser.full_name, condition, notes: notes || a.notes }
                     : a
                 );
                 setAssets(updatedAssets);
-                // Also update the Asset entity so it becomes available again
+                // Keep Asset Tracking in step: back to stock, or marked lost when it was not handed back.
                 if (asset.asset_entity_id) {
                   try {
-                    await base44.entities.Asset.update(asset.asset_entity_id, {
-                      status: 'available',
-                      assigned_to_user_id: '',
-                      return_date: today,
-                      condition,
-                      notes: `Returned by ${exit.user?.full_name || ''} on ${today}. ${notes || ''}`.trim(),
-                    });
-                  } catch (e) { console.warn('Asset entity update failed:', e.message); }
+                    const held = await base44.entities.Asset.filter({ assigned_to_user_id: exit.user_id });
+                    const current = held.find(a => a.id === asset.asset_entity_id);
+                    if (current) {
+                      const missing = condition === 'missing';
+                      const note = `${missing ? 'Not returned' : 'Returned'} at exit by ${exit.user?.full_name || 'the employee'} on ${today}.${notes ? ` ${notes}` : ''}`;
+                      await base44.entities.Asset.update(current.id, {
+                        status: missing ? 'lost' : 'available',
+                        assigned_to_user_id: '',
+                        ...(missing ? {} : { condition, returned_condition: condition, returned_date: today }),
+                        return_notes: note,
+                        notes: current.notes ? `${current.notes}\n${note}` : note,
+                      });
+                    }
+                  } catch (e) { toast.error(`Asset Tracking was not updated: ${e.message}`); }
                 }
                 await callExit('updateExitAssets', { assets: updatedAssets }, `${asset.name} marked as returned`);
               }}

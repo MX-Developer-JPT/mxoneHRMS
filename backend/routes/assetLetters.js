@@ -6,6 +6,7 @@
 //   al_get       one letter with its stored content
 //   al_pdf       print-ready A4 PDF, with or without the digital letterhead
 //   al_event     record a print / preview of a letter in its history
+//   al_export    the whole asset register (or chosen assets) as a formatted Excel workbook
 //
 // A letter is a SNAPSHOT: the structured content (employee, asset specifications, wording) is stored on the letter at the
 // moment it is generated and both the screen preview and the PDF are rendered from that snapshot. Editing the asset later
@@ -16,13 +17,13 @@ import { one, all, run } from '../db.js';
 import { allSchemas, resolveSchema, specFingerprint } from '../utils/assetSpecs.js';
 import { buildModel, buildPdf as renderLetterPdf } from '../utils/assetLetterDoc.js';
 import { logAssetActivity, auditLog } from '../utils/assetAudit.js';
+import { buildAssetWorkbook } from '../utils/assetExport.js';
+import { isAssetStaff, istToday } from '../utils/assetRules.js';
 
 const MANAGE = ['hr', 'admin', 'front_desk_admin'];
 const VIEW_ALL = ['hr', 'admin', 'management', 'front_desk_admin'];
 const fail = (res, error, code = 400) => res.status(code).json({ success: false, error });
 const jparse = (s) => { try { return JSON.parse(s); } catch { return null; } };
-const istNow = () => new Date(Date.now() + 5.5 * 3600 * 1000);
-const istToday = () => istNow().toISOString().slice(0, 10);
 
 // ── storage ──
 // A user's role may sit in `role` or in `custom_role` (an employee given the front-desk role keeps role='user'), so a permission
@@ -84,8 +85,35 @@ function summarise(l, assetMap, types) {
   };
 }
 
+async function recordsOf(type) {
+  return (await all('SELECT id, data, created_at, updated_at FROM entities WHERE type=$1', [type]))
+    .map((r) => { const d = jparse(r.data); return d ? { ...d, id: r.id, created_date: r.created_at, updated_date: r.updated_at } : null; }).filter(Boolean);
+}
+
 // ── handlers ──
 const HANDLERS = {
+  async al_export({ p, cx, res }) {
+    const emp = await one("SELECT data::jsonb->>'department' AS d FROM entities WHERE type='Employee' AND user_id=$1", [cx.cu.id]);
+    if (!isAssetStaff({ roles: cx.roles, department: emp?.d })) return fail(res, 'Only HR, admin, management, front desk or the IT / Admin department can export assets', 403);
+    const everything = await recordsOf('Asset');
+    const wanted = Array.isArray(p.asset_ids) ? new Set(p.asset_ids.map(String)) : null;
+    const assets = wanted ? everything.filter((a) => wanted.has(a.id)) : everything;
+    const { default: ExcelJS } = await import('exceljs');
+    const letters = await allLetters();
+    const types = await loadTypes();
+    const amap = Object.fromEntries(everything.map((a) => [a.id, a]));
+    const byName = await nameOfUser(cx.cu.id);
+    const wb = buildAssetWorkbook(ExcelJS, {
+      assets, types: Object.values(types), employees: (await all("SELECT user_id, data FROM entities WHERE type='Employee'")).map((r) => ({ ...jparse(r.data), user_id: r.user_id || jparse(r.data)?.user_id })),
+      users: await all('SELECT id, full_name, email FROM users'), activity: await recordsOf('AssetActivityLog'), maintenance: await recordsOf('MaintenanceLog'),
+      letters: letters.map((l) => ({ ...l, acknowledged_at: summarise(l, amap, types).acknowledged_at })),
+      generatedBy: byName, scope: wanted ? 'Selected assets' : 'All assets',
+    });
+    const buf = await wb.xlsx.writeBuffer();
+    await auditLog('Asset', 'register', cx.cu.id, 'export', { assets: assets.length });
+    return res.json({ success: true, count: assets.length, base64: Buffer.from(buf).toString('base64'), filename: `Maxvolt_Assets_${istToday()}.xlsx` });
+  },
+
   async al_schemas({ res }) {
     const types = await loadTypes();
     const byType = {};
@@ -197,8 +225,8 @@ const HANDLERS = {
       const r = await one("SELECT id, data FROM entities WHERE type='Asset' AND id=$1", [id]);
       const a = r ? jparse(r.data) : null;
       if (!a || a.assigned_to_user_id !== cx.cu.id) continue;       // returned or moved since: nothing to sign for that one
-      const upd = { ...a, status: 'signed', signed_at: at, signed_by_name: name, notes: `${a.notes ? a.notes + '\n' : ''}✓ Digitally signed by ${name} on ${at.slice(0, 10)} (letter ${l.ref_no})` };
-      await run("UPDATE entities SET status='signed', data=$1, updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify(upd), r.id]);
+      const upd = { ...a, status: a.status === 'under_repair' ? a.status : 'signed', signed_at: at, signed_by_name: name, notes: `${a.notes ? a.notes + '\n' : ''}✓ Digitally signed by ${name} on ${at.slice(0, 10)} (letter ${l.ref_no})` };
+      await run('UPDATE entities SET status=$1, data=$2, updated_at=NOW()::TEXT WHERE id=$3', [upd.status, JSON.stringify(upd), r.id]);
       await logAssetActivity({ asset_id: a.id, asset_name: a.asset_name, asset_identifier: a.asset_id, previous_status: a.status || 'assigned', new_status: 'signed', assigned_to_user_id: cx.cu.id, assigned_to_name: name, changed_by_user_id: cx.cu.id, changed_by_name: name, field_changed: 'checkout', new_value: 'Digitally signed & acknowledged', notes: `Handover letter ${l.ref_no} signed by the employee.` });
       signedAssets++;
     }

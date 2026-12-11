@@ -5,7 +5,8 @@ import { Router } from 'express';
 import { assetProblem, cleanSpecs } from '../utils/assetSpecs.js';
 import { ensureManagerRole } from '../utils/managerRole.js';
 import { CANDIDATE_TYPES, candidateAccess, hasFullCandidateAccess, maskAudit } from '../utils/candidateAccess.js';
-import { auditAssetChange } from '../utils/assetAudit.js';
+import { auditAssetChange, auditAssetDelete, auditMaintenance } from '../utils/assetAudit.js';
+import { isAssetStaff, isOwnAcknowledgement, normaliseAsset, assetWriteProblem, assetPatchForMaintenance, assetDeleteProblem } from '../utils/assetRules.js';
 import { v4 as uuidv4 } from 'uuid';
 import jwt from 'jsonwebtoken';
 import { one, all, run, withTransaction } from '../db.js';
@@ -227,7 +228,20 @@ async function filterPipRows(data, cu) {
   return data.filter(d => d.manager_user_id === cu.id || (d.employee_user_id === cu.id && !(d.source === 'kra' && ['draft', 'pending_hr_review'].includes(d.status))));
 }
 
+// The asset register (costs, serial numbers, who holds what) is for the people who run it; everyone else sees only their own.
+const ASSET_RECORD_TYPES = new Set(['Asset', 'MaintenanceLog', 'AssetActivityLog']);
+async function isAssetStaffUser(cu) {
+  const u = await one('SELECT role, custom_role FROM users WHERE id=$1', [cu.id]);
+  const e = await one("SELECT data::jsonb->>'department' AS d FROM entities WHERE type='Employee' AND user_id=$1", [cu.id]);
+  const roles = [u?.role, u?.custom_role].filter(Boolean);
+  if (isAssetStaff({ roles, department: e?.d })) return true;
+  const it = await one("SELECT data FROM entities WHERE type='ExitClearanceConfig' AND data::jsonb->>'dept_key'='it'");
+  return isAssetStaff({ itClearanceOwner: !!(it && JSON.parse(it.data).owner_user_ids?.includes(cu.id)) });
+}
+const ownAssetRows = (data, cu) => data.filter(d => d.assigned_to_user_id === cu.id);
+
 async function filterSensitive(data, cu, type) {
+  if (ASSET_RECORD_TYPES.has(type)) return (await isAssetStaffUser(cu)) ? data : ownAssetRows(data, cu);
   if (type === 'Exit') return filterExitRows(data, cu);
   if (type === 'PerformanceImprovementPlan') return filterPipRows(data, cu);
   if (!SENSITIVE_TYPES.has(type)) return data;
@@ -844,16 +858,55 @@ function buildOrderLimit(sort, limit) {
 // enforce HR-only access, anonymity and small-group rules. The generic entity API must never list them.
 // Asset specifications: only the fields of the asset's category survive, and IMEI / serial / registration numbers must be unique
 // across all assets (checked whenever a value is new or changed, so an old duplicate never blocks an unrelated edit).
-async function assetValidation(data, current) {
+async function assetValidation(data, current, patch = data) {
   const typeRow = data.asset_type_id ? await one("SELECT data FROM entities WHERE type='AssetType' AND id=$1", [data.asset_type_id]) : null;
   const atype = typeRow ? JSON.parse(typeRow.data) : null;
   if (data.specs !== undefined) data.specs = cleanSpecs(data.specs, atype);
   const others = (await all("SELECT data FROM entities WHERE type='Asset' AND id<>$1", [data.id || ''])).map(r => { try { return JSON.parse(r.data); } catch { return null; } }).filter(Boolean);
-  return { atype, problem: assetProblem(data, current, atype, others) };
+  return { atype, problem: assetWriteProblem(current, patch, data, others) || assetProblem(data, current, atype, others) };
+}
+
+// Applies a status change that comes from somewhere else (a repair) with the same rules and history as a direct edit.
+async function applyAssetPatch(cu, assetId, patch) {
+  const row = await one("SELECT data FROM entities WHERE type='Asset' AND id=$1", [assetId]);
+  if (!row) return;
+  const current = JSON.parse(row.data);
+  const next = normaliseAsset(current, { ...current, ...patch });
+  await run("UPDATE entities SET data=$1, status=$2, updated_at=NOW()::TEXT WHERE id=$3", [JSON.stringify(next), next.status, assetId]);
+  const t = next.asset_type_id ? await one("SELECT data FROM entities WHERE type='AssetType' AND id=$1", [next.asset_type_id]) : null;
+  await auditAssetChange(cu, current, next, t ? JSON.parse(t.data) : null);
+}
+async function maintenanceChanged(cu, log, action) {
+  const row = await one("SELECT data FROM entities WHERE type='Asset' AND id=$1", [log.asset_id || '']);
+  const asset = row ? JSON.parse(row.data) : null;
+  await auditMaintenance(cu, log, asset, action);
+  const open = await one("SELECT id FROM entities WHERE type='MaintenanceLog' AND id<>$1 AND data::jsonb->>'asset_id'=$2 AND data::jsonb->>'status'='in_progress' LIMIT 1", [log.id, log.asset_id || '']);
+  const patch = assetPatchForMaintenance(asset, action === 'deleted' ? 'deleted' : log.status, !!open);
+  if (patch) await applyAssetPatch(cu, asset.id, patch);
 }
 
 const PRIVATE_TYPES = new Set(['CompOff', 'CompOffAudit', 'CompOffConfig', 'AttendanceTransfer', 'ConfirmationCase', 'ProbationReview', 'ConfirmationReminderLog', 'AuthorisedSignatory', 'LetterDispatch', 'OfferLetterDispatch', 'OfferAudit', 'OfferApproval', 'LeftGatePassMailLog', 'OvertimePolicy', 'HrEmailAudit', 'SurveyResponse', 'PulseAccessLog', 'MisInsightState', 'MisConfig', 'LdPolicyAck', 'LdOrgQuiz', 'LdProductQuiz', 'LdCourseQuiz', 'RoasterConfig', 'Feedback360', 'Kiosk', 'KioskLog', 'ApSettings', 'ApCycle', 'ApTemplate', 'ApReview', 'ApMeeting', 'ApGoal', 'ApDevPlan', 'ApAudit', 'ApNotify', 'AssetLetter', 'MrfMaster', 'AttendanceBulkBatch', 'LeaveImportSnapshot', 'CvReviewBatch', 'RecruitmentConfig', 'CandidateIntake', 'FieldTrip', 'FieldTripSnap', 'TrackingDevice', 'FieldDaySummary']);   // policy acknowledgements are permanent records: only the L&D functions may touch them; Feedback360 rows hold the reviewer's id, so they are read only through the 360 functions (anonymity); Kiosk holds kiosk credentials and KioskLog the kiosk audit trail — only /api/kiosk-admin may touch them; FieldTrip holds the GPS trail of field staff — written only by the field-duty functions (so nobody can edit or delete their own points or distance) and read only through getFieldRoute/getFieldLive/getFieldTripTrail, which enforce the reporting hierarchy
 router.use('/:type', (req, res, next) => (PRIVATE_TYPES.has(req.params.type) ? res.status(403).json({ error: 'Not available' }) : next()));
+
+// Asset records are written by asset staff only. An employee may do one thing: sign for an asset that is with them.
+router.use(['/Asset', '/AssetType', '/MaintenanceLog', '/AssetActivityLog'], async (req, res, next) => {
+  if (req.method === 'GET' || (req.method === 'POST' && /^\/filter\/?$/i.test(req.path))) return next();
+  const cu = getCurrentUser(req);
+  if (!cu) return res.status(401).json({ error: 'Unauthorized' });
+  const type = req.baseUrl.split('/').pop();
+  const id = req.path.split('/').filter(Boolean)[0];
+  if (type === 'AssetActivityLog' && req.method !== 'POST') return res.status(403).json({ error: 'Asset history is permanent and cannot be changed' });
+  if (await isAssetStaffUser(cu)) return next();
+  if (type === 'Asset' && req.method === 'PATCH' && id) {
+    const row = await one("SELECT data FROM entities WHERE type='Asset' AND id=$1", [id]);
+    if (row && isOwnAcknowledgement(JSON.parse(row.data), req.body || {}, cu.id)) return next();
+  }
+  if (type === 'AssetActivityLog' && req.body?.field_changed === 'checkout') {
+    const row = await one("SELECT data FROM entities WHERE type='Asset' AND id=$1", [String(req.body.asset_id || '')]);
+    if (row && JSON.parse(row.data).assigned_to_user_id === cu.id) return next();
+  }
+  return res.status(403).json({ error: 'You do not have permission to change asset records' });
+});
 
 // Exit cases are driven by the exit workflow functions (resignation, approvals, clearance, settlement). Writing the record directly
 // would let anyone — including the employee on their own case — skip approvals or change a settlement, so the generic API may only
@@ -1014,6 +1067,7 @@ router.get('/:type/:id', async (req, res) => {
   if (!row) return res.status(404).json({ error: 'Not found' });
   const data = parseRow(row);
   if (!(await canAccessSensitive(cu, type, data.user_id))) return res.status(403).json({ error: 'Access denied' });
+  if (ASSET_RECORD_TYPES.has(type) && !(await filterSensitive([data], cu, type)).length) return res.status(403).json({ error: 'Access denied' });
   if (type === 'PerformanceImprovementPlan' && !(await filterPipRows([data], cu)).length) return res.status(403).json({ error: 'Access denied' });
   if (type === 'MrfRulesConfig' || CANDIDATE_TYPES.has(type) || (type === 'JobRequisition' && data.mrf_version === 2)) {
     const [visible] = await filterMrfRows([data], cu, type);
@@ -1118,7 +1172,8 @@ router.post('/:type', async (req, res) => {
 
   let assetAtype = null;
   if (type === 'Asset') {
-    const v = await assetValidation(data, null);
+    Object.assign(data, normaliseAsset(null, data));
+    const v = await assetValidation(data, null, body);
     if (v.problem) return res.status(400).json({ error: v.problem });
     assetAtype = v.atype;
   }
@@ -1172,7 +1227,8 @@ router.post('/:type', async (req, res) => {
   }
   if (type === 'Leave') auditCompOffLeave(data, data.status === 'approved' ? 'balance_used' : 'balance_reserved', cu.id, cu.full_name || '');
 
-  if (type === 'Asset') auditAssetChange(cu, null, data, assetAtype).catch(() => {});
+  if (type === 'Asset') await auditAssetChange(cu, null, data, assetAtype);
+  if (type === 'MaintenanceLog') await maintenanceChanged(cu, data, 'added').catch(e => console.error('[assets] maintenance sync failed:', e.message));
 
   // Post-creation hook: notify reporting manager (fire and forget)
   (async () => {
@@ -1456,7 +1512,8 @@ router.patch('/:type/:id', async (req, res) => {
 
   let patchedAssetType = null;
   if (type === 'Asset') {
-    const v = await assetValidation(updated, current);
+    Object.assign(updated, normaliseAsset(current, updated));
+    const v = await assetValidation(updated, current, req.body);
     if (v.problem) return res.status(400).json({ error: v.problem });
     patchedAssetType = v.atype;
   }
@@ -1467,7 +1524,8 @@ router.patch('/:type/:id', async (req, res) => {
      updated.is_active !== false ? 1 : 0, id]
   );
 
-  if (type === 'Asset') auditAssetChange(cu, current, updated, patchedAssetType).catch(() => {});
+  if (type === 'Asset') await auditAssetChange(cu, current, updated, patchedAssetType);
+  if (type === 'MaintenanceLog' && (updated.status !== current.status || updated.asset_id !== current.asset_id)) await maintenanceChanged(cu, updated, 'updated').catch(e => console.error('[assets] maintenance sync failed:', e.message));
   // A candidate marked JOINED fills one position of their manpower requisition (counted once, closes the requisition when full).
   if (type === 'Candidate' && req.body.status === 'joined' && current.status !== 'joined') import('./mrf.js').then(m => m.mrfCandidateJoined({ ...updated, id }, cu.id)).catch(e => console.warn('[mrf] join hook failed:', e.message));
 
@@ -1641,7 +1699,7 @@ router.patch('/:type/:id', async (req, res) => {
           await notifyMany([req.body.assigned_to_user_id], {
             title: 'Asset Assigned to You',
             message: `${updated.asset_name || 'An asset'} (${updated.asset_id || ''}) has been assigned to you.`,
-            type: 'info', link: '/AssetTracking',
+            type: 'info', link: '/MyAssets',
           });
         }
       } else if (type === 'GatePass' && req.body.status === 'approved' && current.status !== 'approved' && updated.current_location) {
@@ -1786,7 +1844,20 @@ router.delete('/:type/:id', async (req, res) => {
     } catch (e) { console.error('[entities] holiday delete audit failed:', e.message); }
   }
 
+  let removed = null;
+  if (type === 'Asset' || type === 'MaintenanceLog') {
+    const r = await one('SELECT data FROM entities WHERE type=$1 AND id=$2', [type, id]);
+    removed = r ? { ...JSON.parse(r.data), id } : null;
+    const problem = type === 'Asset' && assetDeleteProblem(removed);
+    if (problem) return res.status(400).json({ error: problem });
+  }
+  if (type === 'AssetType' && await one("SELECT id FROM entities WHERE type='Asset' AND data::jsonb->>'asset_type_id'=$1 LIMIT 1", [id])) {
+    return res.status(400).json({ error: 'Assets of this type still exist — move or delete them first.' });
+  }
+
   const result = await run('DELETE FROM entities WHERE type=$1 AND id=$2', [type, id]);
+  if (removed && type === 'Asset') await auditAssetDelete(cu, removed);
+  if (removed && type === 'MaintenanceLog') await maintenanceChanged(cu, removed, 'deleted').catch(e => console.error('[assets] maintenance sync failed:', e.message));
   if (result.rowCount === 0) return res.status(404).json({ error: 'Not found' });
   cacheInvalidate(type);
   res.json({ success: true });

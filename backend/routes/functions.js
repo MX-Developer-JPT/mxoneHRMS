@@ -13919,10 +13919,10 @@ ${contextBlock || 'No employee context available — answer from general policy 
         available:    allAssets.filter(a => ['available','in_stock'].includes(a.status)).length,
         underRepair:  allAssets.filter(a => ['under_repair','repair'].includes(a.status)).length,
         discarded:    allAssets.filter(a => ['discarded','retired'].includes(a.status)).length,
-        commonAssets: allAssets.filter(a => a.is_common || a.assignment_type === 'shared').length,
-        overdueReturns: allAssets.filter(a => a.expected_return_date && a.expected_return_date < today && ['assigned', 'signed'].includes(a.status)).length,
-        totalValue:   allAssets.reduce((s, a) => s + (a.purchase_cost || 0), 0),
-        byType: Object.entries(allAssets.reduce((acc, a) => { const t = a.asset_type||a.category||'Other'; acc[t]=(acc[t]||0)+1; return acc; }, {})).map(([name, count]) => ({ name, count })),
+        commonAssets: allAssets.filter(a => a.assigned_to_user_id === '__common__').length,
+        overdueReturns: allAssets.filter(a => a.return_date && String(a.return_date).slice(0, 10) < today && ['assigned', 'signed'].includes(a.status)).length,
+        totalValue:   allAssets.reduce((s, a) => s + (Number(a.purchase_cost) || 0), 0),
+        byType: Object.entries(allAssets.reduce((acc, a) => { const t = a.asset_type_name||'Other'; acc[t]=(acc[t]||0)+1; return acc; }, {})).map(([name, count]) => ({ name, count })),
       };
 
       // updated_at (not carried by parseEntities) is used as a proxy for "when
@@ -19101,19 +19101,21 @@ ${twSlabRows.map(s=>`<tr><td class="right">${s.income_from.toFixed(2)}</td><td c
           const assets = parseEntities(await all("SELECT data FROM entities WHERE type='Asset' AND data::jsonb->>'status' IN ('assigned','signed')"));
           const emps   = parseEntities(await all("SELECT data FROM entities WHERE type='Employee' AND status='active'"));
           const empMap = Object.fromEntries(emps.map(e => [e.user_id, e]));
+          const typeNames = Object.fromEntries(parseEntities(await all("SELECT data FROM entities WHERE type='AssetType'")).map(t => [t.id, t.name]));
           let filtered = assets;
           if (scopedIds) filtered = filtered.filter(a => scopedIds.includes(a.assigned_to_user_id));
           if (department && department !== 'all') filtered = filtered.filter(a => empMap[a.assigned_to_user_id]?.department === department);
           return res.json({
             report_type,
-            columns: ['Asset ID','Asset Name','Type','Brand','Serial No','Assigned To','Department','Assigned Date','Expected Return'],
+            columns: ['Asset ID','Asset Name','Type','Brand','Serial No','IMEI','Assigned To','Employee Code','Department','Assigned Date','Expected Return'],
             rows: filtered.map(a => {
               const e = empMap[a.assigned_to_user_id] || {};
+              const common = a.assigned_to_user_id === '__common__';
               return [
-                a.asset_id||a.id||'', a.asset_name||a.name||'', a.asset_type||a.category||'',
-                a.brand||'', a.serial_number||'',
-                e.display_name||a.assigned_to_name||'', e.department||'',
-                a.assigned_date||'', a.expected_return_date||'—',
+                a.asset_id||a.id||'', a.asset_name||a.name||'', typeNames[a.asset_type_id]||a.asset_type_name||'',
+                a.specs?.brand||a.specs?.make||'', a.serial_number||'', a.specs?.imei_1||'',
+                common ? `Common — ${a.common_location || 'location not set'}` : e.display_name||'', e.employee_code||'', e.department||'',
+                a.assignment_date||'', a.return_date||'—',
               ];
             }),
             total: filtered.length,

@@ -11,6 +11,8 @@ const FIELD_ICONS = {
   return: RotateCcw,
   condition: Wrench,
   checkout: FileText,
+  letter: FileText,
+  maintenance: Wrench,
 };
 
 const FIELD_LABELS = {
@@ -20,6 +22,10 @@ const FIELD_LABELS = {
   return: 'Returned',
   condition: 'Condition Update',
   checkout: 'Digital Checkout',
+  letter: 'Handover Letter',
+  maintenance: 'Maintenance',
+  specs: 'Details Updated',
+  deleted: 'Asset Deleted',
 };
 
 export default function AssetActivityLog({ logs }) {

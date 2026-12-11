@@ -13,12 +13,16 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import { fmtDate, isPastDate } from '@/lib/assetDates';
+import { fmtDate } from '@/lib/assetDates';
 import AssetActivityLog from '@/components/assets/AssetActivityLog';
 import AssetLetterDialog from '@/components/assets/AssetLetterDialog';
 import AssetLettersHistory from '@/components/assets/AssetLettersHistory';
 import { AssetSpecFields, CustomFieldsEditor, specValue } from '@/components/assets/AssetSpecFields';
 import { al } from '@/lib/assetLetters';
+import AssetHistoryDialog from '@/components/assets/AssetHistoryDialog';
+import { matchesSearch, matchesFilters, isOverdue as overdueOn, detectHeaderRow, importDate, statusText, STATUS_OPTIONS } from '@/lib/assetRegister';
+import { downloadBase64 } from '@/lib/download';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 const TYPE_ICONS = {
   laptop: Laptop, monitor: Monitor, smartphone: Smartphone, keyboard: Keyboard,
@@ -72,6 +76,7 @@ const STATUS_COLORS = {
   signed: 'bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-300',
   under_repair: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300',
   discarded: 'bg-gray-200 text-gray-700 dark:bg-gray-800 dark:text-gray-400',
+  lost: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300',
 };
 
 // An asset assigned to an employee stays "in active use" whether or not they've
@@ -102,6 +107,10 @@ export default function AssetTracking() {
   // NOT used to filter already-assigned asset name lookups (getEmployeeName).
   const [operatorUserIds, setOperatorUserIds] = useState(new Set());
   const [filterStatus, setFilterStatus] = useState('all');
+  const [filterCondition, setFilterCondition] = useState('all');
+  const [filterDept, setFilterDept] = useState('all');
+  const [historyAsset, setHistoryAsset] = useState(null);
+  const [exporting, setExporting] = useState(false);
   const [selectedTypeId, setSelectedTypeId] = useState(null);
   const [tab, setTab] = useState(() => { try { return new URLSearchParams(window.location.search).get('tab') || 'inventory'; } catch { return 'inventory'; } });
   const goTab = (t) => { setTab(t); try { const u = new URL(window.location.href); u.searchParams.set('tab', t); window.history.replaceState({}, '', u); } catch { /* ignore */ } };
@@ -112,7 +121,7 @@ export default function AssetTracking() {
   const [saving, setSaving] = useState(false);
   const [showReturnDialog, setShowReturnDialog] = useState(false);
   const [returningAsset, setReturningAsset] = useState(null);
-  const [returnForm, setReturnForm] = useState({ returned_condition: 'good', returned_date: format(new Date(), 'yyyy-MM-dd'), notes: '' });
+  const [returnForm, setReturnForm] = useState({ returned_condition: 'good', returned_date: format(new Date(), 'yyyy-MM-dd'), notes: '', send_for_repair: false });
   const [showMaintenanceDialog, setShowMaintenanceDialog] = useState(false);
   const [editingMaintenance, setEditingMaintenance] = useState(null);
   const [maintenanceLogs, setMaintenanceLogs] = useState([]);
@@ -153,11 +162,11 @@ export default function AssetTracking() {
   const loadData = async () => {
     try {
       const [assetData, typeData, empData, logsData, activityData, users] = await Promise.all([
-        base44.entities.Asset.list('-created_date', 1000),
+        base44.entities.Asset.list('-created_date', 10000),
         base44.entities.AssetType.filter({ is_active: true }, 'name'),
         base44.entities.Employee.list(),
-        base44.entities.MaintenanceLog.list('-created_date', 500),
-        base44.entities.AssetActivityLog.list('-created_date', 200),
+        base44.entities.MaintenanceLog.list('-created_date', 5000),
+        base44.entities.AssetActivityLog.list('-created_date', 500),
         base44.entities.User.list().catch(() => []),
       ]);
       setAssets(assetData);
@@ -226,26 +235,24 @@ export default function AssetTracking() {
   }, [assets, assetTypes]);
 
   // Flat filtered list
-  const filteredAssets = useMemo(() => {
-    return assets.filter(a => {
-      const s = search.toLowerCase();
-      const matchSearch = !s || a.asset_name?.toLowerCase().includes(s) ||
-        a.asset_id?.toLowerCase().includes(s) || a.serial_number?.toLowerCase().includes(s) ||
-        a.model_number?.toLowerCase().includes(s) ||
-        String(a.specs?.imei_1 || '').includes(s) || String(a.specs?.imei_2 || '').includes(s) ||
-        getEmployeeName(a.assigned_to_user_id).toLowerCase().includes(s);
-      const matchStatus = filterStatus === 'all' || a.status === filterStatus;
-      const matchType = !selectedTypeId || a.asset_type_id === selectedTypeId;
-      return matchSearch && matchStatus && matchType;
-    });
-  }, [assets, search, filterStatus, selectedTypeId]);
+  const today = format(new Date(), 'yyyy-MM-dd');
+  const holderText = (a) => {
+    if (!a.assigned_to_user_id) return '';
+    const e = getEmployee(a.assigned_to_user_id);
+    return [e?.display_name, e?.employee_code, e?.department].filter(Boolean).join(' ');
+  };
+  const holderDept = (a) => (a.assigned_to_user_id && a.assigned_to_user_id !== '__common__' ? employees.find(e => e.user_id === a.assigned_to_user_id)?.department || '' : '');
+  const departments = useMemo(() => [...new Set(assets.map(holderDept).filter(Boolean))].sort(), [assets, employees]);
+  const filteredAssets = useMemo(() => assets.filter(a => matchesSearch(a, search, holderText(a))
+    && matchesFilters(a, { status: filterStatus, condition: filterCondition, typeId: selectedTypeId, department: filterDept }, holderDept(a), today)),
+  [assets, employees, search, filterStatus, filterCondition, filterDept, selectedTypeId]);
 
   const stats = useMemo(() => ({
     total: assets.length,
     assigned: assets.filter(a => ACTIVE_ASSIGNMENT_STATUSES.includes(a.status)).length,
     available: assets.filter(a => a.status === 'available').length,
     underRepair: assets.filter(a => a.status === 'under_repair').length,
-    overdueReturns: assets.filter(a => ACTIVE_ASSIGNMENT_STATUSES.includes(a.status) && a.return_date && isPastDate(a.return_date)).length,
+    overdueReturns: assets.filter(a => overdueOn(a, today)).length,
   }), [assets]);
 
   // --- Asset Type Management ---
@@ -290,7 +297,7 @@ export default function AssetTracking() {
       await base44.entities.AssetType.delete(type.id);
       toast.success('Asset type deleted');
       loadData();
-    } catch { toast.error('Could not delete the asset type'); }
+    } catch (e) { toast.error(e?.message || 'Could not delete the asset type'); }
   };
 
   // --- Asset Management ---
@@ -315,7 +322,7 @@ export default function AssetTracking() {
       assigned_to_user_id: '', assignment_date: '', return_date: '', common_location: '',
       condition: 'good', purchase_date: '', purchase_cost: '',
       warranty_expiry: '', status: 'available', notes: '',
-      is_temporary: false, temporary_reason: '', specs: {},
+      is_temporary: false, temporary_reason: '', specs: {}, vendor_name: '', invoice_number: '', ownership: '',
     });
     setSelectedTypeId(typeId || null);
     setShowAssetDialog(true);
@@ -334,6 +341,7 @@ export default function AssetTracking() {
       warranty_expiry: asset.warranty_expiry || '', status: asset.status || 'available', notes: asset.notes || '',
       is_temporary: asset.is_temporary || false, temporary_reason: asset.temporary_reason || '',
       specs: { ...(asset.specs || {}) }, common_location: asset.common_location || '',
+      vendor_name: asset.vendor_name || '', invoice_number: asset.invoice_number || '', ownership: asset.ownership || '',
     });
     setShowAssetDialog(true);
   };
@@ -381,10 +389,13 @@ export default function AssetTracking() {
         // a common asset belongs to a PLACE: no employee, no letter, no digital signature
         const place = String(assetForm.common_location || '').trim();
         data.common_location = place; data.assigned_to_user_id = place ? '__common__' : '';
-        if (data.status !== 'under_repair' && data.status !== 'discarded') data.status = place ? 'assigned' : 'available';
+        if (!['under_repair', 'discarded', 'lost'].includes(data.status)) data.status = place ? 'assigned' : 'available';
       } else { data.common_location = ''; if (data.assigned_to_user_id === '__common__') data.assigned_to_user_id = ''; }
-      if (isCommonType) { /* status decided above */ } else if (data.assigned_to_user_id) data.status = (editingAsset?.status === 'signed' && editingAsset.assigned_to_user_id === data.assigned_to_user_id) ? 'signed' : 'assigned';
-      else if (!editingAsset || assetForm.status === 'available') data.status = 'available';
+      // Under repair / discarded / lost are chosen by the user; anything else follows from whether someone holds the asset.
+      if (['discarded', 'lost'].includes(data.status)) { data.assigned_to_user_id = ''; data.common_location = ''; }
+      else if (isCommonType || data.status === 'under_repair') { /* kept as chosen */ }
+      else if (data.assigned_to_user_id) data.status = (editingAsset?.status === 'signed' && editingAsset.assigned_to_user_id === data.assigned_to_user_id) ? 'signed' : 'assigned';
+      else data.status = 'available';
 
       let savedId = editingAsset?.id;
       if (editingAsset) {
@@ -410,7 +421,7 @@ export default function AssetTracking() {
       await base44.entities.Asset.delete(id);
       toast.success('Asset deleted');
       loadData();
-    } catch { toast.error('Could not delete the asset'); }
+    } catch (e) { toast.error(e?.message || 'Could not delete the asset'); }
   };
 
   const handleAssignEmployee = async (asset, userId) => {
@@ -426,7 +437,7 @@ export default function AssetTracking() {
       toast.success(`Asset assigned to ${name}`);
       await loadData();
       if (!isCommon) openLetterFor(userId, [asset.id], [{ ...asset, assigned_to_user_id: userId, status: 'assigned', assignment_date: format(new Date(), 'yyyy-MM-dd') }]);
-    } catch { toast.error('Error assigning asset'); }
+    } catch (e) { toast.error(e?.message || 'Error assigning asset'); }
   };
 
   // A common asset is assigned to a PLACE: ask where, and record it (no employee, no letter).
@@ -443,7 +454,7 @@ export default function AssetTracking() {
 
   const openReturnDialog = (asset) => {
     setReturningAsset(asset);
-    setReturnForm({ returned_condition: 'good', returned_date: format(new Date(), 'yyyy-MM-dd'), notes: '' });
+    setReturnForm({ returned_condition: ['new', 'good', 'fair', 'poor', 'damaged'].includes(asset.condition) ? asset.condition : 'good', returned_date: format(new Date(), 'yyyy-MM-dd'), notes: '', send_for_repair: false });
     setShowReturnDialog(true);
   };
 
@@ -451,22 +462,49 @@ export default function AssetTracking() {
     if (!returningAsset) return;
     setSaving(true);
     try {
+      const remarks = returnForm.notes.trim();
       await base44.entities.Asset.update(returningAsset.id, {
         assigned_to_user_id: '',
-        status: 'available',
+        status: returnForm.send_for_repair ? 'under_repair' : 'available',
+        condition: returnForm.returned_condition,
         returned_condition: returnForm.returned_condition,
         returned_date: returnForm.returned_date,
+        return_notes: remarks,
         assignment_date: '',
         return_date: '',
+        common_location: '',
         is_temporary: false,
         temporary_reason: '',
-        notes: returningAsset.notes ? `${returningAsset.notes}\nReturned: ${returnForm.notes}` : `Returned: ${returnForm.notes}`,
+        ...(remarks ? { notes: `${returningAsset.notes ? returningAsset.notes + '\n' : ''}Returned ${returnForm.returned_date}: ${remarks}` } : {}),
       });
       toast.success(`${returningAsset.asset_name} returned successfully`);
       setShowReturnDialog(false);
       loadData();
-    } catch { toast.error('Error returning asset'); }
+    } catch (e) { toast.error(e?.message || 'Error returning asset'); }
     setSaving(false);
+  };
+
+  // Takes an asset out of use (or brings it back), keeping its record and history.
+  const setAssetStatus = async (asset, status, question) => {
+    if (question && !confirm(question)) return;
+    try {
+      await base44.entities.Asset.update(asset.id, { status });
+      toast.success(`${asset.asset_name} updated`);
+      loadData();
+    } catch (e) { toast.error(e?.message || 'Could not change the status'); }
+  };
+
+  // Hands an asset straight from one employee to another; the history keeps both periods.
+  const handleTransfer = async (asset, userId) => {
+    const name = employees.find(e => e.user_id === userId)?.display_name || 'employee';
+    if (!confirm(`Transfer ${asset.asset_name} from ${getEmployeeName(asset.assigned_to_user_id)} to ${name}?`)) return;
+    try {
+      const patch = { assigned_to_user_id: userId, status: 'assigned', assignment_date: today };
+      await base44.entities.Asset.update(asset.id, patch);
+      toast.success(`Asset transferred to ${name}`);
+      await loadData();
+      openLetterFor(userId, [asset.id], [{ ...asset, ...patch }]);
+    } catch (e) { toast.error(e?.message || 'Error transferring asset'); }
   };
 
   const handleUnassignAsset = async (asset) => {
@@ -481,7 +519,7 @@ export default function AssetTracking() {
       });
       toast.success('Asset unassigned');
       loadData();
-    } catch { toast.error('Error unassigning asset'); }
+    } catch (e) { toast.error(e?.message || 'Error unassigning asset'); }
   };
 
   // --- Bulk Selection ---
@@ -570,6 +608,7 @@ export default function AssetTracking() {
     if (!maintenanceForm.asset_id || !maintenanceForm.maintenance_type || !maintenanceForm.service_date) {
       toast.error('Asset, type and service date are required'); return;
     }
+    if (maintenanceForm.completion_date && maintenanceForm.completion_date < maintenanceForm.service_date) { toast.error('The completion date cannot be before the service date'); return; }
     setSaving(true);
     try {
       const data = { ...maintenanceForm, cost: parseFloat(maintenanceForm.cost) || 0 };
@@ -580,24 +619,19 @@ export default function AssetTracking() {
         await base44.entities.MaintenanceLog.create(data);
         toast.success('Maintenance log added');
       }
-      // If marking as in_progress/completed, update asset status
-      if (data.status === 'in_progress' && selectedAssetForMaintenance?.status !== 'under_repair') {
-        await base44.entities.Asset.update(data.asset_id, { status: 'under_repair' });
-      }
-      if (data.status === 'completed' && selectedAssetForMaintenance?.status === 'under_repair') {
-        await base44.entities.Asset.update(data.asset_id, { status: 'available', condition: 'good' });
-      }
       setShowMaintenanceDialog(false);
       loadData();
-    } catch { toast.error('Error saving maintenance log'); }
+    } catch (e) { toast.error(e?.message || 'Error saving maintenance log'); }
     setSaving(false);
   };
 
   const handleDeleteMaintenance = async (logId) => {
     if (!confirm('Delete this maintenance log?')) return;
-    await base44.entities.MaintenanceLog.delete(logId);
-    toast.success('Maintenance log deleted');
-    loadData();
+    try {
+      await base44.entities.MaintenanceLog.delete(logId);
+      toast.success('Maintenance log deleted');
+      loadData();
+    } catch (e) { toast.error(e?.message || 'Could not delete the record'); }
   };
 
   const maintenanceTypeColors = {
@@ -625,68 +659,9 @@ export default function AssetTracking() {
     if (f) setImportFile(f);
   };
 
-  const norm = (s) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/\.+$/g, '');
-
-  // field key -> normalized header aliases this column could be labelled.
-  // Includes both the human sheet headers ("Serial No.") and this page's
-  // own legacy CSV template headers ("serial_number") for backward compat.
-  const IMPORT_ALIASES = {
-    personName: ['name'],
-    designation: ['designation'],
-    department: ['department'],
-    category: ['system', 'assest', 'asset', 'asset type', 'asset_type_name', 'asset type name', 'category'],
-    usageState: ['used/sphare', 'used/spare'],
-    location: ['location', 'address'],
-    quantity: ['quantity', 'count'],
-    serial: ['serial number', 'serial no', 'serial_number', 'serialno', 'serial no.'],
-    spec: ['specification', 'model', 'model number', 'model_number', 'spec', 'lan port', 'port/gb'],
-    productId: ['product id', 'product_id'],
-    ownership: ['ownership'],
-    letterIssued: ['letter issued'],
-    putToDate: ['put to date', 'put to use', 'purchase_date', 'purchase date'],
-    handoverDate: ['handover date', 'assignment_date', 'assignment date'],
-    assetNameLegacy: ['asset_name', 'asset name'],
-    purchaseCost: ['purchase_cost', 'purchase cost'],
-    warrantyExpiry: ['warranty_expiry', 'warranty expiry'],
-    notesCol: ['notes', 'remarks', 'remark'],
-    condition: ['condition'],
-  };
-
-  // Scans the first 10 rows of a sheet for the header row — the one whose
-  // cells match the most alias groups — and returns a field->columnIndex
-  // map. Returns null if fewer than 2 fields are recognizable (not an
-  // asset-register-shaped sheet).
-  const detectHeaderRow = (rawRows) => {
-    let best = null;
-    for (let r = 0; r < Math.min(10, rawRows.length); r++) {
-      const row = rawRows[r] || [];
-      const colMap = {};
-      row.forEach((cell, c) => {
-        const h = norm(cell);
-        if (!h) return;
-        for (const [field, aliases] of Object.entries(IMPORT_ALIASES)) {
-          if (colMap[field] !== undefined) continue;
-          if (aliases.some(a => h === a || h.includes(a))) colMap[field] = c;
-        }
-      });
-      const matched = Object.keys(colMap).length;
-      if (matched >= 2 && (!best || matched > best.matched)) best = { rowIdx: r, colMap, matched };
-    }
-    return best;
-  };
-
   // "Owned V5 Laptops" -> "V5 Laptops", "Switch Hub" -> "Switch Hub" — used
   // as the asset category for sheets with no per-row System/Category column.
   const sheetCategoryHint = (sheetName) => sheetName.replace(/^\s*(owned|rented)\s+/i, '').trim() || sheetName;
-
-  const excelSerialToDate = (v) => {
-    if (v instanceof Date) return isNaN(v.getTime()) ? '' : v.toISOString().slice(0, 10);
-    if (typeof v === 'number' && v > 20000 && v < 60000) {
-      const d = new Date(Date.UTC(1899, 11, 30) + v * 86400000);
-      return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
-    }
-    return String(v || '').trim();
-  };
 
   const parseWorkbookToRows = (wb, XLSX) => {
     const parsed = [];
@@ -723,11 +698,13 @@ export default function AssetTracking() {
           productId: String(get('productId', row) || '').trim(),
           ownership: String(get('ownership', row) || '').trim(),
           letterIssued: String(get('letterIssued', row) || '').trim(),
-          purchaseDate: excelSerialToDate(get('putToDate', row)),
-          assignmentDate: excelSerialToDate(get('handoverDate', row)),
+          purchaseDate: importDate(get('putToDate', row)),
+          assignmentDate: importDate(get('handoverDate', row)),
           assetNameLegacy: legacyName,
           purchaseCost: parseFloat(get('purchaseCost', row)) || 0,
-          warrantyExpiry: excelSerialToDate(get('warrantyExpiry', row)),
+          warrantyExpiry: importDate(get('warrantyExpiry', row)),
+          vendor: String(get('vendor', row) || '').trim(),
+          invoice: String(get('invoice', row) || '').trim(),
           notes: String(get('notesCol', row) || '').trim(),
           condition: String(get('condition', row) || '').trim(),
         });
@@ -804,7 +781,6 @@ export default function AssetTracking() {
           const type = await findOrCreateType(effectiveCategory);
 
           const noteParts = [];
-          if (row.ownership) noteParts.push(`Ownership: ${row.ownership}`);
           if (row.usageState) noteParts.push(`Status: ${row.usageState}`);
           if (row.productId) noteParts.push(`Product ID: ${row.productId}`);
           if (row.letterIssued) noteParts.push(`Letter Issued: ${row.letterIssued}`);
@@ -836,6 +812,7 @@ export default function AssetTracking() {
               purchase_date: row.purchaseDate || '',
               purchase_cost: row.purchaseCost || 0,
               warranty_expiry: row.warrantyExpiry || '',
+              vendor_name: row.vendor, invoice_number: row.invoice, ownership: row.ownership,
               notes: noteParts.join(' | '),
               status: emp ? 'assigned' : 'available',
               ...(emp ? { assigned_to_user_id: emp.user_id, assignment_date: row.assignmentDate || row.purchaseDate || '' } : {}),
@@ -863,7 +840,7 @@ export default function AssetTracking() {
   };
 
   const handleDownloadTemplate = () => {
-    const headers = ['asset_name', 'asset_type_name', 'serial_number', 'model_number', 'condition', 'purchase_date', 'purchase_cost', 'warranty_expiry', 'notes'];
+    const headers = ['asset_name', 'asset_type_name', 'serial_number', 'model_number', 'condition', 'purchase_date', 'purchase_cost', 'warranty_expiry', 'vendor_name', 'invoice_number', 'notes'];
     const sampleTypeNames = assetTypes.length > 0
       ? assetTypes.slice(0, 3).map(t => t.name)
       : ['Laptop', 'Monitor', 'Chair'];
@@ -877,8 +854,8 @@ export default function AssetTracking() {
 
   // --- Bulk Export ---
   const exportToCSV = (filename, headers, rows) => {
-    const escape = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
-    const csv = [headers.map(escape).join(','), ...rows.map(r => headers.map(h => escape(r[h] || '')).join(','))].join('\n');
+    const escape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csv = [headers.map(escape).join(','), ...rows.map(r => headers.map(h => escape(r[h])).join(','))].join('\n');
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -887,37 +864,16 @@ export default function AssetTracking() {
     toast.success(`${filename} downloaded`);
   };
 
-  const handleExportAvailable = () => {
-    const available = assets.filter(a => a.status === 'available' || a.status === 'unassigned');
-    if (available.length === 0) { toast.error('No available assets to export'); return; }
-    const headers = ['asset_id', 'asset_name', 'asset_type_name', 'serial_number', 'model_number', 'condition', 'purchase_date', 'purchase_cost', 'warranty_expiry', 'status', 'notes'];
-    const rows = available.map(a => ({
-      asset_id: a.asset_id, asset_name: a.asset_name, asset_type_name: a.asset_type_name || getTypeName(a.asset_type_id),
-      serial_number: a.serial_number, model_number: a.model_number, condition: a.condition,
-      purchase_date: a.purchase_date, purchase_cost: a.purchase_cost, warranty_expiry: a.warranty_expiry, status: a.status, notes: a.notes,
-    }));
-    exportToCSV(`Available_Assets_${format(new Date(), 'yyyy-MM-dd')}.csv`, headers, rows);
-  };
-
-  const handleExportAssigned = () => {
-    const assigned = assets.filter(a => ACTIVE_ASSIGNMENT_STATUSES.includes(a.status) && a.assigned_to_user_id);
-    if (assigned.length === 0) { toast.error('No assigned assets to export'); return; }
-    const headers = ['asset_id', 'asset_name', 'asset_type_name', 'serial_number', 'model_number', 'condition', 'employee_name', 'employee_code', 'department', 'designation', 'assignment_date', 'return_date', 'is_temporary', 'temporary_reason'];
-    const rows = assigned.map(a => {
-      const emp = getEmployee(a.assigned_to_user_id);
-      return {
-        asset_id: a.asset_id, asset_name: a.asset_name, asset_type_name: a.asset_type_name || getTypeName(a.asset_type_id),
-        serial_number: a.serial_number, model_number: a.model_number, condition: a.condition,
-        employee_name: emp?.display_name || getEmployeeName(a.assigned_to_user_id),
-        employee_code: emp?.employee_code || '',
-        department: emp?.department || '',
-        designation: emp?.designation || '',
-        assignment_date: a.assignment_date, return_date: a.return_date,
-        is_temporary: a.is_temporary ? 'Yes' : 'No',
-        temporary_reason: a.temporary_reason || '',
-      };
-    });
-    exportToCSV(`Assigned_Assets_${format(new Date(), 'yyyy-MM-dd')}.csv`, headers, rows);
+  // The Excel workbook is built by the server, which holds the specifications, history, repairs and letters.
+  const handleExport = async (list, label) => {
+    if (list && list.length === 0) { toast.error(`No ${label} assets to export`); return; }
+    setExporting(true);
+    try {
+      const d = await al('al_export', list ? { asset_ids: list.map(a => a.id) } : {});
+      downloadBase64(d.base64, list ? d.filename.replace('Assets', `Assets_${label}`) : d.filename);
+      toast.success(`${d.count} asset(s) exported`);
+    } catch (e) { toast.error(e?.message || 'Export failed'); }
+    setExporting(false);
   };
 
   const handlePrintAllForEmployee = (userId) => {
@@ -937,8 +893,17 @@ export default function AssetTracking() {
             <p className="text-muted-foreground text-sm mt-1">Inventory management — track and assign company assets</p>
           </div>
           <div className="flex gap-2 flex-wrap">
-            <Button variant="outline" onClick={handleExportAvailable}><Download className="w-4 h-4 mr-2" />Available</Button>
-            <Button variant="outline" onClick={handleExportAssigned}><Download className="w-4 h-4 mr-2" />Assigned</Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" disabled={exporting}>{exporting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}Export Excel</Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => handleExport(null, 'all')}>Everything (all assets)</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleExport(filteredAssets, 'filtered')}>Current search and filters ({filteredAssets.length})</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleExport(assets.filter(a => a.status === 'available'), 'available')}>Available only</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleExport(assets.filter(a => ACTIVE_ASSIGNMENT_STATUSES.includes(a.status)), 'assigned')}>Assigned only</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button variant="outline" onClick={() => setShowImportDialog(true)}><Upload className="w-4 h-4 mr-2" />Import</Button>
             <Button variant="outline" onClick={() => { setShowLetters(true); reloadLetters(); }}><FileText className="w-4 h-4 mr-2" />Letters{letters.some(l => l.outdated) && <Badge className="ml-1.5 bg-amber-100 text-amber-800 text-[10px]">{letters.filter(l => l.outdated).length}</Badge>}</Button>
             <Button variant="outline" onClick={openNewType}><Tags className="w-4 h-4 mr-2" />Types</Button>
@@ -953,7 +918,7 @@ export default function AssetTracking() {
             { label: 'Available', value: stats.available, icon: CheckCircle2, color: 'text-green-600', bg: 'bg-green-50 dark:bg-green-900/20', go: () => { setSelectedTypeId(null); setFilterStatus('available'); goTab('all'); } },
             { label: 'Assigned', value: stats.assigned, icon: UserCheck, color: 'text-primary', bg: 'bg-blue-50 dark:bg-blue-900/20', go: () => goTab('assignments') },
             { label: 'Under Repair', value: stats.underRepair, icon: AlertTriangle, color: 'text-yellow-600', bg: 'bg-yellow-50 dark:bg-yellow-900/20', go: () => { setSelectedTypeId(null); setFilterStatus('under_repair'); goTab('all'); } },
-            { label: 'Overdue Returns', value: stats.overdueReturns, icon: AlertTriangle, color: 'text-red-600', bg: 'bg-red-50 dark:bg-red-900/20' },
+            { label: 'Overdue Returns', value: stats.overdueReturns, icon: AlertTriangle, color: 'text-red-600', bg: 'bg-red-50 dark:bg-red-900/20', go: () => { setSelectedTypeId(null); setFilterStatus('overdue'); goTab('all'); } },
           ].map(s => (
             <Card key={s.label} className={`${s.bg} border-0 ${s.go ? 'cursor-pointer hover:shadow-md transition-shadow' : ''}`} onClick={s.go}>
               <CardContent className="p-4 flex items-center gap-3">
@@ -984,7 +949,7 @@ export default function AssetTracking() {
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
-                {assets.filter(a => ACTIVE_ASSIGNMENT_STATUSES.includes(a.status) && a.return_date && isPastDate(a.return_date)).slice(0, 5).map(a => (
+                {assets.filter(a => overdueOn(a, today)).slice(0, 5).map(a => (
                   <div key={a.id} className="flex items-center justify-between gap-2 flex-wrap text-sm bg-white dark:bg-gray-800 rounded p-2 border">
                     <span className="font-medium min-w-0 break-words">{a.asset_id} — {a.asset_name}</span>
                     <span className="text-gray-500 min-w-0 break-words">{getEmployeeName(a.assigned_to_user_id)}</span>
@@ -1017,12 +982,7 @@ export default function AssetTracking() {
                 const s = invSearch.toLowerCase();
                 if (type.name?.toLowerCase().includes(s) || type.code?.toLowerCase().includes(s)) return true;
                 const group = groupedAssets[type.id];
-                return (group?.assets || []).some(a =>
-                  a.asset_name?.toLowerCase().includes(s) ||
-                  a.asset_id?.toLowerCase().includes(s) ||
-                  a.serial_number?.toLowerCase().includes(s) ||
-                  getEmployeeName(a.assigned_to_user_id)?.toLowerCase().includes(s)
-                );
+                return (group?.assets || []).some(a => matchesSearch(a, invSearch, holderText(a)));
               }).map(type => {
                 const group = groupedAssets[type.id] || { total: 0, available: 0, assigned: 0, underRepair: 0, assets: [] };
                 const Icon = getTypeIcon(type.icon);
@@ -1150,15 +1110,33 @@ export default function AssetTracking() {
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                   <Input className="pl-9" placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} />
                 </div>
-                <Select value={filterStatus} onValueChange={setFilterStatus}>
-                  <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+                <Select value={selectedTypeId || 'all'} onValueChange={v => setSelectedTypeId(v === 'all' ? null : v)}>
+                  <SelectTrigger className="w-36" aria-label="Asset type"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Status</SelectItem>
-                    <SelectItem value="available">Available</SelectItem>
-                    <SelectItem value="assigned">Assigned</SelectItem>
-                    <SelectItem value="under_repair">Under Repair</SelectItem>
-                    <SelectItem value="unassigned">Unassigned</SelectItem>
-                    <SelectItem value="discarded">Discarded</SelectItem>
+                    <SelectItem value="all">All types</SelectItem>
+                    {assetTypes.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <Select value={filterStatus} onValueChange={setFilterStatus}>
+                  <SelectTrigger className="w-36" aria-label="Status"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All status</SelectItem>
+                    {STATUS_OPTIONS.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
+                    <SelectItem value="overdue">Overdue return</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={filterCondition} onValueChange={setFilterCondition}>
+                  <SelectTrigger className="w-36" aria-label="Condition"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All conditions</SelectItem>
+                    {['new', 'good', 'fair', 'poor', 'damaged'].map(c => <SelectItem key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <Select value={filterDept} onValueChange={setFilterDept}>
+                  <SelectTrigger className="w-40" aria-label="Department"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All departments</SelectItem>
+                    {departments.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
                   </SelectContent>
                 </Select>
                 {selectedTypeId && (
@@ -1219,18 +1197,18 @@ export default function AssetTracking() {
                 {filteredAssets.map(asset => {
                   const emp = getEmployee(asset.assigned_to_user_id);
                   const Icon = getTypeIcon(assetTypes.find(t => t.id === asset.asset_type_id)?.icon);
-                  const isOverdue = ACTIVE_ASSIGNMENT_STATUSES.includes(asset.status) && asset.return_date && isPastDate(asset.return_date);
+                  const isOverdue = overdueOn(asset, today);
                   return (
                     <div key={asset.id} className="flex flex-wrap items-center justify-between border rounded-lg p-3 hover:bg-muted/30 transition-colors gap-2">
                       <div className="flex items-center gap-3">
-                        {asset.status === 'available' && (
+                        {asset.status === 'available' && !assetTypes.find(t => t.id === asset.asset_type_id)?.is_common && (
                           <input type="checkbox" className="w-4 h-4 rounded accent-blue-600 cursor-pointer" checked={bulkSelected.has(asset.id)} onChange={() => toggleBulkSelect(asset.id)} />
                         )}
                         <div className="p-2 bg-primary/10 rounded-lg"><Icon className="w-4 h-4 text-primary" /></div>
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
                             <p className="font-semibold text-sm">{asset.asset_name}</p>
-                            <Badge className={STATUS_COLORS[asset.status]}>{asset.status?.replace('_', ' ')}</Badge>
+                            <Badge className={STATUS_COLORS[asset.status]}>{statusText(asset.status)}</Badge>
                             <Badge className={CONDITION_COLORS[asset.condition]}>{asset.condition}</Badge>
                           </div>
                           <p className="text-xs text-muted-foreground">
@@ -1254,7 +1232,14 @@ export default function AssetTracking() {
                         {asset.is_temporary && (
                           <Badge className="bg-orange-100 text-orange-700 text-[10px]"><Clock className="w-3 h-3 mr-0.5" />Temporary</Badge>
                         )}
-                        {ACTIVE_ASSIGNMENT_STATUSES.includes(asset.status) && asset.assigned_to_user_id === '__common__' ? (
+                        {asset.status === 'under_repair' ? (
+                          <>
+                            <Button size="xs" variant="outline" className="h-7 text-xs text-green-600" onClick={() => setAssetStatus(asset, asset.assigned_to_user_id ? 'assigned' : 'available', `Mark the repair of ${asset.asset_name} as done?`)}><Check className="w-3 h-3 mr-1" /> Repair done</Button>
+                            {asset.assigned_to_user_id && <Button size="xs" variant="outline" className="h-7 text-xs" onClick={() => openReturnDialog(asset)}><RotateCcw className="w-3 h-3 mr-1" /> Return</Button>}
+                          </>
+                        ) : ['discarded', 'lost'].includes(asset.status) ? (
+                          <Button size="xs" variant="outline" className="h-7 text-xs" onClick={() => setAssetStatus(asset, 'available', `Put ${asset.asset_name} back into stock?`)}><RotateCcw className="w-3 h-3 mr-1" /> Restore</Button>
+                        ) : ACTIVE_ASSIGNMENT_STATUSES.includes(asset.status) && asset.assigned_to_user_id === '__common__' ? (
                           <>
                             <Button size="xs" variant="outline" className="h-7 text-xs" onClick={() => handleAssignCommon(asset)}>📍 Move</Button>
                             <Button size="xs" variant="ghost" className="h-7 text-xs text-orange-600" onClick={() => handleUnassignAsset(asset)} title="Take back to stock"><UserX className="w-3 h-3" /></Button>
@@ -1267,7 +1252,27 @@ export default function AssetTracking() {
                             <Button size="xs" variant="outline" className="h-7 text-xs text-green-600" onClick={() => openReturnDialog(asset)}>
                               <RotateCcw className="w-3 h-3 mr-1" /> Return
                             </Button>
-                            <Button size="xs" variant="ghost" className="h-7 text-xs text-orange-600" onClick={() => handleUnassignAsset(asset)}>
+                            <Popover open={!!assetAssignOpen[asset.id]} onOpenChange={open => setAssetAssignOpen(prev => ({ ...prev, [asset.id]: open }))}>
+                              <PopoverTrigger asChild>
+                                <Button size="xs" variant="outline" className="h-7 text-xs">Transfer</Button>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-[240px] p-0" align="end">
+                                <Command>
+                                  <CommandInput placeholder="Transfer to..." />
+                                  <CommandList>
+                                    <CommandEmpty>No employee found.</CommandEmpty>
+                                    <CommandGroup>
+                                      {employees.filter(e => e.status === 'active' && !operatorUserIds.has(e.user_id) && e.user_id !== asset.assigned_to_user_id).map(e => (
+                                        <CommandItem key={e.user_id} value={`${e.display_name || ''} ${e.employee_code || ''}`} onSelect={() => { setAssetAssignOpen(prev => ({ ...prev, [asset.id]: false })); handleTransfer(asset, e.user_id); }}>
+                                          {e.display_name} ({e.employee_code})
+                                        </CommandItem>
+                                      ))}
+                                    </CommandGroup>
+                                  </CommandList>
+                                </Command>
+                              </PopoverContent>
+                            </Popover>
+                            <Button size="xs" variant="ghost" className="h-7 text-xs text-orange-600" title="Unassign (no return details)" onClick={() => handleUnassignAsset(asset)}>
                               <UserX className="w-3 h-3" />
                             </Button>
                           </>
@@ -1298,8 +1303,9 @@ export default function AssetTracking() {
                             </PopoverContent>
                           </Popover>
                         )}
-                        <Button size="xs" variant="ghost" className="h-7 w-7 p-0" onClick={() => openEditAsset(asset)}><Edit2 className="w-3 h-3" /></Button>
-                        <Button size="xs" variant="ghost" className="h-7 w-7 p-0 text-red-500" onClick={() => handleDeleteAsset(asset.id, asset.asset_name)}><Trash2 className="w-3 h-3" /></Button>
+                        <Button size="xs" variant="ghost" className="h-7 w-7 p-0" title="History" aria-label="History" onClick={() => setHistoryAsset(asset)}><Clock className="w-3 h-3" /></Button>
+                        <Button size="xs" variant="ghost" className="h-7 w-7 p-0" title="Edit" aria-label="Edit" onClick={() => openEditAsset(asset)}><Edit2 className="w-3 h-3" /></Button>
+                        <Button size="xs" variant="ghost" className="h-7 w-7 p-0 text-red-500" title="Delete" aria-label="Delete" onClick={() => handleDeleteAsset(asset.id, asset.asset_name)}><Trash2 className="w-3 h-3" /></Button>
                       </div>
                     </div>
                   );
@@ -1369,6 +1375,11 @@ export default function AssetTracking() {
         <AssetActivityLog logs={activityLogs} />
         </>)}
       </div>
+
+      {historyAsset && (
+        <AssetHistoryDialog asset={historyAsset} holderName={historyAsset.assigned_to_user_id === '__common__' ? historyAsset.common_location : historyAsset.assigned_to_user_id ? getEmployeeName(historyAsset.assigned_to_user_id) : ''}
+          maintenance={maintenanceLogs} letters={letters} onClose={() => setHistoryAsset(null)} />
+      )}
 
       {letterDlg && (
         <AssetLetterDialog open employee={letterDlg.employee} assets={letterDlg.assets} preselect={letterDlg.preselect} letter={letterDlg.letter}
@@ -1465,6 +1476,30 @@ export default function AssetTracking() {
                   <Input className="flex-1" placeholder="Reason (e.g., original under repair)" value={assetForm.temporary_reason || ''} onChange={e => setAssetForm({...assetForm, temporary_reason: e.target.value})} />
                 )}
               </div>
+              <div>
+                <Label>Status</Label>
+                <Select value={['under_repair', 'discarded', 'lost'].includes(assetForm.status) ? assetForm.status : 'auto'} onValueChange={v => setAssetForm({ ...assetForm, status: v === 'auto' ? (assetForm.assigned_to_user_id ? 'assigned' : 'available') : v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">In use / in stock</SelectItem>
+                    <SelectItem value="under_repair">Under repair</SelectItem>
+                    <SelectItem value="discarded">Discarded (retired)</SelectItem>
+                    <SelectItem value="lost">Lost / missing</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Ownership</Label>
+                <Select value={assetForm.ownership || 'unset'} onValueChange={v => setAssetForm({ ...assetForm, ownership: v === 'unset' ? '' : v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="unset">Not recorded</SelectItem>
+                    {[...new Set(['Owned', 'Rented', 'Leased', assetForm.ownership].filter(Boolean))].map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div><Label>Vendor</Label><Input value={assetForm.vendor_name || ''} onChange={e => setAssetForm({...assetForm, vendor_name: e.target.value})} placeholder="Bought / rented from" /></div>
+              <div><Label>Invoice No.</Label><Input value={assetForm.invoice_number || ''} onChange={e => setAssetForm({...assetForm, invoice_number: e.target.value})} /></div>
               <div><Label>Purchase Cost (₹)</Label><Input type="number" value={assetForm.purchase_cost} onChange={e => setAssetForm({...assetForm, purchase_cost: e.target.value})} /></div>
             </div>
             <div><Label>Notes</Label><Textarea value={assetForm.notes} onChange={e => setAssetForm({...assetForm, notes: e.target.value})} rows={2} /></div>
@@ -1502,6 +1537,10 @@ export default function AssetTracking() {
               <Label>Notes</Label>
               <Textarea value={returnForm.notes} onChange={e => setReturnForm({...returnForm, notes: e.target.value})} rows={2} placeholder="Any remarks on condition..." />
             </div>
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
+              <input type="checkbox" checked={returnForm.send_for_repair} onChange={e => setReturnForm({...returnForm, send_for_repair: e.target.checked})} />
+              Send for repair (do not put back into stock yet)
+            </label>
             <Button onClick={handleConfirmReturn} disabled={saving} className="w-full">
               {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <RotateCcw className="w-4 h-4 mr-2" />}
               Confirm Return

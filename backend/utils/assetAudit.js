@@ -39,15 +39,19 @@ export async function auditAssetChange(cu, before, after, type) {
     const base = { asset_id: after.id, asset_name: after.asset_name, asset_identifier: after.asset_id, changed_by_user_id: by, changed_by_name: byName, assigned_to_user_id: after.assigned_to_user_id || '' };
     const toName = await nameOf(after.assigned_to_user_id);
     if (!before) {
-      await logAssetActivity({ ...base, field_changed: 'created', new_status: after.status || 'available', assigned_to_name: toName, notes: `Asset registered by ${byName || 'HR'}${after.assigned_to_user_id ? ` and assigned to ${toName}` : ''}.` });
+      await logAssetActivity({ ...base, field_changed: 'created', new_status: after.status || 'available', assigned_to_name: toName, new_value: toName, condition: after.condition || '', effective_date: after.assignment_date || '', notes: `Asset registered by ${byName || 'HR'}${after.assigned_to_user_id ? ` and assigned to ${toName}` : ''}.` });
       return;
     }
     if ((before.assigned_to_user_id || '') !== (after.assigned_to_user_id || '')) {
       const fromName = await nameOf(before.assigned_to_user_id);
+      const remarks = String(after.return_notes || '').trim() !== String(before.return_notes || '').trim() ? String(after.return_notes || '').trim() : '';
       await logAssetActivity({ ...base, field_changed: after.assigned_to_user_id ? 'assignment' : 'return', previous_status: before.status || '', new_status: after.status || '', assigned_to_name: toName,
-        old_value: fromName, new_value: toName, notes: after.assigned_to_user_id ? `Assigned to ${toName}${before.assigned_to_user_id ? ` (was ${fromName})` : ''}.` : `Taken back from ${fromName || 'employee'}.` });
+        old_value: fromName, new_value: toName, previous_user_id: before.assigned_to_user_id || '', previous_assignment_date: before.assignment_date || '', condition: after.condition || '',
+        effective_date: after.assigned_to_user_id ? after.assignment_date || '' : after.returned_date || '', remarks,
+        notes: (after.assigned_to_user_id ? `Assigned to ${toName}${before.assigned_to_user_id ? ` (was ${fromName})` : ''}.`
+          : `Taken back from ${fromName || 'employee'}.${after.condition ? ` Condition: ${after.condition}.` : ''}`) + (remarks ? ` ${remarks}` : '') });
     } else if ((before.status || '') !== (after.status || '') && after.status !== 'signed') {
-      await logAssetActivity({ ...base, field_changed: 'status', previous_status: before.status || '', new_status: after.status || '', assigned_to_name: toName, notes: `Status changed to ${after.status}.` });
+      await logAssetActivity({ ...base, field_changed: 'status', previous_status: before.status || '', new_status: after.status || '', assigned_to_name: toName, notes: `Status changed to ${String(after.status || '').replace(/_/g, ' ')}.` });
     }
     if ((before.condition || '') !== (after.condition || '')) {
       await logAssetActivity({ ...base, field_changed: 'condition', assigned_to_name: toName, old_value: before.condition || '', new_value: after.condition || '', notes: 'Physical condition updated.' });
@@ -57,6 +61,21 @@ export async function auditAssetChange(cu, before, after, type) {
       await logAssetActivity({ ...base, field_changed: 'specs', assigned_to_name: toName, notes: `Specifications updated: ${ch.slice(0, 8).map(c => `${c.label}: ${c.from || '—'} → ${c.to || '—'}`).join('; ')}${ch.length > 8 ? ` (+${ch.length - 8} more)` : ''}`.slice(0, 900) });
     }
   } catch (err) { console.error('[asset-audit] asset change audit failed:', err.message); }
+}
+
+// A deleted asset leaves its last state behind, so it can always be traced (and re-entered).
+export async function auditAssetDelete(cu, asset) {
+  const byName = (await nameOf(cu?.id)) || cu?.email || '';
+  await logAssetActivity({ asset_id: asset.id, asset_name: asset.asset_name, asset_identifier: asset.asset_id, changed_by_user_id: cu?.id || null, changed_by_name: byName,
+    field_changed: 'deleted', previous_status: asset.status || '', new_status: 'deleted', notes: `Asset record deleted by ${byName || 'HR'}.${asset.serial_number ? ` Serial ${asset.serial_number}.` : ''}` });
+  await auditLog('Asset', asset.id, cu?.id, 'delete', { old_data: asset });
+}
+
+export async function auditMaintenance(cu, log, asset, action) {
+  const byName = (await nameOf(cu?.id)) || cu?.email || '';
+  await logAssetActivity({ asset_id: asset?.id || log.asset_id, asset_name: asset?.asset_name || '', asset_identifier: asset?.asset_id || '', changed_by_user_id: cu?.id || null, changed_by_name: byName,
+    assigned_to_user_id: asset?.assigned_to_user_id || '', field_changed: 'maintenance', new_value: log.status || '',
+    notes: `${String(log.maintenance_type || 'maintenance').replace(/_/g, ' ')} record ${action}: ${String(log.status || '').replace(/_/g, ' ')}${log.vendor_name ? ` · ${log.vendor_name}` : ''}${Number(log.cost) ? ` · ₹${Number(log.cost).toLocaleString('en-IN')}` : ''}`.slice(0, 900) });
 }
 
 export { resolveSchema };
