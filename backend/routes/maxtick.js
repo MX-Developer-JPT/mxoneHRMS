@@ -1,5 +1,4 @@
-// MAXTICK link (gate pass approval only). MAXTICK is the company's WhatsApp CRM; Maxvolt One uses it for ONE thing: a gate
-// pass from an employee who reports directly to someone in the Management department is sent to that manager on WhatsApp,
+// MAXTICK link (gate pass approval only). MAXTICK is the company's WhatsApp CRM; Maxvolt One uses it for ONE thing: a gate pass from a direct report of an approver the admin chose (Admin Panel -> WhatsApp Gate Pass, usually Management) is sent to that approver on WhatsApp,
 // and the manager answers with the Approve / Reject button. Everything else about a gate pass stays in this app.
 //
 //   out: POST {MAXTICK_URL}/api/v1/messages      (API key, scope messages:send)
@@ -40,6 +39,21 @@ async function directoryOf(userId) {
   return { id: userId, name: e.display_name || u?.full_name || '', code: e.employee_code || '', department: e.department || '', designation: e.designation || '', phone: e.phone || '', manager: e.reporting_manager_id || '' };
 }
 
+// The admin's choice of whose gate pass requests go to WhatsApp: the approvers (managers) picked in Admin Panel, each with
+// an optional WhatsApp number that replaces the one on their employee record. One private MaxtickConfig row.
+export async function getConfig() {
+  const r = await one("SELECT id, data FROM entities WHERE type='MaxtickConfig' ORDER BY created_at LIMIT 1");
+  const d = r ? parse(r.data) : {};
+  return { id: r?.id || '', enabled: d.enabled === true, approvers: Array.isArray(d.approvers) ? d.approvers.filter((a) => a?.user_id).map((a) => ({ user_id: String(a.user_id), phone: String(a.phone || '') })) : [], updated_by_name: d.updated_by_name || '', updated_at: d.updated_at || '' };
+}
+async function saveConfig(c, by) {
+  const data = { enabled: !!c.enabled, approvers: c.approvers, updated_by_name: by, updated_at: new Date().toISOString() };
+  const cur = await getConfig();
+  if (cur.id) await run('UPDATE entities SET data=$1, updated_at=NOW()::TEXT WHERE id=$2', [JSON.stringify({ ...data, id: cur.id }), cur.id]);
+  else { const id = uuidv4(); await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'MaxtickConfig',NULL,'active',$2)", [id, JSON.stringify({ ...data, id })]); }
+  return getConfig();
+}
+
 const logOf = async (passId) => {
   const r = await one("SELECT id, data FROM entities WHERE type='MaxtickGatePass' AND data::jsonb->>'pass_id'=$1 ORDER BY created_at DESC LIMIT 1", [passId]);
   return r ? { ...parse(r.data), id: r.id } : null;
@@ -62,7 +76,10 @@ export async function requestApprovalViaMaxtick(passId, { force = false } = {}) 
     const employee = await directoryOf(pass.employee_user_id);
     if (!employee.manager) return null;
     const manager = await directoryOf(employee.manager);
-    if (!M.isManagementDepartment(manager.department)) return null;
+    const conf = await getConfig();
+    const chosen = conf.enabled && conf.approvers.find((a) => a.user_id === manager.id);
+    if (!chosen) return null;                              // only the approvers the admin picked
+    if (chosen.phone) manager.phone = chosen.phone;
     const existing = await logOf(pass.id);
     if (existing && !force && ['sent', 'answered'].includes(existing.state)) return existing;
 
@@ -184,9 +201,27 @@ publicRouter.post('/webhook', async (req, res) => {
 /* ── functions for HR / admin (mt_*) ──────────────────────────────────── */
 export async function handleMaxtick(name, p, cu, res) {
   if (!cu) return res.status(401).json({ error: 'Unauthorized' });
-  const u = await one('SELECT role, custom_role FROM users WHERE id=$1', [cu.id]);
-  if (![u?.role, u?.custom_role].some((r) => ['hr', 'admin'].includes(r))) return res.status(403).json({ success: false, error: 'HR or admin only' });
+  const u = await one('SELECT role, custom_role, full_name FROM users WHERE id=$1', [cu.id]);
+  const roles = [u?.role, u?.custom_role];
+  const isAdmin = roles.includes('admin');
+  if (!isAdmin && !(roles.includes('hr') && name === 'mt_status')) return res.status(403).json({ success: false, error: 'Admin only' });
   const c = cfg();
+  if (name === 'mt_config_get') {
+    const config = await getConfig(), emps = (await all("SELECT user_id, data FROM entities WHERE type='Employee' AND user_id IS NOT NULL")).map((r) => ({ user_id: r.user_id, ...parse(r.data) })).filter((e) => !['inactive', 'left', 'terminated', 'exited'].includes(String(e.status || '').toLowerCase()));
+    const reports = {}; for (const e of emps) if (e.reporting_manager_id) reports[e.reporting_manager_id] = (reports[e.reporting_manager_id] || 0) + 1;
+    return res.json({ success: true, config, configured: isConfigured(), employees: emps.map((e) => ({ user_id: e.user_id, name: e.display_name || '', code: e.employee_code || '', department: e.department || '', designation: e.designation || '', phone: e.phone || '', direct_reports: reports[e.user_id] || 0, management: M.isManagementDepartment(e.department) })).filter((e) => e.name).sort((a, b) => a.name.localeCompare(b.name)) });
+  }
+  if (name === 'mt_config_save') {
+    const list = Array.isArray(p.approvers) ? p.approvers : [];
+    const seen = new Set(), approvers = [];
+    for (const a of list) {
+      const id = String(a?.user_id || ''); if (!id || seen.has(id)) continue; seen.add(id);
+      const phone = String(a.phone || '').trim();
+      if (phone && !M.e164(phone)) return res.status(400).json({ success: false, error: `"${phone}" is not a valid mobile number` });
+      approvers.push({ user_id: id, phone });
+    }
+    return res.json({ success: true, config: await saveConfig({ enabled: p.enabled, approvers }, u?.full_name || '') });
+  }
   if (name === 'mt_status') {
     let connection = { ok: false, error: 'Not set up: add MAXTICK_URL and MAXTICK_API_KEY in Railway.' };
     if (isConfigured()) { try { const me = await callMaxtick('/me', null, 'GET'); connection = { ok: true, account: me?.account?.name || '', scopes: me?.key?.scopes || [] }; } catch (e) { connection = { ok: false, error: e.message }; } }

@@ -27,6 +27,7 @@ import HrEmailTab from '@/components/admin/HrEmailTab';
 import LeaveCancelTab from '@/components/admin/LeaveCancelTab';
 import RegularisationDeleteTab from '@/components/admin/RegularisationDeleteTab';
 import LeftGatePassMailTab from '@/components/admin/LeftGatePassMailTab';
+import WhatsAppGatePassTab from '@/components/admin/WhatsAppGatePassTab';
 import BulkMarkPresentTab from '@/components/admin/BulkMarkPresentTab';
 import CreateUserDialog from '@/components/users/CreateUserDialog';
 
@@ -2826,6 +2827,7 @@ export default function AdminPanel() {
     { id: 'email',      label: 'Email Settings',     icon: Mail },
     { id: 'hr_emails',  label: 'HR Email Addresses', icon: Mail },
     { id: 'gp_mail',    label: 'Gate Pass Email', icon: Mail },
+    { id: 'gp_whatsapp', label: 'WhatsApp Gate Pass', icon: Mail },
     { id: 'ai',         label: 'AI Settings',        icon: Bot },
     { id: 'api',        label: 'API Integration',    icon: Fingerprint },
     { id: 'audit',      label: 'Audit Log',          icon: ScrollText },
@@ -2870,6 +2872,7 @@ export default function AdminPanel() {
       {tab === 'leavecancel' && <LeaveCancelTab />}
       {tab === 'reg_delete' && <RegularisationDeleteTab />}
       {tab === 'gp_mail' && <LeftGatePassMailTab />}
+      {tab === 'gp_whatsapp' && <WhatsAppGatePassTab />}
       {tab === 'bulkpresent' && <BulkMarkPresentTab />}
       {tab === 'kiosks'     && <KioskManagementTab />}
       {tab === 'att_import' && <AttendanceImportTab />}
