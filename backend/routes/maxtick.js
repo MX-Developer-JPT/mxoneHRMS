@@ -163,7 +163,7 @@ export async function handleInbound(data) {
   const open = (await all("SELECT id, data FROM entities WHERE type='MaxtickGatePass' AND status='sent' ORDER BY created_at DESC"))
     .map((r) => ({ ...parse(r.data), id: r.id })).filter((l) => M.samePhone(l.to, from));
   if (!open.length) return { ignored: 'no request waits for this number' };
-  const log = M.matchRequest(reply, open);
+  const log = M.matchRequest(reply, open, data.reply_to_whatsapp_message_id || '');
   if (!log) {
     await sayBack(from, `You have ${open.length} gate pass requests waiting. Please tap Approve or Reject on the request you mean, or reply "Approve ${open[0].pass_no}" / "Reject ${open[0].pass_no}".`);
     return { ignored: 'ambiguous' };

@@ -81,7 +81,10 @@ export function verifySignature(header, rawBody, secret, nowSeconds = Math.floor
 export const sign = (rawBody, secret, t = Math.floor(Date.now() / 1000)) => `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${rawBody}`).digest('hex')}`;
 
 /** Which pending request does a reply answer? `open` = this manager's requests still waiting, newest first. */
-export function matchRequest(reply, open) {
+export function matchRequest(reply, open, replyTo = '') {
+  // a button on a template carries no pass id, but WhatsApp says which message it was tapped on
+  const byMessage = replyTo ? open.find((x) => x.whatsapp_message_id && x.whatsapp_message_id === replyTo) : null;
+  if (!reply.passId && !reply.passNo && byMessage) return byMessage;
   if (reply.passId) return open.find((x) => x.pass_id === reply.passId) || null;
   if (reply.passNo) return open.find((x) => String(x.pass_no || '').toUpperCase() === reply.passNo) || null;
   return open.length === 1 ? open[0] : null;     // a bare "Approve" is understood only when exactly one request waits

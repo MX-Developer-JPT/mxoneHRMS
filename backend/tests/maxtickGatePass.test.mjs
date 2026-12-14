@@ -28,6 +28,8 @@ t('a bare answer is accepted only when exactly one request waits', () => {
   const open = [{ pass_id: 'a', pass_no: 'GP-A' }, { pass_id: 'b', pass_no: 'GP-B' }];
   assert.equal(M.matchRequest({ passId: '', passNo: '' }, open), null); assert.equal(M.matchRequest({ passId: '', passNo: '' }, [open[0]]).pass_id, 'a');
   assert.equal(M.matchRequest({ passId: 'b' }, open).pass_id, 'b'); assert.equal(M.matchRequest({ passNo: 'GP-A' }, open).pass_id, 'a'); assert.equal(M.matchRequest({ passId: 'zz' }, open), null);
+  assert.equal(M.matchRequest({ passId: '', passNo: '' }, [{ ...open[0], whatsapp_message_id: 'wamid.A' }, { ...open[1], whatsapp_message_id: 'wamid.B' }], 'wamid.B').pass_id, 'b');
+  assert.equal(M.matchRequest({ passId: '', passNo: '' }, open, 'wamid.none'), null);
 });
 t('signatures: right secret passes; wrong secret, altered body and old timestamps fail', () => {
   const body = '{"a":1}', now = 1_800_000_000, h = M.sign(body, 's3cret', now);
