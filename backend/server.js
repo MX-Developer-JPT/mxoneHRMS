@@ -30,6 +30,7 @@ import uploadRouter         from './routes/upload.js';
 import { inviteRouter as onboardingInviteRouter } from './routes/onboarding.js';
 import { publicRouter as hiringPublicRouter } from './routes/hiringApi.js';
 import { publicRouter as offerApprovalRouter } from './routes/offerApproval.js';
+import { publicRouter as maxtickRouter } from './routes/maxtick.js';
 import { inboundRouter as intakeInboundRouter } from './routes/candidateIntake.js';
 import aiRouter             from './routes/ai.js';
 import adminRouter          from './routes/admin.js';
@@ -242,7 +243,8 @@ app.use(compression());
 app.use(wafGuard);
 app.use(globalLimiter);
 
-app.use(express.json({ limit: '50mb' }));
+// MAXTICK signs its webhook over the raw body, so that route keeps the bytes it received
+app.use(express.json({ limit: '50mb', verify: (req, _res, buf) => { if (req.originalUrl?.startsWith('/api/maxtick/')) req.rawBody = buf; } }));
 const UPLOADS_DIR = process.env.NODE_ENV === 'production'
   ? '/app/uploads'
   : path.join(__dirname, 'uploads');
@@ -271,6 +273,7 @@ app.use('/api/auth',            authLimiter, authRouter);
 app.use('/api/onboarding-invite', authLimiter, onboardingInviteRouter);
 app.use('/api/intake', intakeInboundRouter);   // public, key-protected: CVs received by email are posted here by the mail service
 app.use('/api/hiring', authLimiter, hiringPublicRouter);   // public: a Hiring Manager / HOD decides on a CV from the emailed link   // public: open the emailed invite link, set a password
+app.use('/api/maxtick', maxtickRouter);   // public: MAXTICK (WhatsApp CRM) delivers a manager's gate pass answer here, signed
 app.use('/api/offer-approval', authLimiter, offerApprovalRouter);   // public: an approver decides on an offer letter from the emailed link
 app.use('/api/entities',        entitiesRouter);
 // Token-authenticated (no login session) — opened from the device's real

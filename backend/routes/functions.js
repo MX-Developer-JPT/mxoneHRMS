@@ -2612,6 +2612,11 @@ router.post('/:name', async (req, res) => {
     const { handleLeftEmployees } = await import('./leftEmployees.js');
     return await handleLeftEmployees(name, p, cu, res);
   }
+  // MAXTICK link for gate pass approval over WhatsApp (routes/maxtick.js) — every mt_* function
+  if (name.startsWith('mt_')) {
+    const { handleMaxtick } = await import('./maxtick.js');
+    return await handleMaxtick(name, p, cu, res);
+  }
   // Offer letters: direct and recruitment offers, register, audit and employee linking (routes/offers.js) — every of_* function
   if (name.startsWith('of_')) {
     const { handleOffers } = await import('./offers.js');
