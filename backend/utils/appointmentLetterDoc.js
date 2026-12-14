@@ -3,7 +3,7 @@
 // from the top-left of the page, measured on the company's letter.
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument, StandardFonts, rgb, pushGraphicsState, popGraphicsState, concatTransformationMatrix } from 'pdf-lib';
 import { APPOINTMENT_TEXT as T } from './appointmentText.js';
 import { wrap, widthOf, safe, ordinal } from './offerLetterDoc.js';
 import { properCase } from './properCase.js';
@@ -12,6 +12,8 @@ const asset = (p) => readFileSync(fileURLToPath(new URL(`../assets/${p}`, import
 const FONTS = { regular: StandardFonts.Helvetica, bold: StandardFonts.HelveticaBold, boldItalic: StandardFonts.HelveticaBoldOblique, name: StandardFonts.TimesRomanBold };
 const W = 612, H = 792, LEFT = 79, RIGHT = 550.6, INDENT = 113, ITEM = 146, SIZE = 8.47, LEAD = 9.75;
 const BLACK = rgb(0, 0, 0);
+// where the company's page text sits (SRC) and the clear band of the new letterhead it is set into (BAND); the last page just moves down
+const SRC_TOP = 109, SRC_BOTTOM = 718, BAND_TOP = 136, BAND_BOTTOM = 692, LAST_DROP = 10;
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const date = (iso, f) => {
@@ -143,18 +145,30 @@ export async function buildAppointmentLetterDoc(o) {
   const letterhead = await png('offer-letterhead.png');
   const art = { confidential: await png('appointment-confidential.png'), stamp: await png('company-stamp.png') };
   const fixed = await PDFDocument.load(asset('appointment-fixed-pages.pdf'));
-  const addPage = () => {
+  // The letterhead's header and footer take more room than the old one's, so the company's page (text from y 109 to 721)
+  // is set smaller, uniformly, into the clear band between them (y 136 to 692).
+  const K = (BAND_BOTTOM - BAND_TOP) / (SRC_BOTTOM - SRC_TOP);
+  const addPage = (fit = true) => {
     const page = pdf.addPage([W, H]);
     page.drawImage(letterhead, { x: 0, y: 0, width: W, height: H });
+    if (fit) page.pushOperators(pushGraphicsState(), concatTransformationMatrix(K, 0, 0, K, (W / 2) * (1 - K), (H - BAND_TOP) - K * (H - SRC_TOP)));
     const d = pen(page, fonts);
     d.fits = (runs, size) => wrap(runs, fonts, size, RIGHT - LEFT).length;
+    d.done = () => { if (fit) page.pushOperators(popGraphicsState()); };
     return { page, d };
   };
-  pageOne(addPage().d, v, art);
-  pageTwo(addPage().d, v, art);
-  for (const page of await pdf.copyPages(fixed, fixed.getPageIndices())) pdf.addPage(page);
-  const last = addPage();
+  const one = addPage(); pageOne(one.d, v, art); one.d.done();
+  const two = addPage(); pageTwo(two.d, v, art); two.d.done();
+  for (const src of await fixed.getPages()) {
+    const embedded = await pdf.embedPage(src, { left: 0, bottom: H - SRC_BOTTOM, right: W, top: H - SRC_TOP });
+    const page = pdf.addPage([W, H]);
+    page.drawImage(letterhead, { x: 0, y: 0, width: W, height: H });
+    page.drawPage(embedded, { x: (W / 2) * (1 - K), y: H - BAND_BOTTOM, xScale: K, yScale: K });
+  }
+  const last = addPage(false);
+  last.page.pushOperators(pushGraphicsState(), concatTransformationMatrix(1, 0, 0, 1, 0, -LAST_DROP));
   lastPage(last.d, last.page, art);
+  last.page.pushOperators(popGraphicsState());
   pdf.setTitle(`Appointment Letter - ${v.person}`);
   return Buffer.from(await pdf.save());
 }

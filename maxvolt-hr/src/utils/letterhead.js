@@ -11,7 +11,7 @@
  * artwork, so every document looks identical however it is produced.
  */
 
-const BG_URL = (typeof window !== 'undefined' ? window.location.origin : '') + '/letterhead.jpg?v=1';
+const BG_URL = (typeof window !== 'undefined' ? window.location.origin : '') + '/letterhead.jpg?v=2';
 
 // Blank band of the artwork (A4 = 210 x 297mm): header ends ~44mm from the top,
 // footer rule starts ~265mm. Spacers keep content clear of both on EVERY

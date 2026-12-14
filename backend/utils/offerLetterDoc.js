@@ -13,7 +13,7 @@ const FONTS = { regular: StandardFonts.TimesRoman, bold: StandardFonts.TimesRoma
 const W = 612, H = 792;
 const LEFT = 80, WIDTH = 442;
 const JUSTIFIED = 435.6;   // the justified paragraph stops a little short of the others
-const BOTTOM = 698;   // "(Confidential)" may not sit lower than this: the footer artwork starts under it
+const BOTTOM = 692;   // "(Confidential)" may not sit lower than this: the footer artwork (its rule is at 699.8) starts under it
 const BLACK = rgb(0, 0, 0), DARK = rgb(0.851, 0.851, 0.851), LIGHT = rgb(0.949, 0.949, 0.949);
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -251,7 +251,7 @@ function drawSalary(page, fonts, art, o) {
   const ctc = rows.pop();
   rows.forEach((r, i) => draw(r, ROW_LINES[i], ROW_LINES[i + 1]));
   draw(ctc, 628, 640.8);
-  d.art(art.confidential, 260, 681, 92, 15);
+  d.art(art.confidential, 260, 676, 92, 15);
 }
 
 /**

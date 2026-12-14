@@ -13,7 +13,7 @@ const W = 612, H = 792, LEFT = 80, RIGHT = 530;
 // the company letter is set in Aptos; Helvetica is about 4.5% wider, so it is set that much smaller to break lines alike
 const SIZE = 9.9, LEAD = 14.7;
 // the title stays put; "MaxVolt Energy…", the last line, may not go below BOTTOM (the footer artwork starts under it)
-const TOP = 152.4, LAST = 659.6, BOTTOM = 700;
+const TOP = 152.4, LAST = 659.6, BOTTOM = 692;
 const BLACK = rgb(0, 0, 0);
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 

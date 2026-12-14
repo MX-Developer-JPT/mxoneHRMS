@@ -12579,7 +12579,7 @@ router.post('/:name', async (req, res) => {
     </div>
   </div>
   <div style="background:#f9fafb;padding:12px;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 12px 12px;text-align:center;font-size:11px;color:#999;">
-    E-82 Bulandshahr Road Industrial Area, Ghaziabad, UP – 201009 &nbsp;|&nbsp; CIN: L40106DL2019PLC349854
+    E-82 Bulandshahr Road Industrial Area, Ghaziabad, UP – 201009 &nbsp;|&nbsp; CIN: L40106UW2019PLC257851
   </div>
 </div>`;
 
