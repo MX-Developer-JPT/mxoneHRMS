@@ -3,7 +3,8 @@ import { base44 } from '@/api/base44Client';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
-import { Loader2, Download } from 'lucide-react';
+import { Loader2, Download, FileSpreadsheet } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { openPdfBlob } from '@/utils/letterhead';
 import { safeDate, serverDate } from '@/lib/dateUtils';
 
@@ -17,6 +18,7 @@ export default function OfferRegister() {
   const [search, setSearch] = useState('');
   const [source, setSource] = useState('all');
   const [status, setStatus] = useState('all');
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => { call('of_register', {}).then((d) => setRows(d.rows || [])).catch((e) => { toast.error(e.message); setRows([]); }); }, []);
 
@@ -24,10 +26,22 @@ export default function OfferRegister() {
     try { const d = await call('of_download', { id }); openPdfBlob(d.base64, d.filename, { download: true }); } catch (e) { toast.error(e.message); }
   };
 
+  // the workbook holds the whole register, or just the letters the filters are showing
+  const exportExcel = async (onlyShown) => {
+    setExporting(true);
+    try {
+      const d = await call('of_export', onlyShown ? { ids: shown.map((r) => r.id) } : {});
+      if (!d?.base64) throw new Error(d?.error || 'The export failed');
+      openPdfBlob(d.base64, d.filename, { download: true, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      toast.success(`${d.count} offer letter${d.count === 1 ? '' : 's'} exported`);
+    } catch (e) { toast.error(e.message); } finally { setExporting(false); }
+  };
+
   if (!rows) return <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-green-600" /></div>;
   const q = search.trim().toLowerCase();
   const shown = rows.filter((r) => (source === 'all' || r.source === source) && (status === 'all' || r.status === status)
     && (!q || `${r.candidate_name} ${r.recipient_email} ${r.candidate_email} ${r.designation} ${r.department} ${r.offer_ref} ${r.requisition_no} ${r.employee_code}`.toLowerCase().includes(q)));
+  const filtered = shown.length !== rows.length;
   const select = (value, onChange, label, items) => (
     <select aria-label={label} className="h-9 border rounded-md px-2 text-sm bg-white" value={value} onChange={(e) => onChange(e.target.value)}>{items.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
   );
@@ -39,6 +53,9 @@ export default function OfferRegister() {
           <Input className="flex-1 min-w-48" placeholder="Search name, email, designation, reference, requisition or employee code" value={search} onChange={(e) => setSearch(e.target.value)} />
           {select(source, setSource, 'Source', [['all', 'All sources'], ['direct', 'Direct'], ['mrf', 'MRF'], ['recruitment', 'Recruitment']])}
           {select(status, setStatus, 'Dispatch status', [['all', 'All dispatch statuses'], ['sent', 'Sent'], ['failed', 'Failed'], ['generated', 'Generated, not sent'], ['for_approval', 'Sent for approval']])}
+          <Button type="button" variant="outline" size="sm" className="h-9" disabled={exporting} onClick={() => exportExcel(filtered)}>
+            {exporting ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <FileSpreadsheet className="w-4 h-4 mr-1" />}Download Excel{filtered ? ` (${shown.length} shown)` : ''}
+          </Button>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">

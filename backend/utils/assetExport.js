@@ -36,7 +36,7 @@ export function stampCell(v) {
 const days = (from, to) => (from instanceof Date && to instanceof Date ? Math.max(0, Math.round((to - from) / 86400000)) : null);
 
 /** One sheet: title band, note line, styled header row (frozen, with filters), then the rows. */
-function addSheet(wb, name, heading, note, columns, rows, { freeze = 2 } = {}) {
+export function addSheet(wb, name, heading, note, columns, rows, { freeze = 2 } = {}) {
   const base = str(name).replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Sheet';
   let sheetName = base, n = 2;
   while (wb.worksheets.some((w) => w.name.toLowerCase() === sheetName.toLowerCase())) sheetName = `${base.slice(0, 28)} ${n++}`;

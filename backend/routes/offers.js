@@ -221,6 +221,20 @@ export async function onboardingCancelled(userId, cu) {
   }
 }
 
+// everything the register workbook needs, as plain records
+async function offerExportData() {
+  const candidates = (await all("SELECT id, data FROM entities WHERE type='Candidate'")).map((r) => ({ ...parse(r.data), id: r.id }));
+  const reqs = new Map((await all("SELECT id, data FROM entities WHERE type='JobRequisition'")).map((r) => [r.id, parse(r.data).requisition_id || '']));
+  const byId = new Map(candidates.map((c) => [c.id, c]));
+  const rows = (await all("SELECT data FROM entities WHERE type='OfferLetterDispatch' ORDER BY created_at DESC")).map((r) => parse(r.data)).map(({ pdf_base64, pdf_key, ...d }) => {
+    const c = byId.get(d.candidate_id) || {};
+    return { ...d, source: R.offerSource(c), requisition_no: reqs.get(requisitionOf(c)) || '', candidate_email: c.email || '' };
+  });
+  const approvals = (await all("SELECT id, status, data FROM entities WHERE type='OfferApproval'")).map((r) => { const { token, ...a } = parse(r.data); return { ...a, id: r.id, status: r.status }; });
+  const audit = (await all("SELECT data FROM entities WHERE type='OfferAudit'")).map((r) => parse(r.data));
+  return { rows, approvals, audit, candidates: candidates.filter((c) => rows.some((x) => x.candidate_id === c.id) || audit.some((x) => x.candidate_id === c.id)) };
+}
+
 /* ── functions ────────────────────────────────────────────────────────── */
 export async function handleOffers(name, p, cu, res) {
   if (!cu) return res.status(401).json({ error: 'Unauthorized' });
@@ -281,6 +295,17 @@ export async function handleOffers(name, p, cu, res) {
       return { ...d, has_pdf: !!(pdf_base64 || pdf_key), source, requisition_no: reqs.get(requisitionOf(c)) || '', issue_date: d.issue_date || String(d.created_at || '').slice(0, 10), candidate_status: c.status || '', candidate_email: c.email || '', employee_user_id: c.employee_user_id || '', employee_code: c.employee_user_id ? c.employee_code || '' : '' };
     });
     return res.json({ success: true, rows });
+  }
+
+  if (name === 'of_export') {
+    const data = await offerExportData();
+    const keep = Array.isArray(p.ids) ? new Set(p.ids.map(String)) : null;
+    const { buildOfferWorkbook } = await import('../utils/offerExport.js');
+    const { default: ExcelJS } = await import('exceljs');
+    const rows = keep ? data.rows.filter((r) => keep.has(String(r.id))) : data.rows;
+    const wb = buildOfferWorkbook(ExcelJS, { ...data, rows, generatedBy: actor.name, scope: keep ? 'Selected offer letters' : 'All offer letters', generatedAt: nowIso() });
+    const buf = await wb.xlsx.writeBuffer();
+    return res.json({ success: true, count: rows.length, base64: Buffer.from(buf).toString('base64'), filename: `Maxvolt_Offer_Letters_${istToday()}.xlsx` });
   }
 
   if (name === 'of_approvers') return res.json({ success: true, approvers: await (await import('./offerApproval.js')).approvers(cu.id) });

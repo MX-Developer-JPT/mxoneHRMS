@@ -209,10 +209,10 @@ ${opts.toolbar === false ? '' : `<div class="no-print" style="text-align:center;
  * allowed even when triggered from an async handler — this is the pattern
  * that actually works for "Preview"/"Download PDF" buttons in this app.
  */
-export function openPdfBlob(base64, filename, { download = false } = {}) {
+export function openPdfBlob(base64, filename, { download = false, type = 'application/pdf' } = {}) {
   if (!base64) return;
   const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
-  const blob = new Blob([bytes], { type: 'application/pdf' });
+  const blob = new Blob([bytes], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
