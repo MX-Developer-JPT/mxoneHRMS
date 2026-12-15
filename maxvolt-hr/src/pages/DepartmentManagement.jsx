@@ -91,6 +91,12 @@ export default function DepartmentManagement() {
     }
   };
 
+  const handleDelete = async (dept) => {
+    if (!window.confirm(`Delete the department "${dept.name}"? This cannot be undone. It is refused while the department still has employees or open requisitions.`)) return;
+    try { await base44.entities.Department.delete(dept.id); toast.success('Department deleted'); loadData(); }
+    catch (err) { toast.error(err?.response?.data?.error || err?.message || 'Could not delete the department'); }
+  };
+
   const handleEdit = (dept) => {
     setEditingDept(dept);
     setFormData({
@@ -478,6 +484,7 @@ export default function DepartmentManagement() {
                     >
                       Manage Staff
                     </Button>
+                    <Button variant="outline" size="sm" onClick={() => handleDelete(dept)} className="text-red-600 hover:text-red-700">Delete</Button>
                   </div>
                 </CardContent>
               </Card>

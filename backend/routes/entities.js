@@ -1797,6 +1797,17 @@ router.delete('/:type/:id', async (req, res) => {
   if (!cu) return res.status(401).json({ error: 'Unauthorized' });
   const { type, id } = req.params;
   if (!(await requireAdminForType(cu, res, type))) return;
+  if (type === 'Department') {
+    if (!['hr', 'admin'].includes(await getEffectiveRole(cu))) return res.status(403).json({ error: 'Only HR or admin can delete a department' });
+    const d = await one("SELECT data FROM entities WHERE type='Department' AND id=$1", [id]);
+    const name = d ? JSON.parse(d.data).name : '';
+    if (name) {
+      const staff = (await all("SELECT data FROM entities WHERE type='Employee'")).map(r => { try { return JSON.parse(r.data); } catch { return null; } }).filter(e => e && e.department === name && !['resigned', 'terminated', 'retired', 'absconded'].includes(e.status));
+      if (staff.length) return res.status(409).json({ error: `${name} still has ${staff.length} employee(s). Move them to another department first.` });
+      const open = (await all("SELECT data FROM entities WHERE type='JobRequisition'")).map(r => { try { return JSON.parse(r.data); } catch { return null; } }).filter(r => r && r.department === name && !['closed', 'cancelled', 'rejected', 'filled'].includes(r.status));
+      if (open.length) return res.status(409).json({ error: `${name} has ${open.length} open requisition(s). Close or cancel them first.` });
+    }
+  }
   if (type === 'GatePass') {
     const gp = await one("SELECT data FROM entities WHERE type='GatePass' AND id=$1", [id]);
     const g = gp ? JSON.parse(gp.data) : null;
