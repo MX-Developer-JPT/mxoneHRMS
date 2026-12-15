@@ -33,6 +33,10 @@ const expError = (a, b) => {
   if (lo < 0 || hi < 0) return 'Experience cannot be negative.';
   return lo > hi ? 'Maximum experience cannot be lower than the minimum.' : '';
 };
+// Which kinds of requisition each budget status allows (the server enforces the same rule)
+const NEW_KINDS = ['new_position', 'additional_manpower', 'backfill_expansion'];
+const TYPES_BY_BUDGET = { annual_budget: NEW_KINDS, budgeted: NEW_KINDS, non_budgeted: NEW_KINDS, budget_replacement: ['replacement'] };
+const CLEAR_REPLACEMENT = { replaced_employee_user_id: '', replaced_employee_name: '', replaced_employee_code: '', replacement_reason: '', expected_relieving_date: '' };
 const EXP_PRESETS = [[0, 0, 'Fresher'], [0, 1], [1, 2], [2, 3], [3, 5], [5, 7], [8, 10], [10, 15]];
 
 export default function MrfForm({ open, onClose, options, initial, onSaved }) {
@@ -64,6 +68,8 @@ export default function MrfForm({ open, onClose, options, initial, onSaved }) {
     if (!open) return;
     const base = fromRec(initial);
     if (initial) { const y = experienceYears(initial, masters); base.exp_min_years = y.min; base.exp_max_years = y.max; }
+    if (initial?.ctc_frequency === 'monthly') { for (const k of ['ctc_min', 'ctc_max']) if (num(base[k]) !== null) base[k] = num(base[k]) * 12; }   // CTC is annual only now
+    base.ctc_frequency = 'annual';
     if (!initial) {
       base.target_hire_date = plusDays(30);                         // inside the 15–45 day window
       if (locked) { base.department = me.department || ''; base.hiring_manager_id = me.user_id; base.reports_to_user_id = me.user_id; }
@@ -285,11 +291,18 @@ export default function MrfForm({ open, onClose, options, initial, onSaved }) {
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">Fill these few fields and a short note on the role — the Job Description is written from your note. Everything else is optional.</p>
             <div className="grid sm:grid-cols-2 gap-4">
-              {wrap('budget_status', <Field label="Budget Status" required error={bad('budget_status')}>{sel('budget_status', 'budget_status')}</Field>)}
+              {wrap('budget_status', <Field label="Budget Status" required error={bad('budget_status')}>
+                <select className={selectCls} value={f.budget_status || ''} onChange={(e) => {
+                  const b = e.target.value; const ok = TYPES_BY_BUDGET[b];
+                  const keep = ok && ok.includes(f.requisition_type) ? f.requisition_type : (ok && ok.length === 1 ? ok[0] : '');
+                  setMany({ budget_status: b, requisition_type: keep, ...(keep !== 'replacement' ? CLEAR_REPLACEMENT : {}) });
+                }}>
+                  <option value="">Select…</option>{opt('budget_status').map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select></Field>)}
               {wrap('requisition_type', <Field label="What kind of requisition?" required error={bad('requisition_type')}>
                 <select className={selectCls} value={f.requisition_type || ''} onChange={(e) => setMany({ requisition_type: e.target.value, ...(e.target.value !== 'replacement' ? { replaced_employee_user_id: '', replaced_employee_name: '', replaced_employee_code: '', replacement_reason: '', expected_relieving_date: '' } : {}) })}>
-                  <option value="">Select…</option>{opt('requisition_type').map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select></Field>)}
+                  <option value="">Select…</option>{opt('requisition_type').filter((o) => !TYPES_BY_BUDGET[f.budget_status] || TYPES_BY_BUDGET[f.budget_status].includes(o.value)).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>{!f.budget_status && <p className="text-xs text-muted-foreground mt-1.5">Pick the budget status first — it decides which kinds are available.</p>}</Field>)}
               {f.requisition_type === 'replacement' && (
                 <div className="sm:col-span-2 rounded-lg border bg-muted/30 p-3 grid sm:grid-cols-2 gap-3">
                   <div className="sm:col-span-2" data-bad={bad('replaced_employee_user_id') ? '1' : undefined}>
@@ -340,9 +353,9 @@ export default function MrfForm({ open, onClose, options, initial, onSaved }) {
                 <Input type="date" min={win?.from} max={win?.to} {...inputP('target_hire_date')} className="max-w-[200px]" />
                 <p className={`text-xs mt-1.5 ${targetError ? 'text-red-600' : 'text-muted-foreground'}`} role={targetError ? 'alert' : undefined}>{targetError || (win ? `Allowed: ${fmt(win.from)} to ${fmt(win.to)} (${win.min_days}–${win.max_days} days from submission).` : '')}</p>
               </Field>)}
-              <Field label="CTC range (₹, optional)">
+              <Field label="Annual CTC range (₹ per annum, optional)">
                 <div className="flex items-center gap-2"><Input type="number" min={0} placeholder="Min" {...inputP('ctc_min')} /><span className="text-xs text-muted-foreground">to</span><Input type="number" min={0} placeholder="Max" {...inputP('ctc_max')} />
-                  <select className={selectCls + ' max-w-[110px]'} value={f.ctc_frequency} onChange={(e) => set('ctc_frequency', e.target.value)}>{opt('ctc_frequency').map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div>
+                  <span className="text-xs text-muted-foreground whitespace-nowrap">per annum</span></div>
                 <label className="flex items-center gap-2 text-xs mt-1.5"><input type="checkbox" checked={f.disclose_ctc} onChange={(e) => set('disclose_ctc', e.target.checked)} />Show this range in the Job Description / on job portals</label>
                 {flagsAt('ctc')}
               </Field>

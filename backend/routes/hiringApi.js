@@ -9,7 +9,7 @@ import { hasFullCandidateAccess, anonymousCandidate, HIDDEN_NAME } from '../util
 import { renderPdf } from '../utils/pdfRender.js';
 import { sheetWithTitle, table, section, fmtD } from '../utils/misReport.js';
 import HR_ from './hiring.js';
-import HI_ from './hiringInterviews.js';
+import HI_, { findFeedbackToken, recordEmailFeedback, FB_OPTIONS, NEXT_ROUND_TYPES } from './hiringInterviews.js';
 import { loadBatch, saveBatch, applyDecision, notifyDecision, notifyUsers, DECISIONS, esc, appUrl, jparse, hasAny, fail, candName, loadReq, reqTitle, READ, nowIso, loadConfig } from './hiring.js';
 
 /** Management sees the numbers; candidate names stay with HR, admin and recruiters. */
@@ -156,4 +156,33 @@ publicRouter.post('/decide/:token/:cid/:decision', async (req, res) => {
     const note = r.outcome === 'conflict' ? '<p style="color:#b45309">Another reviewer gave a different decision on this candidate, so HR will resolve it.</p>' : decision === 'more_info' ? '<p>HR has been told what you need and will get back to you.</p>' : '';
     res.send(page('Decision recorded', `<p>Thank you, ${esc(f.rcp.name)}. Your decision on <b>${esc((batch.candidates.find((y) => y.candidate_id === cid) || {}).name || '')}</b> — <b style="color:${DECISIONS[decision].color}">${DECISIONS[decision].short}</b> — has been recorded${r.outcome && r.outcome !== 'conflict' && decision !== 'more_info' ? '' : ''}.</p>${note}<p style="margin-top:14px"><b>All candidates in this request</b> (use the buttons in the email to decide on the others):</p>${summaryList(batch, f.rcp)}`, '#16a34a'));
   } catch (e) { console.error('[hiring/public]', e); res.status(500).send(page('Something went wrong', `<p>${esc(e.message)}</p><p>Please reply to the email with your decision instead.</p>`, '#b91c1c')); }
+});
+
+// ── interview feedback from the email: one button, then a confirmation page ──
+const OFF = '#475569';
+publicRouter.get('/feedback/:token/:decision', async (req, res) => {
+  res.set('Cache-Control', 'no-store'); res.set('X-Robots-Tag', 'noindex');
+  const { token, decision } = req.params; const o = FB_OPTIONS[decision];
+  const f = o ? await findFeedbackToken(token) : null;
+  if (!f) return res.status(404).send(page('Link not valid', '<p>This link is not valid. Please use the buttons in the most recent email.</p>', OFF));
+  const i = f.interview;
+  if ((i.feedbacks || []).some((x) => x.interviewer_id === f.uid)) return res.send(page('Already recorded', '<p>Your feedback for this interview is already recorded. Thank you.</p>', '#16a34a'));
+  if (i.status === 'cancelled') return res.status(410).send(page('Interview cancelled', '<p>This interview was cancelled, so no feedback is needed.</p>', OFF));
+  const cand = await one("SELECT data FROM entities WHERE type='Candidate' AND id=$1", [i.candidate_id]);
+  const c = jparse(cand?.data) || {};
+  const extra = decision === 'next_round' ? `<p style="margin:12px 0 4px"><b>What kind of next round?</b></p>${Object.entries(NEXT_ROUND_TYPES).map(([k, v], n) => `<label style="display:block;margin:4px 0"><input type="radio" name="next_round_type" value="${k}" ${n === 0 ? 'checked' : ''}> ${esc(v)}</label>`).join('')}` : '';
+  res.send(page('Confirm your feedback', `<p>Candidate: <b>${esc(candName(c))}</b><br>Position: ${esc(i.position || c.position_applied || '')}<br>Round: ${esc(i.round_name)}</p>
+    <p style="font-size:16px">Your decision: <b style="color:${o.color}">${esc(o.label)}</b></p>
+    <form method="POST">${extra}<label style="font-size:13px;color:#475569;display:block;margin-top:12px">Remarks (optional)</label><textarea name="remarks" rows="3" style="width:100%;box-sizing:border-box;margin:6px 0 12px;padding:8px;border:1px solid #cbd5e1;border-radius:6px"></textarea>
+    <button type="submit" style="background:${o.color};color:#fff;border:0;padding:10px 20px;border-radius:6px;font-size:15px;font-weight:bold;cursor:pointer">Confirm — ${esc(o.short)}</button></form>`, o.color));
+});
+publicRouter.post('/feedback/:token/:decision', async (req, res) => {
+  res.set('Cache-Control', 'no-store'); res.set('X-Robots-Tag', 'noindex');
+  try {
+    const r = await recordEmailFeedback({ token: req.params.token, decision: req.params.decision, remarks: req.body?.remarks, nextRoundType: req.body?.next_round_type });
+    if (!r.ok) return res.status(r.already ? 200 : 404).send(page(r.already ? 'Already recorded' : 'Not recorded', `<p>${esc(r.error)}</p>`, r.already ? '#16a34a' : OFF));
+    const o = FB_OPTIONS[req.params.decision];
+    const note = r.outcome === 'panel_split' ? '<p style="color:#b45309">The panel gave different recommendations, so HR will take the decision.</p>' : !r.completed ? '<p>Other interviewers on the panel are still to respond; the candidate moves on once everyone has.</p>' : '';
+    res.send(page('Feedback recorded', `<p>Thank you, ${esc(r.name)}. Your feedback — <b style="color:${o.color}">${esc(o.short)}</b> — has been recorded.</p>${note}`, '#16a34a'));
+  } catch (e) { console.error('[hiring/feedback]', e); res.status(500).send(page('Something went wrong', `<p>${esc(e.message)}</p><p>Please give your feedback in Maxvolt One (Interviews) instead.</p>`, '#b91c1c')); }
 });

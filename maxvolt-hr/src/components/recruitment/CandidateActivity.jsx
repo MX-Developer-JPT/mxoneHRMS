@@ -81,7 +81,7 @@ export default function CandidateActivity({ candidateId, canAct = false, onChang
             {d.interviews.map((i) => (
               <div key={i.id} className="border rounded-lg px-3 py-2 text-xs flex justify-between gap-2 flex-wrap">
                 <span><b>{i.round_name || `Round ${i.round_number}`}</b> · {fmtDT(String(i.scheduled_date).length === 16 ? `${i.scheduled_date}:00+05:30` : i.scheduled_date)} · {(i.interviewer_names || []).join(', ')}</span>
-                <span className="text-gray-600">{i.status}{i.reschedule_count ? ` · rescheduled ${i.reschedule_count}×` : ''}{(i.feedbacks || []).length ? ` · ${(i.feedbacks || []).map((f) => `${f.interviewer_name}: ${f.recommendation} ${f.overall}/5`).join('; ')}` : ''}</span>
+                <span className="text-gray-600">{i.status}{i.reschedule_count ? ` · rescheduled ${i.reschedule_count}×` : ''}{(i.feedbacks || []).length ? ` · ${(i.feedbacks || []).map((f) => `${f.interviewer_name}: ${f.recommendation}${f.overall ? ` ${f.overall}/5` : ""}`).join('; ')}` : ''}</span>
               </div>
             ))}
           </div>

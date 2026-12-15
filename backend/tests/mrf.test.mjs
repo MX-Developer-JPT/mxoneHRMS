@@ -10,16 +10,24 @@ t('tags are de-duplicated case-insensitively and numbers/dates sanitised', () =>
 t('submission checks the essentials, replacement fields and experience / CTC order', () => {
   const ok = { budget_status: 'budgeted', exp_min_years: 1, exp_max_years: 2, requisition_type: 'new_position', department: 'Sales', designation: 'BDE', position_tier: 'executive', number_of_positions: 1, hiring_manager_id: 'u', employment_type: 'full_time', priority: 'high', work_arrangement: 'on_site', work_location: 'Noida', position_overview: 'Needed to grow dealer sales in Noida' };
   assert.deepEqual(submitProblems(ok, masters), []);
-  assert.ok(submitProblems({ ...ok, requisition_type: 'replacement' }, masters).some(e => /replaced/i.test(e)));
+  assert.ok(submitProblems({ ...ok, budget_status: 'budget_replacement', requisition_type: 'replacement' }, masters).some(e => /replaced/i.test(e)));
   assert.ok(submitProblems({ ...ok, exp_min_years: 3, exp_max_years: 1 }, masters).some(e => /experience/i.test(e)));
   assert.ok(submitProblems({ ...ok, exp_min_years: null, exp_max_years: null }, masters).some(e => /Experience range is required/.test(e)));
   assert.match(submitProblems({ ...ok, budget_status: '' }, masters)[0], /Budget status/, 'budget status is asked first');
-  assert.deepEqual(submitProblems({ ...ok, requisition_type: 'replacement', replaced_employee_user_id: 'u2', replacement_reason: 'Resigned' }, masters), []);
-  assert.ok(submitProblems({ ...ok, requisition_type: 'replacement', replaced_employee_name: 'typed only', replacement_reason: 'x' }, masters).some(e => /Replacement Of/.test(e)), 'a typed name is not enough');
+  assert.deepEqual(submitProblems({ ...ok, budget_status: 'budget_replacement', requisition_type: 'replacement', replaced_employee_user_id: 'u2', replacement_reason: 'Resigned' }, masters), []);
+  assert.ok(submitProblems({ ...ok, budget_status: 'budget_replacement', requisition_type: 'replacement', replaced_employee_name: 'typed only', replacement_reason: 'x' }, masters).some(e => /Replacement Of/.test(e)), 'a typed name is not enough');
   assert.ok(submitProblems({ ...ok, target_hire_date: '2026-11-05' }, masters, { submissionDate: '2026-11-01' }).some(e => /too early/.test(e)));
   assert.deepEqual(submitProblems({ ...ok, target_hire_date: '2026-11-20' }, masters, { submissionDate: '2026-11-01' }), []);
   assert.ok(submitProblems({ ...ok, ctc_min: 9, ctc_max: 5 }, masters).some(e => /CTC/.test(e)));
   assert.equal(submitProblems({ ...ok, is_remote: true, work_location: '', remote_region: 'pan_india' }, masters).length, 0, 'custom / remote locations are accepted');
+});
+t('budget status decides the kind of requisition, and CTC is annual only', () => {
+  const ok = { budget_status: 'budgeted', exp_min_years: 1, exp_max_years: 2, requisition_type: 'new_position', department: 'Sales', designation: 'BDE', position_tier: 'executive', number_of_positions: 1, hiring_manager_id: 'u', employment_type: 'full_time', priority: 'high', work_arrangement: 'on_site', work_location: 'Noida', position_overview: 'Needed to grow dealer sales in Noida' };
+  for (const b of ['annual_budget', 'budgeted', 'non_budgeted']) for (const k of ['new_position', 'additional_manpower', 'backfill_expansion']) assert.deepEqual(submitProblems({ ...ok, budget_status: b, requisition_type: k }, masters), [], `${b} / ${k}`);
+  for (const b of ['annual_budget', 'budgeted', 'non_budgeted']) assert.ok(submitProblems({ ...ok, budget_status: b, requisition_type: 'replacement', replaced_employee_user_id: 'u2', replacement_reason: 'x' }, masters).some((e) => /Budget Replacement/.test(e)), `${b} cannot be a replacement`);
+  for (const k of ['new_position', 'additional_manpower', 'backfill_expansion']) assert.ok(submitProblems({ ...ok, budget_status: 'budget_replacement', requisition_type: k }, masters).some((e) => /only be of the kind Replacement/.test(e)), `budget replacement cannot be ${k}`);
+  assert.equal(cleanForm({ ctc_frequency: 'monthly', ctc_min: '50000' }).ctc_frequency, 'annual');
+  assert.deepEqual(DEFAULT_MASTERS.ctc_frequency.map((m) => m.value), ['annual']);
 });
 t('a short note on the role is required, and the Job Description is written from it', () => {
   const base = { budget_status: 'budgeted', exp_min_years: 1, exp_max_years: 2, requisition_type: 'new_position', department: 'IT', designation: 'Software Developer', position_tier: 'executive', number_of_positions: 1, hiring_manager_id: 'u', employment_type: 'full_time', priority: 'high', work_arrangement: 'on_site', work_location: 'Noida' };

@@ -1,6 +1,7 @@
 // Interview scheduling, rescheduling, cancellation and structured feedback — every `rh_interview_*` function.
 // Only candidates the Hiring Manager / HOD recommended (by email) enter the scheduling pipeline.
 import { v4 as uuidv4 } from 'uuid';
+import { randomBytes } from 'crypto';
 import { one, all, run } from '../db.js';
 import { sendEmail } from '../utils/email.js';
 import * as LC from '../utils/hiringLifecycle.js';
@@ -63,6 +64,39 @@ async function notifyPanel(P, i, c, req, kind, cfg, by) {
     await notifyUsers(i.interviewer_ids, { title: `Interview ${verb}`, message: `${candName(c)} — ${i.round_name} for ${reqTitle(req)} on ${fmtDate(i.scheduled_date)} at ${fmtTime(i.scheduled_date)} (${modeLabel(i.interview_mode)}).${kind === 'scheduled' ? ' Please submit your feedback after the interview.' : ''}`, link: '/InterviewManagement', type: kind === 'cancelled' ? 'warning' : 'info', email: true });
   }
   if (wants(cfg, kind === 'scheduled' ? 'interview_scheduled' : 'interview_changed', 'recruiter') && i.created_by && i.created_by !== by) await notifyUsers([i.created_by], { title: `Interview ${verb}`, message: `${candName(c)} — ${i.round_name} ${verb}.`, link: '/InterviewManagement' });
+}
+
+const REC_LABEL = { select: 'Select', reject: 'Reject', hold: 'On Hold', next_round: 'Next Round' };
+/** Records one interviewer's feedback (typed in the app or given from the emailed buttons), closes the interview when the panel is complete and moves the candidate on. */
+async function commitFeedback(i, fb, actor, P) {
+    const feedbacks = [...(i.feedbacks || []).filter((f) => f.interviewer_id !== fb.interviewer_id), fb];
+    const panel = i.interviewer_ids || [];
+    const allIn = panel.length === 0 || panel.every((u) => feedbacks.some((f) => f.interviewer_id === u));
+    const next = { ...i, feedbacks, status: allIn ? 'completed' : 'scheduled', completed_at: allIn ? nowIso() : i.completed_at, history: [...(i.history || []), { at: nowIso(), action: 'feedback', by: actor.name, text: `${P.name(fb.interviewer_id)}: ${REC_LABEL[fb.recommendation]}${fb.overall ? ` (${fb.overall}/5)` : ''}${fb.next_round_type ? ` — ${fb.next_round_type}` : ''}` }] };
+    await saveInterview(next);
+    const c = await loadCand(i.candidate_id);
+    let outcome = null;
+    if (c) {
+      let cc = await logEvent(c, { type: 'interview', text: `${i.round_name}: feedback from ${P.name(fb.interviewer_id)} — ${REC_LABEL[fb.recommendation]}${fb.overall ? ` (${fb.overall}/5)` : ''}${fb.next_round_type ? ` — ${fb.next_round_type}` : ''}${fb.remarks ? ` — “${fb.remarks.slice(0, 160)}”` : ''}`, by: actor.id, by_name: actor.name, ref: { interview_id: i.id } });
+      // legacy readers (the older scorecard list)
+      const sc = { interviewer: P.name(fb.interviewer_id), rating: fb.overall, recommendation: fb.recommendation === 'next_round' ? 'hold' : fb.recommendation, notes: fb.remarks, round: i.round_name, recorded_at: fb.submitted_at };
+      cc = { ...cc, interview_scorecards: [...(cc.interview_scorecards || []), sc], interview_scorecard: sc, interviewed_at: fb.submitted_at };
+      await saveCand(cc);
+      if (allIn && ['interview_scheduled', 'interviewed'].includes(cc.status)) {
+        if (cc.status === 'interview_scheduled') cc = await moveCandidate(cc, 'interviewed', { by: actor.id, byName: actor.name, text: `${i.round_name} completed`, ref: { interview_id: i.id } });
+        const verdicts = new Set(feedbacks.map((f) => f.recommendation));
+        if (verdicts.size === 1) {
+          const v = [...verdicts][0]; const to = { select: 'selected', reject: 'rejected', hold: 'on_hold', next_round: 'next_round_recommended' }[v];
+          cc = await moveCandidate(cc, to, { by: actor.id, byName: actor.name, text: `${i.round_name}: ${REC_LABEL[v]}${feedbacks.length > 1 ? ' (panel unanimous)' : ''}`, ref: { interview_id: i.id } });
+          outcome = to;
+          const cfg = await loadConfig();
+          const req = await loadReq(reqKey(cc));
+          if (to === 'selected' && wants(cfg, 'candidate_selected', 'recruiter')) await notifyUsers([i.created_by, req?.hiring_manager_id].filter(Boolean), { title: 'Candidate selected', message: `${candName(cc)} was selected for ${reqTitle(req) || cc.position_applied}.`, type: 'success' });
+          if (to === 'rejected' && wants(cfg, 'candidate_rejected', 'recruiter')) await notifyUsers([i.created_by], { title: 'Candidate rejected after interview', message: `${candName(cc)} — ${i.round_name}.` });
+        } else { cc = await logEvent(cc, { type: 'note', text: 'Panel gave different recommendations — HR to take the decision', by_name: 'System' }); outcome = 'panel_split'; }
+      }
+    }
+  return { allIn, outcome };
 }
 
 const H = {
@@ -170,7 +204,7 @@ const H = {
     const clash = (await allInterviews()).filter((x) => x.id !== i.id && x.status === 'scheduled' && (x.interviewer_ids || []).some((u) => interviewers.includes(u)) && istMs(x.scheduled_date) < startMs + dur * 60000 && endMs(x) > startMs);
     if (clash.length && !p.ignore_conflicts) return res.json({ success: false, conflict: true, error: 'An interviewer is already booked at that time' });
     const before = `${i.scheduled_date}`;
-    const next = { ...i, scheduled_date: dt, duration_minutes: dur, interviewer_ids: interviewers, meeting_link: p.meeting_link ?? i.meeting_link, location: p.location ?? i.location, interview_mode: MODE[p.mode] || i.interview_mode, reschedule_count: (i.reschedule_count || 0) + 1,
+    const next = { ...i, scheduled_date: dt, duration_minutes: dur, interviewer_ids: interviewers, meeting_link: p.meeting_link ?? i.meeting_link, location: p.location ?? i.location, interview_mode: MODE[p.mode] || i.interview_mode, reschedule_count: (i.reschedule_count || 0) + 1, fb_mail: {}, fb_tokens: {}, escalated_at: null,
       history: [...(i.history || []), { at: nowIso(), action: 'rescheduled', by: cx.name, from: before, to: dt, reason: String(p.reason || '').slice(0, 300) }], feedbacks: [] };
     await saveInterview(next);
     const c = await loadCand(i.candidate_id); const req = await loadReq(reqKey(c || {}));
@@ -211,33 +245,7 @@ const H = {
     const P = await people();
     const who = isPanel ? cx.cu.id : (p.on_behalf_of && (i.interviewer_ids || []).includes(p.on_behalf_of) ? p.on_behalf_of : cx.cu.id);
     const fb = { interviewer_id: who, interviewer_name: P.name(who), scores, overall, remarks: String(p.remarks || '').slice(0, 2000), recommendation: p.recommendation, submitted_at: nowIso(), submitted_by: cx.cu.id, on_behalf: who !== cx.cu.id || (!isPanel && true) };
-    const feedbacks = [...(i.feedbacks || []).filter((f) => f.interviewer_id !== who), fb];
-    const panel = i.interviewer_ids || [];
-    const allIn = panel.length === 0 || panel.every((u) => feedbacks.some((f) => f.interviewer_id === u));
-    const next = { ...i, feedbacks, status: allIn ? 'completed' : 'scheduled', completed_at: allIn ? nowIso() : i.completed_at, history: [...(i.history || []), { at: nowIso(), action: 'feedback', by: cx.name, text: `${P.name(who)}: ${recs[p.recommendation]} (${overall}/5)` }] };
-    await saveInterview(next);
-    const c = await loadCand(i.candidate_id);
-    let outcome = null;
-    if (c) {
-      let cc = await logEvent(c, { type: 'interview', text: `${i.round_name}: feedback from ${P.name(who)} — ${recs[p.recommendation]} (${overall}/5)${fb.remarks ? ` — “${fb.remarks.slice(0, 160)}”` : ''}`, by: cx.cu.id, by_name: cx.name, ref: { interview_id: i.id } });
-      // legacy readers (the older scorecard list)
-      const sc = { interviewer: P.name(who), rating: overall, recommendation: p.recommendation === 'next_round' ? 'hold' : p.recommendation, notes: fb.remarks, round: i.round_name, recorded_at: fb.submitted_at };
-      cc = { ...cc, interview_scorecards: [...(cc.interview_scorecards || []), sc], interview_scorecard: sc, interviewed_at: fb.submitted_at };
-      await saveCand(cc);
-      if (allIn && ['interview_scheduled', 'interviewed'].includes(cc.status)) {
-        if (cc.status === 'interview_scheduled') cc = await moveCandidate(cc, 'interviewed', { by: cx.cu.id, byName: cx.name, text: `${i.round_name} completed`, ref: { interview_id: i.id } });
-        const verdicts = new Set(feedbacks.map((f) => f.recommendation));
-        if (verdicts.size === 1) {
-          const v = [...verdicts][0]; const to = { select: 'selected', reject: 'rejected', hold: 'on_hold', next_round: 'next_round_recommended' }[v];
-          cc = await moveCandidate(cc, to, { by: cx.cu.id, byName: cx.name, text: `${i.round_name}: ${recs[v]}${feedbacks.length > 1 ? ' (panel unanimous)' : ''}`, ref: { interview_id: i.id } });
-          outcome = to;
-          const cfg = await loadConfig();
-          const req = await loadReq(reqKey(cc));
-          if (to === 'selected' && wants(cfg, 'candidate_selected', 'recruiter')) await notifyUsers([i.created_by, req?.hiring_manager_id].filter(Boolean), { title: 'Candidate selected', message: `${candName(cc)} was selected for ${reqTitle(req) || cc.position_applied}.`, type: 'success' });
-          if (to === 'rejected' && wants(cfg, 'candidate_rejected', 'recruiter')) await notifyUsers([i.created_by], { title: 'Candidate rejected after interview', message: `${candName(cc)} — ${i.round_name}.` });
-        } else { cc = await logEvent(cc, { type: 'note', text: 'Panel gave different recommendations — HR to take the decision', by_name: 'System' }); outcome = 'panel_split'; }
-      }
-    }
+    const { allIn, outcome } = await commitFeedback(i, fb, { id: cx.cu.id, name: cx.name }, P);
     return res.json({ success: true, completed: allIn, outcome });
   },
 
@@ -254,6 +262,89 @@ const H = {
     return res.json({ success: true, reminded: n });
   },
 };
+
+// ── Feedback from the email: the interviewer answers with one button, reminders, and escalation to the Head of Department ──
+export const FEEDBACK_ESCALATION_DAYS = 3;          // days after the interview ended with no feedback → the Head of Department is told
+const FEEDBACK_MAIL_FROM = '2026-12-15';             // only interviews that end on or after this date are chased, so old interviews are not mailed
+export const FB_OPTIONS = {
+  select: { label: 'Approve for selection', short: 'Approved for selection', color: '#16a34a' },
+  next_round: { label: 'Approve for next interview round', short: 'Approved for next round', color: '#2563eb' },
+  reject: { label: 'Reject', short: 'Rejected', color: '#dc2626' },
+};
+export const NEXT_ROUND_TYPES = { another_interviewer: 'Next round with another interviewer', offline: 'Next round as an offline (in-person) interview' };
+
+export async function findFeedbackToken(token) {
+  if (!/^[a-f0-9]{48}$/.test(token || '')) return null;
+  const rows = await all("SELECT id, data FROM entities WHERE type='Interview' AND data LIKE $1", [`%${token}%`]);
+  for (const r of rows) { const i = { ...jparse(r.data), id: r.id }; const uid = Object.keys(i.fb_tokens || {}).find((u) => i.fb_tokens[u] === token); if (uid) return { interview: i, uid }; }
+  return null;
+}
+/** Records the answer given from the emailed link. Returns { ok, error, outcome }. */
+export async function recordEmailFeedback({ token, decision, remarks, nextRoundType }) {
+  const f = await findFeedbackToken(token);
+  if (!f || !FB_OPTIONS[decision]) return { ok: false, error: 'This link is not valid.' };
+  const i = await loadInterview(f.interview.id);
+  if (!i || i.status === 'cancelled') return { ok: false, error: 'This interview was cancelled.' };
+  if ((i.feedbacks || []).some((x) => x.interviewer_id === f.uid)) return { ok: false, error: 'Your feedback for this interview is already recorded.', already: true };
+  const P = await people();
+  const fb = { interviewer_id: f.uid, interviewer_name: P.name(f.uid), scores: {}, overall: null, remarks: String(remarks || '').slice(0, 2000), recommendation: decision, next_round_type: decision === 'next_round' ? (NEXT_ROUND_TYPES[nextRoundType] || NEXT_ROUND_TYPES.another_interviewer) : '', submitted_at: nowIso(), submitted_by: f.uid, via: 'email' };
+  const { allIn, outcome } = await commitFeedback(i, fb, { id: f.uid, name: P.name(f.uid) }, P);
+  return { ok: true, outcome, completed: allIn, interview: i, name: P.name(f.uid) };
+}
+
+async function sendFeedbackMail(i, c, req, uid, P, kind) {
+  const u = await one('SELECT email FROM users WHERE id=$1', [uid]);
+  if (!u?.email || u.email.includes('.disabled-')) return false;
+  i.fb_tokens = { ...(i.fb_tokens || {}) };
+  if (!i.fb_tokens[uid]) i.fb_tokens[uid] = randomBytes(24).toString('hex');
+  const link = (d) => `${appUrl()}/api/hiring/feedback/${i.fb_tokens[uid]}/${d}`;
+  const btn = (d) => `<a href="${link(d)}" style="display:block;background:${FB_OPTIONS[d].color};color:#fff;text-decoration:none;text-align:center;padding:12px 14px;border-radius:8px;font-weight:bold;font-size:15px;margin:8px 0">${FB_OPTIONS[d].label}</a>`;
+  const position = reqTitle(req) || c.position_applied || '';
+  const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto"><div style="background:#F58220;color:#fff;padding:14px 18px;border-radius:8px 8px 0 0;font-size:17px;font-weight:bold">${kind === 'reminder' ? 'Reminder: ' : ''}Interview feedback</div>
+    <div style="border:1px solid #e2e8f0;border-top:0;padding:16px 18px;font-size:14px;color:#0f172a"><p>Dear ${esc(P.name(uid))},</p>
+    <p>Please tell us your decision on <b>${esc(candName(c))}</b>, interviewed for <b>${esc(position)}</b>${req?.requisition_id ? ` (${esc(req.requisition_id)})` : ''}.<br>Round: ${esc(i.round_name)} · ${esc(fmtDate(i.scheduled_date))}, ${esc(fmtTime(i.scheduled_date))}</p>
+    <p style="margin-bottom:4px"><b>Choose one:</b></p>${btn('select')}${btn('next_round')}${btn('reject')}
+    <p style="font-size:12px;color:#64748b">“Next interview round” lets you ask for a round with another interviewer or an offline interview. You can add a remark on the next page. If feedback is not given within ${FEEDBACK_ESCALATION_DAYS} days of the interview, the Head of Department is informed.</p></div></div>`;
+  try { await sendEmail({ to: u.email, subject: `${kind === 'reminder' ? 'Reminder: ' : ''}Interview feedback needed — ${candName(c)} (${position}) [${i.round_name}]`, html, meta: { source: 'interview_feedback' } }); return true; }
+  catch (e) { console.warn('[interview] feedback mail failed:', e.message); return false; }
+}
+
+export async function runFeedbackAutomation({ from = FEEDBACK_MAIL_FROM } = {}) {
+  const cfg = await loadConfig(); const P = await people();
+  const nowT = Date.now(); const hours = cfg.feedback_reminder_hours || 24;
+  let mails = 0, escalations = 0;
+  const depts = (await all("SELECT data FROM entities WHERE type='Department'")).map((r) => jparse(r.data)).filter(Boolean);
+  for (const i0 of await allInterviews()) {
+    if (i0.status !== 'scheduled' || !i0.scheduled_date) continue;
+    const end = endMs(i0); if (!(end < nowT) || String(i0.scheduled_date).slice(0, 10) < from) continue;
+    const i = await loadInterview(i0.id); if (!i) continue;
+    const have = new Set((i.feedbacks || []).map((f) => f.interviewer_id));
+    const missing = (i.interviewer_ids || []).filter((u) => !have.has(u));
+    if (!missing.length) continue;
+    const c = await loadCand(i.candidate_id); if (!c) continue;
+    const req = await loadReq(reqKey(c));
+    let changed = false;
+    i.fb_mail = { ...(i.fb_mail || {}) };
+    for (const uid of missing) {
+      const e = i.fb_mail[uid];
+      if (!e) { if (await sendFeedbackMail(i, c, req || {}, uid, P, 'first')) { i.fb_mail[uid] = { sent_at: nowIso(), reminders: [] }; changed = true; mails++; } }
+      else if ((e.reminders || []).length < 2 && (nowT - Date.parse((e.reminders || []).slice(-1)[0] || e.sent_at)) / 3600000 >= hours) {
+        if (await sendFeedbackMail(i, c, req || {}, uid, P, 'reminder')) { e.reminders = [...(e.reminders || []), nowIso()]; changed = true; mails++; await notifyUsers([uid], { title: 'Interview feedback pending', message: `Please give your feedback on ${candName(c)} — ${i.round_name}. The email has one-tap buttons.`, link: '/InterviewManagement', type: 'warning' }); }
+      }
+    }
+    if (!i.escalated_at && (nowT - end) / 86400000 >= FEEDBACK_ESCALATION_DAYS) {
+      const dept = i.department || req?.department || c.department || '';
+      const hod = depts.find((d) => d.name === dept)?.head_user_id || '';
+      const hr = (await all("SELECT id FROM users WHERE COALESCE(NULLIF(custom_role,''), role) IN ('hr','admin') OR role IN ('hr','admin')")).map((r) => r.id);
+      const msg = `Interview feedback on ${candName(c)} (${reqTitle(req) || c.position_applied || ''}, ${i.round_name}, ${fmtDate(i.scheduled_date)}) is still pending from ${missing.map(P.name).join(', ')} — ${FEEDBACK_ESCALATION_DAYS} days after the interview. Please ask them to respond.`;
+      await notifyUsers([...new Set([hod, i.created_by, ...hr].filter(Boolean))], { title: 'Interview feedback overdue — escalation', message: msg, link: '/InterviewManagement', type: 'error', email: true });
+      i.escalated_at = nowIso(); i.escalated_to = hod || ''; changed = true; escalations++;
+      i.history = [...(i.history || []), { at: nowIso(), action: 'feedback_escalated', by: 'System', text: hod ? `Feedback pending ${FEEDBACK_ESCALATION_DAYS} days — escalated to ${P.name(hod)} (Head of Department)` : `Feedback pending ${FEEDBACK_ESCALATION_DAYS} days — no Head of Department set for ${dept || 'the department'}, HR informed` }];
+    }
+    if (changed) await saveInterview(i);
+  }
+  return { mails, escalations };
+}
 function x0(a) { return a[0]?.scheduled_date || ''; }
 export default H;
 export { allInterviews, enrich, endMs, istMs };

@@ -183,6 +183,33 @@ async function notify(userIds, { title, message, link = '/JobRequisitions', type
     } catch (e) { console.warn('[mrf] email lookup failed:', e.message); }
   }
 }
+/** Everyone who follows a requisition: the requester, Hiring Manager, Department Head, assigned recruiter and HR. */
+async function trailAudience(rec) { return [rec.requested_by, rec.hiring_manager_id, await deptHeadOf(rec.department), rec.recruiter_id, ...(await hrAudience())].filter(Boolean); }
+/** The MRF trail: tell all of them about a step (app notification + email), except the person who did it and anyone already told separately. */
+async function notifyTrail(rec, cx, opts, { exclude = [], extra = [] } = {}) {
+  const skip = new Set([cx?.cu?.id, ...exclude].filter(Boolean));
+  const ids = [...new Set([...(await trailAudience(rec)), ...extra])].filter((id) => !skip.has(id));
+  await notify(ids, { link: `/ManpowerRequisitions?open=${rec.id}`, ...opts });
+}
+const escH = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** The Job Description approval mail: one mail to the requester, Hiring Manager (who decides), HR and the Department Head. */
+async function sendJdApprovalMail(rec, cx, P) {
+  const head = await deptHeadOf(rec.department);
+  const ids = [...new Set([rec.requested_by, rec.hiring_manager_id, head, ...(await hrAudience())].filter(Boolean))];
+  const rows = await all("SELECT id, email FROM users WHERE id = ANY($1::text[])", [ids]);
+  const to = rows.map((r) => r.email).filter((e) => e && !e.includes('.disabled-'));
+  if (!to.length) return;
+  const row = (k, v) => `<tr><td style="padding:4px 12px 4px 0;color:#666">${k}</td><td style="padding:4px 0"><b>${escH(v || '—')}</b></td></tr>`;
+  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:680px">
+    <p style="margin:0 0 4px;color:#F58220;font-weight:bold">Job Description for approval</p>
+    <h2 style="margin:0 0 10px">${escH(rec.requisition_id)} — ${escH(rec.designation)}</h2>
+    <table style="font-size:13px;margin-bottom:12px">${row('Department', rec.department)}${row('Vacancies', rec.number_of_positions || 1)}${row('Requested by', P.name(rec.requested_by))}${row('Hiring Manager (approves the JD)', P.name(rec.hiring_manager_id))}${row('Department Head', head ? P.name(head) : '')}${row('Target hiring date', rec.target_hire_date)}</table>
+    <p><b>${escH(P.name(rec.hiring_manager_id) || 'The Hiring Manager')}</b> is asked to review and approve the Job Description below. The requester, HR and the Department Head are copied for information.</p>
+    <div style="border:1px solid #ddd;border-radius:6px;padding:12px;background:#fafafa;white-space:pre-wrap;font-size:13px">${escH(rec.jd_current_text)}</div>
+    <p style="margin-top:16px"><a href="${appUrl()}/ManpowerRequisitions?open=${rec.id}" style="background:#F58220;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold">Open the requisition</a></p>
+    <p style="color:#888;font-size:12px">Submitted by ${escH(cx.name)}. Approve, request changes or reject from the requisition page in Maxvolt One.</p></div>`;
+  sendEmail({ to, subject: `Job Description for approval: ${rec.requisition_id} — ${rec.designation}`, html }).catch((e) => console.warn('[mrf] jd mail failed:', e.message));
+}
 async function hrAudience() { return (await all("SELECT id FROM users WHERE COALESCE(NULLIF(custom_role,''), role) IN ('hr','admin','recruiter') OR role IN ('hr','admin','recruiter')")).map((r) => r.id); }
 const label = (rec) => `${rec.requisition_id} — ${rec.designation || 'position'} (${rec.department || ''})`;
 
@@ -370,6 +397,7 @@ const H = {
     }
     if (form.budget_status) form.budget_approved = form.budget_status !== 'non_budgeted';
     const merged = { ...(rec || {}), ...form };
+    { const bt = M.budgetTypeProblem(merged.budget_status, merged.requisition_type); if (bt) return fail(res, bt); }
     if (merged.hiring_manager_id && merged.department) {
       const bad = await checkHiringManager(merged.department, merged.hiring_manager_id, P);
       if (bad) return fail(res, bad);
@@ -482,8 +510,9 @@ const H = {
     if (warn.length) addAudit(rec, cx, 'validation_flags', `${warn.length} warning(s) for HR review: ${warn.map((x) => x.title).join(', ')}`);
     addAudit(rec, cx, 'submitted', `Submitted for Hiring Manager approval (${P.name(rec.hiring_manager_id)})`);
     await save(rec, cx.cu.id);
-    if (!isHm(rec, cx)) await notify([rec.hiring_manager_id], { title: 'Job Description needs your approval', message: `${cx.name} raised ${label(rec)} and you are the Hiring Manager. Please review and approve the Job Description.`, type: 'warning' });
-    if (warn.length) await notify(await hrAudience(), { title: 'Requisition submitted with warnings', message: `${label(rec)}: ${warn.map((x) => x.title).join(', ')}. Please review.`, link: `/ManpowerRequisitions?open=${rec.id}`, type: 'warning', email: false });
+    await sendJdApprovalMail(rec, cx, P);
+    if (!isHm(rec, cx)) await notify([rec.hiring_manager_id], { title: 'Job Description needs your approval', message: `${cx.name} raised ${label(rec)} and you are the Hiring Manager. Please review and approve the Job Description.`, link: `/ManpowerRequisitions?open=${rec.id}`, type: 'warning', email: false });
+    await notifyTrail(rec, cx, { title: 'Requisition submitted', message: `${cx.name} submitted ${label(rec)}. The Job Description is with the Hiring Manager (${P.name(rec.hiring_manager_id)}) for approval.${warn.length ? ` Warnings for HR: ${warn.map((x) => x.title).join(', ')}.` : ''}`, type: warn.length ? 'warning' : 'info', email: false }, { exclude: [rec.hiring_manager_id] });
     return res.json({ success: true, requisition: view(rec, P, cx) });
   },
 
@@ -569,20 +598,19 @@ const H = {
       const head = await startDeptHeadApproval(rec, await loadRulesConfig());
       await save(rec, cx.cu.id);
       if (head) await notify([head], { title: 'Requisition needs your approval', message: `${label(rec)} was approved by the Hiring Manager and needs your approval as Department Head.`, link: `/ManpowerRequisitions?open=${rec.id}`, type: 'warning' });
-      await notify(await hrAudience(), { title: rec.dh_approval?.status === 'pending' ? 'Requisition awaiting Department Head' : 'Requisition ready to publish', message: `${cx.name} approved the Job Description for ${label(rec)}. ${rec.dh_approval?.status === 'pending' ? 'The Department Head has to approve it before publication.' : 'It is waiting for HR publication.'}`, type: 'success' });
-      if (!isCreator(rec, cx)) await notify([rec.requested_by], { title: 'Requisition approved', message: `${label(rec)} was approved by the Hiring Manager and is now with HR for publication.`, type: 'success' });
+      await notifyTrail(rec, cx, { title: rec.dh_approval?.status === 'pending' ? 'Job Description approved — awaiting Department Head' : 'Job Description approved — ready to publish', message: `${cx.name} approved the Job Description for ${label(rec)}. ${rec.dh_approval?.status === 'pending' ? 'The Department Head has to approve it before publication.' : 'It is waiting for HR publication.'}`, type: 'success' }, { exclude: head && rec.dh_approval?.status === 'pending' ? [head] : [] });
     } else if (action === 'request_changes') {
       if (!comment) return fail(res, 'Tell the creator what to change.');
       rec.status = 'changes_requested'; rec.changes_request = { by: cx.cu.id, by_name: cx.name, comment, at: nowIso(), from: 'hiring_manager' };
       addAudit(rec, cx, 'changes_requested', comment);
       await save(rec, cx.cu.id);
-      if (!isCreator(rec, cx)) await notify([rec.requested_by], { title: 'Changes requested on your requisition', message: `${cx.name}: ${comment}`, type: 'warning' });
+      await notifyTrail(rec, cx, { title: 'Changes requested on a requisition', message: `${cx.name} asked for changes on ${label(rec)}: ${comment}`, type: 'warning' });
     } else if (action === 'reject') {
       if (!comment) return fail(res, 'Give a reason for rejecting the requisition.');
       rec.status = 'rejected'; rec.rejection_reason = comment; rec.manager_approval_status = 'rejected';
       addAudit(rec, cx, 'rejected', comment);
       await save(rec, cx.cu.id);
-      await notify([rec.requested_by, ...(await hrAudience())], { title: 'Requisition rejected', message: `${label(rec)} was rejected by the Hiring Manager: ${comment}`, type: 'error' });
+      await notifyTrail(rec, cx, { title: 'Requisition rejected', message: `${label(rec)} was rejected by the Hiring Manager: ${comment}`, type: 'error' });
     } else return fail(res, 'Unknown action');
     return res.json({ success: true, requisition: view(rec, P, cx) });
   },
@@ -592,7 +620,6 @@ const H = {
     if (!hasAny(cx, PUBLISH_ROLES)) return fail(res, 'Only HR can publish or return requisitions.', 403);
     const rec = await load(p.id); if (!rec) return fail(res, 'Requisition not found', 404);
     const P = await people(); const action = p.action; const comment = String(p.comment || '').trim().slice(0, 1000);
-    const stakeholders = [rec.requested_by, rec.hiring_manager_id];
     if (action === 'publish') {
       if (!['pending_hr_publication', 'on_hold'].includes(rec.status)) return fail(res, 'Only an approved requisition can be published.');
       if (!rec.approved_jd) return fail(res, 'The Job Description is not approved — the Hiring Manager must approve it before publication.');
@@ -608,7 +635,7 @@ const H = {
       rec.hr_notes = String(p.notes ?? rec.hr_notes ?? '').slice(0, 1000); rec.ai_job_description = rec.approved_jd.text; rec.unpublished_reason = '';
       addAudit(rec, cx, 'published', `Channels: ${rec.publish_channels.join(', ')}${rec.application_deadline ? ' · deadline ' + rec.application_deadline.slice(0, 10) : ''}`);
       await save(rec, cx.cu.id);
-      await notify(stakeholders, { title: 'Requisition published', message: `${label(rec)} is now live on: ${rec.publish_channels.join(', ')}.`, type: 'success' });
+      await notifyTrail(rec, cx, { title: 'Requisition published', message: `${label(rec)} is now live on: ${rec.publish_channels.join(', ')}.`, type: 'success' });
     } else if (action === 'save_unpublished') {
       rec.hr_notes = String(p.notes || '').slice(0, 1000); rec.publish_channels = Array.isArray(p.channels) ? p.channels.map((c) => String(c).slice(0, 60)).slice(0, 12) : rec.publish_channels;
       addAudit(rec, cx, 'hr_notes_saved', 'Saved without publishing'); await save(rec, cx.cu.id);
@@ -621,7 +648,7 @@ const H = {
       rec.changes_request = { by: cx.cu.id, by_name: cx.name, comment, at: nowIso(), from: 'hr', to: toHm ? 'hiring_manager' : 'creator' };
       addAudit(rec, cx, toHm ? 'returned_to_hiring_manager' : 'returned_to_creator', comment);
       await save(rec, cx.cu.id);
-      await notify(toHm ? [rec.hiring_manager_id] : [rec.requested_by, ...(rec.requested_by === rec.hiring_manager_id ? [] : [rec.hiring_manager_id])], { title: 'HR returned a requisition', message: `${label(rec)}: ${comment}`, type: 'warning' });
+      await notifyTrail(rec, cx, { title: 'HR returned a requisition', message: `${label(rec)} was returned to ${toHm ? 'the Hiring Manager' : 'the requester'}: ${comment}`, type: 'warning' });
     } else return fail(res, 'Unknown action');
     return res.json({ success: true, requisition: view(rec, P, cx) });
   },
@@ -672,7 +699,7 @@ const H = {
     addAudit(rec, cx, `status_${to}`, `${before} → ${rec.status}${to === 'filled' ? ` (${rec.positions_filled || 0}/${rec.number_of_positions} filled)` : ''}${reason ? ' — ' + reason : ''}`);
     await save(rec, cx.cu.id);
     const word = { reopen: 'reopened', withdraw_positions: `reduced to ${rec.number_of_positions} position(s)`, on_hold: 'put on hold', resume: 'resumed', filled: rec.status === 'closed' ? 'marked as filled' : `updated — ${rec.positions_filled} of ${rec.number_of_positions} positions filled`, closed: 'closed', cancelled: 'cancelled' }[to];
-    await notify([rec.requested_by, rec.hiring_manager_id, ...(to === 'cancelled' ? await hrAudience() : [])], { title: `Requisition ${word}`, message: `${label(rec)} was ${word} by ${cx.name}${reason ? ': ' + reason : '.'}`, type: to === 'filled' ? 'success' : 'info' });
+    await notifyTrail(rec, cx, { title: `Requisition ${word}`, message: `${label(rec)} was ${word} by ${cx.name}${reason ? ': ' + reason : '.'}`, type: to === 'filled' ? 'success' : 'info' });
     return res.json({ success: true, requisition: view(rec, P, cx) });
   },
 
@@ -688,7 +715,7 @@ const H = {
     addAudit(rec, cx, 'hiring_manager_changed', `${P.name(old) || '—'} → ${P.name(p.hiring_manager_id)} — ${reason}`);
     await save(rec, cx.cu.id);
     await notify([p.hiring_manager_id], { title: rec.status === 'pending_hm_approval' ? 'Job Description needs your approval' : 'You are now the Hiring Manager', message: `${cx.name} named you Hiring Manager for ${label(rec)}.`, type: 'warning' });
-    await notify([old, rec.requested_by], { title: 'Hiring Manager changed', message: `${label(rec)}: new Hiring Manager is ${P.name(p.hiring_manager_id)}.`, email: false });
+    await notifyTrail(rec, cx, { title: 'Hiring Manager changed', message: `${label(rec)}: the Hiring Manager is now ${P.name(p.hiring_manager_id)} (was ${P.name(old) || '—'}). Reason: ${reason}`, email: true }, { exclude: [p.hiring_manager_id], extra: [old] });
     return res.json({ success: true, requisition: view(rec, P, cx) });
   },
 
@@ -703,7 +730,7 @@ const H = {
       rec.dh_approval = { ...rec.dh_approval, status: 'approved', head_user_id: head, jd_version: rec.approved_jd?.version || null, by: cx.cu.id, by_name: cx.name, at: nowIso(), comment };
       addAudit(rec, cx, 'department_head_approved', comment || 'Approved by the Department Head');
       await save(rec, cx.cu.id);
-      await notify([...(await hrAudience()), rec.requested_by], { title: 'Department Head approved', message: `${cx.name} approved ${label(rec)}. HR can publish it.`, type: 'success' });
+      await notifyTrail(rec, cx, { title: 'Department Head approved', message: `${cx.name} approved ${label(rec)}. HR can publish it.`, type: 'success' });
     } else if (p.action === 'send_back') {
       if (!comment) return fail(res, 'Say what needs to change.');
       rec.jd_approval_history = [...(rec.jd_approval_history || []), { ...rec.approved_jd, voided_at: nowIso(), voided_by: cx.cu.id, voided_by_name: cx.name, voided_reason: `Sent back by the Department Head: ${comment}` }];
@@ -711,7 +738,7 @@ const H = {
       rec.changes_request = { by: cx.cu.id, by_name: cx.name, comment, at: nowIso(), from: 'department_head', to: 'creator' };
       addAudit(rec, cx, 'department_head_sent_back', comment);
       await save(rec, cx.cu.id);
-      await notify([rec.requested_by, rec.hiring_manager_id, ...(await hrAudience())], { title: 'Department Head sent a requisition back', message: `${label(rec)}: ${comment}`, type: 'warning' });
+      await notifyTrail(rec, cx, { title: 'Department Head sent a requisition back', message: `${label(rec)}: ${comment}`, type: 'warning' });
     } else return fail(res, 'Unknown action');
     return res.json({ success: true, requisition: view(rec, await people(), cx) });
   },
@@ -736,6 +763,7 @@ const H = {
     addAudit(rec, cx, 'recruiter_assigned', `${P.name(old) || '—'} → ${P.name(id) || '—'}`);
     await save(rec, cx.cu.id);
     if (id && id !== cx.cu.id) await notify([id], { title: 'Requisition assigned to you', message: `${cx.name} assigned ${label(rec)} to you.`, link: `/ManpowerRequisitions?open=${rec.id}` });
+    if (id) await notifyTrail(rec, cx, { title: 'Recruiter assigned', message: `${P.name(id)} is now the recruiter for ${label(rec)} (assigned by ${cx.name}).`, email: false }, { exclude: [id] });
     return res.json({ success: true, requisition: view(rec, P, cx) });
   },
 

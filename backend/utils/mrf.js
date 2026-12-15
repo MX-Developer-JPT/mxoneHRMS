@@ -33,7 +33,7 @@ export const DEFAULT_MASTERS = {
   work_location_type: L([['office', 'Office / Plant'], ['warehouse', 'Warehouse'], ['dealer_location', 'Dealer location'], ['project_site', 'Project site'], ['regional_office', 'Regional office'], ['remote', 'Remote'], ['other', 'Other']]),
   work_arrangement: L([['on_site', 'On-site'], ['hybrid', 'Hybrid'], ['remote', 'Remote']]),
   remote_region: L([['pan_india', 'Remote – Pan India'], ['north_india', 'Remote – North India'], ['specific_state', 'Remote – Specific State'], ['specific_city', 'Remote – Specific City'], ['international', 'Remote – International'], ['custom', 'Custom Location']]),
-  ctc_frequency: L([['annual', 'Annual'], ['monthly', 'Monthly']]),
+  ctc_frequency: L([['annual', 'Annual']]),
   qualification: L(['B.Tech / B.E.', 'M.Tech / M.E.', 'Diploma (Engineering)', 'ITI', 'B.Sc', 'M.Sc', 'B.Com', 'M.Com', 'BBA', 'MBA', 'BCA', 'MCA', 'CA', 'Any Graduate', '12th Pass']),
   designation: L([
     // Executive & leadership
@@ -90,6 +90,20 @@ export const FIELDS = {
   target_hire_date: D, expected_joining_timeline: S(80), timeline_justification: S(500),
   position_overview: S(4000), purpose_of_hiring: S(2000), key_responsibilities: A(40), key_deliverables: A(30), preferred_skills: A(40), experience_expectations: S(1000), department_requirements: S(2000), additional_notes: S(3000),
 };
+// Which kinds of requisition each budget status allows (HR rule): a budgeted / annual-budget / non-budgeted post can be new, additional or backfill / expansion;
+// a Budget Replacement post is a replacement and nothing else.
+const NEW_KINDS = ['new_position', 'additional_manpower', 'backfill_expansion'];
+export const TYPES_BY_BUDGET = { annual_budget: NEW_KINDS, budgeted: NEW_KINDS, non_budgeted: NEW_KINDS, budget_replacement: ['replacement'] };
+/** The requisition types allowed for a budget status (null = no rule for it, so anything goes). */
+export const allowedRequisitionTypes = (budgetStatus) => TYPES_BY_BUDGET[budgetStatus] || null;
+export function budgetTypeProblem(budgetStatus, type) {
+  const ok = allowedRequisitionTypes(budgetStatus);
+  if (!ok || !type || ok.includes(type)) return '';
+  const names = { new_position: 'New Position', additional_manpower: 'Additional Manpower', backfill_expansion: 'Backfill / Expansion', replacement: 'Replacement' };
+  return budgetStatus === 'budget_replacement'
+    ? 'A Budget Replacement requisition can only be of the kind Replacement.'
+    : `With this budget status the kind of requisition can be ${ok.map((k) => names[k]).join(', ')} — Replacement belongs to the Budget Replacement status.`;
+}
 const clean1 = (v, max) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, max);
 export function cleanForm(input) {
   const out = {};
@@ -105,6 +119,7 @@ export function cleanForm(input) {
     else if (spec.t === 'b') out[k] = v === true || v === 'true' || v === 1;
     else if (spec.t === 'd') out[k] = /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
   }
+  out.ctc_frequency = 'annual';   // CTC on the MRF is always annual
   return out;
 }
 
@@ -120,7 +135,8 @@ export function submitProblems(f, masters = {}, { submissionDate } = {}) {
   const listed = (kind, v, label) => { const list = (masters[kind] || []).filter((m) => m.is_active !== false); if (v && list.length && !list.some((m) => m.value === v)) e.push(`${label}: choose one of ${list.map((m) => m.label).join(', ')}`); };
   need(f.budget_status, 'Budget status'); listed('budget_status', f.budget_status, 'Budget status');
   listed('requisition_type', f.requisition_type, 'Requisition type');
-  need(f.requisition_type, 'Requisition type'); need(f.department, 'Department'); need(f.designation, 'Designation'); need(f.position_tier, 'Position tier');
+  need(f.requisition_type, 'Requisition type'); { const bt = budgetTypeProblem(f.budget_status, f.requisition_type); if (bt) e.push(bt); }
+  need(f.department, 'Department'); need(f.designation, 'Designation'); need(f.position_tier, 'Position tier');
   if (!(Number(f.number_of_positions) >= 1)) e.push('Number of vacancies must be at least 1');
   need(f.hiring_manager_id, 'Hiring manager'); need(f.employment_type, 'Employment type'); need(f.priority, 'Priority');
   if (f.position_tier === 'other_custom') need(f.position_tier_custom, 'Custom position tier');

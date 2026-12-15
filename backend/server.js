@@ -561,6 +561,12 @@ cron.schedule('*/15 * * * *', () => {
   sendDueCandidateReminders().catch(err => console.error('[candidate-reminders] failed:', err));
 }, { timezone: 'Asia/Kolkata' });
 
+// ── Interview feedback by email: first mail when an interview ends, daily reminders, escalation to the HOD after 3 days — every 15 minutes ──
+cron.schedule('*/15 * * * *', async () => {
+  try { const { runFeedbackAutomation } = await import('./routes/hiringInterviews.js'); await runFeedbackAutomation(); }
+  catch (err) { console.error('[interview-feedback] failed:', err); }
+}, { timezone: 'Asia/Kolkata' });
+
 // ── Repeated-lateness alert — daily at 11:00 AM IST ───────────
 // Notifies HR/admin + the employee's reporting manager once, for the week,
 // once someone crosses the late-arrival threshold. Runs mid-morning so the
