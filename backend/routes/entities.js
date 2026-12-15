@@ -1084,12 +1084,20 @@ async function candidatesOn(reqId) {
 }
 
 /* ── CREATE  POST /api/entities/:type ─────────────────── */
+// A department's head (HOD) must be a management employee; one person may head several departments.
+async function hodProblem(userId) {
+  if (!userId) return '';
+  const u = await one('SELECT role, custom_role FROM users WHERE id=$1', [userId]);
+  if (!u) return 'The selected Head of Department was not found.';
+  return [u.role, u.custom_role].includes('management') ? '' : 'The Head of Department must be an employee with the management role.';
+}
 router.post('/:type', async (req, res) => {
   const cu = await withName(getCurrentUser(req));
   if (!cu) return res.status(401).json({ error: 'Unauthorized' });
   const { type } = req.params;
   if (!(await requireAdminForType(cu, res, type))) return;
   const body = req.body;
+  if (type === 'Department') { const bad = await hodProblem(body.head_user_id); if (bad) return res.status(400).json({ error: bad }); }
   const id = body.id || uuidv4();
   const data = { ...body, id };
   if (type === 'JobRequisition') { for (const k of ['mrf_version', 'approved_jd', 'jd_versions', 'audit', 'requisition_id', 'hm_approved_at']) delete data[k]; }
@@ -1373,6 +1381,7 @@ router.patch('/:type/:id', async (req, res) => {
   if (!row) return res.status(404).json({ error: 'Not found' });
 
   const current = JSON.parse(row.data);
+  if (type === 'Department' && 'head_user_id' in req.body && (req.body.head_user_id || '') !== (current.head_user_id || '')) { const bad = await hodProblem(req.body.head_user_id); if (bad) return res.status(400).json({ error: bad }); }
   if (type === 'JobRequisition') {
     if (current.mrf_version === 2) return res.status(403).json({ error: 'This requisition follows the manpower requisition workflow — change it from the requisition screen.' });
     delete req.body.mrf_version;

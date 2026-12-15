@@ -330,23 +330,27 @@ export default function DepartmentManagement() {
                 </div>
 
                 <div>
-                  <Label>Department Head</Label>
+                  <Label>Head of Department (HOD)</Label>
                   <Popover open={deptHeadOpen} onOpenChange={setDeptHeadOpen}>
                     <PopoverTrigger asChild>
                       <button type="button" className="flex w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm h-9 hover:bg-accent">
                         <span className={formData.head_user_id ? 'text-foreground' : 'text-muted-foreground'}>
-                          {formData.head_user_id ? (() => { const u = users.find(u => u.id === formData.head_user_id); const e = employees.find(e => e.user_id === formData.head_user_id); return e?.display_name || u?.full_name || formData.head_user_id; })() : 'Select head'}
+                          {formData.head_user_id ? (() => { const u = users.find(u => u.id === formData.head_user_id); const e = employees.find(e => e.user_id === formData.head_user_id); return e?.display_name || u?.full_name || formData.head_user_id; })() : 'Select HOD (management employee)'}
                         </span>
                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                       </button>
                     </PopoverTrigger>
                     <PopoverContent className="w-[300px] p-0" align="start">
                       <Command>
-                        <CommandInput placeholder="Search employee..." />
+                        <CommandInput placeholder="Search management employee..." />
                         <CommandList>
-                          <CommandEmpty>No employee found.</CommandEmpty>
+                          <CommandEmpty>No management employee found.</CommandEmpty>
                           <CommandGroup>
-                            {users.map(user => {
+                            {formData.head_user_id && (
+                              <CommandItem value="clear no hod" onSelect={() => { setFormData({ ...formData, head_user_id: '' }); setDeptHeadOpen(false); }}><span className="text-xs text-muted-foreground">No HOD (clear)</span></CommandItem>
+                            )}
+                            {users.filter(u => u.role === 'management' || u.custom_role === 'management').map(user => {
+                              const heads = departments.filter(d => d.head_user_id === user.id && d.id !== editingDept?.id).map(d => d.name);
                               const emp = employees.find(e => e.user_id === user.id);
                               const name = emp?.display_name || user.full_name;
                               return (
@@ -354,7 +358,7 @@ export default function DepartmentManagement() {
                                   <Check className={`mr-2 h-4 w-4 ${formData.head_user_id === user.id ? 'opacity-100' : 'opacity-0'}`} />
                                   <div>
                                     <p className="font-medium">{name}</p>
-                                    <p className="text-xs text-muted-foreground">{user.email}</p>
+                                    <p className="text-xs text-muted-foreground">{user.email}{heads.length ? ` · already HOD of ${heads.join(', ')}` : ''}</p>
                                   </div>
                                 </CommandItem>
                               );
@@ -364,6 +368,8 @@ export default function DepartmentManagement() {
                       </Command>
                     </PopoverContent>
                   </Popover>
+                  <p className="text-xs text-muted-foreground mt-1">Only management employees can be HOD. One person can be HOD of several departments.</p>
+                  {formData.head_user_id && (() => { const u = users.find(x => x.id === formData.head_user_id); return u && u.role !== 'management' && u.custom_role !== 'management' ? <p className="text-xs text-amber-700 mt-1">The current head is not a management employee. Choose a management employee to change it.</p> : null; })()}
                 </div>
 
                 <div>
