@@ -9,6 +9,7 @@ import { PenLine, Loader2, CheckCircle2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { fmtDate } from '@/lib/assetDates';
 import { toast } from 'sonner';
+import { al } from '@/lib/assetLetters';
 
 export default function AssetCheckoutDialog({ open, onOpenChange, asset, employee, user, onCheckedOut }) {
   const canvasRef = useRef(null);
@@ -76,6 +77,11 @@ export default function AssetCheckoutDialog({ open, onOpenChange, asset, employe
     setSaving(true);
     try {
       const canvas = canvasRef.current;
+      // A handover letter covers this asset: sign the letter itself, so HR, admin and front desk see it signed.
+      try {
+        const d = await al('al_sign_asset', { asset_id: asset.id, signature: canvas.toDataURL('image/png'), agreed: true });
+        if (d?.signed_letter) { setDone(true); toast.success('Letter signed — asset acknowledged'); if (onCheckedOut) onCheckedOut(); setSaving(false); return; }
+      } catch (letterErr) { console.warn('letter sign failed, signing the asset only:', letterErr?.message); }
       // Persist the actual signature image (not just a text note) so it can be
       // embedded on the printed asset letter and kept as a real audit record.
       // Wrapped in a named File (not a bare Blob) so the upload keeps a proper

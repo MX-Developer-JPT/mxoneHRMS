@@ -158,6 +158,12 @@ export default function AssetTracking() {
   const [importResults, setImportResults] = useState(null);
 
   useEffect(() => { loadData(); }, []);
+  // employees sign while this page is open elsewhere: bring in new signatures and statuses when the tab is used again
+  useEffect(() => {
+    const again = () => { if (document.visibilityState === 'visible') { loadData(); } };
+    document.addEventListener('visibilitychange', again); window.addEventListener('focus', again);
+    return () => { document.removeEventListener('visibilitychange', again); window.removeEventListener('focus', again); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadData = async () => {
     try {

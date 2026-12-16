@@ -73,7 +73,8 @@ function summarise(l, assetMap, types) {
     if (!a) { outdated = true; changed.push(`${b.name}: asset record removed`); allSigned = false; continue; }
     if (a.assigned_to_user_id !== l.user_id) { outdated = true; changed.push(`${b.name}: no longer assigned to this employee`); }
     else if (specFingerprint(a, types[a.asset_type_id]) !== b.fingerprint) { outdated = true; changed.push(`${b.name}: details changed after this letter`); }
-    if (a.signed_at && String(a.signed_at) >= String(l.generated_at || '')) { if (!acknowledged_at || a.signed_at > acknowledged_at) acknowledged_at = a.signed_at; } else allSigned = false;
+    // an employee who already signed for the asset (checkout acknowledgement) before the first letter was issued has acknowledged it; a revised letter needs a fresh signature
+    if (a.signed_at && a.status === 'signed' && (String(a.signed_at) >= String(l.generated_at || '') || (l.version || 1) === 1)) { if (!acknowledged_at || a.signed_at > acknowledged_at) acknowledged_at = a.signed_at; } else allSigned = false;
   }
   return {
     id: l.id, ref_no: l.ref_no, version: l.version || 1, status: l.status, user_id: l.user_id, employee_name: l.employee_name, employee_code: l.employee_code,
@@ -232,7 +233,17 @@ const HANDLERS = {
     }
     await auditLog('AssetLetter', l.id, cx.cu.id, 'sign', { ref_no: l.ref_no, assets_signed: signedAssets });
     try { if (l.generated_by) await run("INSERT INTO notifications(id,user_id,title,message,type,link) VALUES($1,$2,$3,$4,'success','/AssetTracking')", [uuidv4(), l.generated_by, 'Asset letter signed', `${name} signed handover letter ${l.ref_no}.`]); } catch { /* notification is best-effort */ }
-    return res.json({ success: true, signed_assets: signedAssets, letter: await present(l, await loadTypes()) });
+    return res.json({ success: true, signed_letter: true, signed_assets: signedAssets, letter: await present(l, await loadTypes()) });
+  },
+
+  // "Sign & Acknowledge" on one asset: when a handover letter covers it, signing signs the letter (so HR, admin and front desk see it on the letter);
+  // with no letter yet the caller falls back to signing the asset alone.
+  async al_sign_asset({ p, cx, res }) {
+    const id = String(p.asset_id || '');
+    const open = (await allLetters()).filter(l => l.user_id === cx.cu.id && l.status !== 'superseded' && !l.signature && (l.asset_ids || []).includes(id))
+      .sort((a, b) => String(b.generated_at).localeCompare(String(a.generated_at)));
+    if (!open.length) return res.json({ success: true, signed_letter: false });
+    return HANDLERS.al_sign({ p: { ...p, id: open[0].id }, cx, res });
   },
 
   async al_event({ p, cx, res }) {
