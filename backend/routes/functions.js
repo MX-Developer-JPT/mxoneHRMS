@@ -9941,8 +9941,8 @@ router.post('/:name', async (req, res) => {
         const { empData, shift } = await getEmpAndShift(userId);
 
         // Build sessions using alternating model
-        const sd = buildSessions(rawPunches);
-        const statusResult = computeStatusFromSessions(sd, shift);
+        let sd = buildSessions(rawPunches);
+        let statusResult = computeStatusFromSessions(sd, shift);
         const { status } = statusResult;
 
         const existing = await one("SELECT id,data FROM entities WHERE type='Attendance' AND user_id=$1 AND data::jsonb->>'date'=$2 LIMIT 1", [userId, date]);
@@ -9975,7 +9975,16 @@ router.post('/:name', async (req, res) => {
           // the sync app's watermark and re-syncing its full punch history
           // must not be able to overwrite a selfie/geofence day this way.
           if (['selfie', 'geofence'].includes(d.check_in_source) || ['selfie', 'geofence'].includes(d.check_out_source)) {
-            skippedNonBiometric++; continue;
+            // The one thing that may still be merged in: stored biometric punches AFTER the day's last recorded punch that open a new session
+            // (back in after a selfie check-out). The day's own punches stay as they are; nothing earlier is replaced.
+            const have = d.raw_punches || [];
+            const ms = (p) => new Date(String(p?.time ?? '').trim().replace(' ', 'T')).getTime();
+            const lastHave = Math.max(-Infinity, ...have.map(ms).filter((n) => !isNaN(n)));
+            const extra = rawPunches.filter((p) => ms(p) > lastHave && !have.some((h) => Math.abs(ms(h) - ms(p)) < 1000));
+            const merged = [...have, ...extra];
+            const sd2 = extra.length ? buildSessions(merged) : null;
+            if (!sd2 || !(sd2.session_count > (d.session_count ?? (d.sessions || []).length ?? 0))) { skippedNonBiometric++; continue; }
+            sd = sd2; statusResult = computeStatusFromSessions(sd2, shift);
           }
 
           // Never let a reprocess make an already-complete day WORSE. A day

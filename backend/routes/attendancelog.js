@@ -865,8 +865,11 @@ async function processRecordUnlocked(record, held) {
   // that must be rejected.
   const inChanged  = data.check_in_time  !== sd.check_in_time;
   const outChanged = data.check_out_time !== sd.check_out_time;
-  if ((inChanged && ['selfie', 'geofence'].includes(data.check_in_source)) ||
-      (outChanged && ['selfie', 'geofence'].includes(data.check_out_source))) {
+  // A biometric punch that opens a NEW session after the day's last punch (e.g. back in after a selfie check-out) is not an overwrite of
+  // the selfie side — it only adds a session, so it must be accepted.
+  const opensNewSession = punchesOnlyAdded(data.raw_punches, mergedPunches) && (sd.session_count || 0) > (data.session_count ?? (data.sessions || []).length ?? 0);
+  if (!opensNewSession && ((inChanged && ['selfie', 'geofence'].includes(data.check_in_source)) ||
+      (outChanged && ['selfie', 'geofence'].includes(data.check_out_source)))) {
     await stashBiometricPunch(row.id, data, newPunch);
     return { ok: true, punch_id: punchId, sync_status: 'synced', duplicate: !!existingLog, log_stored: logStored, attendance_updated: false, attendance_id: row.id, action: 'skipped_non_biometric' };
   }
