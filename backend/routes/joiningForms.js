@@ -117,12 +117,14 @@ async function setCandidateFlags(candidateId, patch) {
 }
 
 /** Called once an offer letter has been sent. Never throws: the offer must not fail because a form mail did. */
-export async function issueForms(candidate, actor = {}) {
+export async function issueForms(candidate, actor = {}, opts = {}) {
   const out = { enrollment: null, prejoining: null, problems: [] };
   try {
     const existing = (await all("SELECT id, data FROM entities WHERE type='JoiningForm'")).map(parse).filter((x) => x && x.candidate_id === candidate.id);
     const made = {};
+    const kinds = opts.kinds || J.KINDS;
     const make = async (kind, who, noWho) => {
+      if (!kinds.includes(kind)) return;
       if (existing.some((x) => x.kind === kind)) { out[kind] = 'already sent'; return; }
       if (!who) { out.problems.push(noWho); return; }
       let f;
@@ -137,10 +139,11 @@ export async function issueForms(candidate, actor = {}) {
         if (f) { f.mails.push({ at: nowIso(), to: f.recipient_email, ok: false, error: e.message }); await save(f); }
       }
     };
-    const email = String(candidate.offer_recipient_email || candidate.email || '').trim();
+    const email = String(opts.candidate_email || candidate.offer_recipient_email || candidate.email || '').trim();
     await make('enrollment', validEmail(email) ? { email, name: candidate.full_name } : null, 'The candidate has no valid e-mail address for the enrollment form.');
     const mgr = await managerOf(candidate);
-    await make('prejoining', mgr && validEmail(mgr.email) ? { email: mgr.email, name: mgr.name, user_id: mgr.id } : null, 'There is no reporting manager with an e-mail address, so the pre-joining arrangements form was not sent. Send it from Joining Forms once a manager is chosen.');
+    const mgrEmail = String(opts.manager_email || mgr?.email || '').trim();
+    await make('prejoining', validEmail(mgrEmail) ? { email: mgrEmail, name: mgr?.name || 'Reporting manager', user_id: mgr?.id } : null, 'There is no reporting manager with an e-mail address, so the pre-joining arrangements form was not sent. Send it from Joining Forms once a manager is chosen.');
     const flags = {};
     if (out.enrollment === 'sent') flags.enrollment_form_status = 'sent';
     if (out.prejoining === 'sent') flags.prejoining_form_status = 'sent';
@@ -252,6 +255,18 @@ function shape(f, v) {
   return null;
 }
 
+/** New link (the old one stops working), e-mailed again; a submitted form is reopened with its answers kept as a draft. */
+async function reissue(f, { to, reopen, by }) {
+  f.recipient_email = to;
+  const token = randomBytes(24).toString('hex');
+  f.token = token; f.token_hash = sha(token); f.expires_at = new Date(Date.now() + J.LINK_DAYS * 86400000).toISOString();
+  if (reopen) { f.status = 'sent'; f.draft = f.answers; f.answers = {}; f.reopened_at = nowIso(); delete f.submitted_at; }
+  try { await sendFormMail(f); f.mails.push({ at: nowIso(), to, ok: true, by }); }
+  catch (e) { f.mails.push({ at: nowIso(), to, ok: false, error: e.message }); await save(f); throw e; }
+  await save(f);
+}
+async function who(id) { const u = await one('SELECT full_name, email FROM users WHERE id=$1', [id]); return u?.full_name || u?.email || ''; }
+
 export async function handleJoiningForms(name, p, cu, res) {
   if (!cu) return fail(res, 'Unauthorized', 401);
   const v = await viewerOf(cu);
@@ -261,7 +276,7 @@ export async function handleJoiningForms(name, p, cu, res) {
     if (name === 'jf_list') {
       const rows = (await everyone()).map((f) => shape(f, v)).filter(Boolean);
       rows.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
-      return res.json({ success: true, forms: rows.map(({ answers, definition, ...s }) => s), can_manage: v.hr || v.recruiter, can_configure: v.hr, audience: v.hr ? 'hr' : v.recruiter ? 'recruiter' : v.it ? 'it' : 'front_desk' });
+      return res.json({ success: true, forms: rows.map(({ answers, definition, ...s }) => s), can_manage: v.hr || v.recruiter, can_configure: v.hr, can_send: v.hr, audience: v.hr ? 'hr' : v.recruiter ? 'recruiter' : v.it ? 'it' : 'front_desk' });
     }
     if (name === 'jf_get') {
       const f = await load(String(p.id || ''));
@@ -301,20 +316,65 @@ export async function handleJoiningForms(name, p, cu, res) {
     if (name === 'jf_resend') {
       const f = await load(String(p.id || ''));
       if (!f) return fail(res, 'Not found', 404);
-      if (p.recipient_email) {
-        const to = String(p.recipient_email).trim();
-        if (!validEmail(to)) return fail(res, 'Enter a valid e-mail address.');
-        f.recipient_email = to;
-      }
-      const reopen = f.status === 'submitted';
-      if (reopen && !p.reopen) return fail(res, 'This form is already submitted. Resend it only if you want it filled again.');
-      const token = randomBytes(24).toString('hex');
-      f.token = token; f.token_hash = sha(token); f.expires_at = new Date(Date.now() + J.LINK_DAYS * 86400000).toISOString();
-      if (reopen) { f.status = 'sent'; f.draft = f.answers; f.answers = {}; f.reopened_at = nowIso(); }
-      try { await sendFormMail(f); f.mails.push({ at: nowIso(), to: f.recipient_email, ok: true, by: cu.id }); }
-      catch (e) { f.mails.push({ at: nowIso(), to: f.recipient_email, ok: false, error: e.message }); await save(f); return fail(res, `The e-mail could not be sent: ${e.message}`, 502); }
-      await save(f);
+      const to = String(p.recipient_email || f.recipient_email).trim();
+      if (!validEmail(to)) return fail(res, 'Enter a valid e-mail address.');
+      if (f.status === 'submitted' && !p.reopen) return fail(res, 'This form is already submitted. Resend it only if you want it filled again.');
+      try { await reissue(f, { to, reopen: f.status === 'submitted', by: cu.id }); } catch (e) { return fail(res, `The e-mail could not be sent: ${e.message}`, 502); }
       return res.json({ success: true, form: summary(f) });
+    }
+    if (name === 'jf_candidates') {
+      if (!v.hr) return fail(res, 'Only HR or admin can send these forms.', 403);
+      const forms = (await everyone()).filter((f) => !f.test);
+      const out = [];
+      for (const r of await all("SELECT id, data FROM entities WHERE type='Candidate'")) {
+        const c = jparse(r.data); if (!c?.offer_status || ['joined', 'rejected', 'declined'].includes(c.status) || c.offer_status === 'declined') continue;
+        const mine = forms.filter((f) => f.candidate_id === r.id), mgr = await managerOf({ ...c, id: r.id });
+        out.push({ id: r.id, name: c.full_name || c.name, designation: c.designation || c.position_applied || '', department: c.department || '', joining_date: c.joining_date || '', email: c.offer_recipient_email || c.email || '', manager_name: mgr?.name || c.reporting_to || '', manager_email: mgr?.email || '', enrollment: mine.find((f) => f.kind === 'enrollment')?.status || null, prejoining: mine.find((f) => f.kind === 'prejoining')?.status || null });
+      }
+      out.sort((a, b) => String(a.joining_date || '9999').localeCompare(String(b.joining_date || '9999')));
+      return res.json({ success: true, candidates: out });
+    }
+    if (name === 'jf_send') {      // HR / admin sends (or sends again) either form for a candidate who has an offer
+      if (!v.hr) return fail(res, 'Only HR or admin can send these forms.', 403);
+      const c = await one("SELECT id, data FROM entities WHERE type='Candidate' AND id=$1", [String(p.candidate_id || '')]);
+      if (!c) return fail(res, 'Candidate not found', 404);
+      const cand = { ...JSON.parse(c.data), id: c.id };
+      if (!cand.offer_status) return fail(res, 'No offer letter has been sent to this candidate yet.');
+      const kinds = J.KINDS.filter((k) => (p.kinds || J.KINDS).includes(k));
+      if (!kinds.length) return fail(res, 'Choose at least one form.');
+      const have = (await everyone()).filter((f) => f.candidate_id === c.id && !f.test);
+      const results = {};
+      const fresh = kinds.filter((k) => !have.some((f) => f.kind === k));
+      if (fresh.length) {
+        const o = await issueForms(cand, { id: cu.id }, { kinds: fresh, candidate_email: p.candidate_email, manager_email: p.manager_email });
+        for (const k of fresh) results[k] = o[k] === 'sent' ? 'sent' : (o.problems.find((x) => x.includes(J.KIND_LABEL[k]) || (k === 'enrollment' ? /candidate/i : /manager/i).test(x)) || 'not sent');
+      }
+      for (const k of kinds.filter((k) => !fresh.includes(k))) {
+        const f = have.find((x) => x.kind === k);
+        if (f.status === 'submitted' && !p.reopen) { results[k] = 'already filled — tick "send again" to have it filled once more'; continue; }
+        const to = String((k === 'enrollment' ? p.candidate_email : p.manager_email) || f.recipient_email).trim();
+        if (!validEmail(to)) { results[k] = 'invalid e-mail address'; continue; }
+        try { await reissue(f, { to, reopen: f.status === 'submitted', by: cu.id }); results[k] = `sent again to ${to}`; } catch (e) { results[k] = `not sent: ${e.message}`; }
+      }
+      return res.json({ success: true, results });
+    }
+    if (name === 'jf_pdf') {
+      if (!v.hr) return fail(res, 'Only HR or admin can download the form.', 403);
+      const f = await load(String(p.id || ''));
+      if (!f) return fail(res, 'Not found', 404);
+      if (f.status !== 'submitted') return fail(res, 'The form has not been filled yet.');
+      const { joiningFormDoc } = await import('../utils/joiningFormsExport.js'); const { renderPdf } = await import('../utils/pdfRender.js');
+      const buf = await renderPdf(joiningFormDoc(f, { generatedBy: await who(cu.id) }));
+      const safe = String(f.candidate_name).replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'Candidate';
+      return res.json({ success: true, base64: Buffer.from(buf).toString('base64'), filename: `${f.kind === 'enrollment' ? 'Enrollment_Form' : 'PreJoining_Arrangements'}_${safe}.pdf` });
+    }
+    if (name === 'jf_export') {
+      if (!v.hr) return fail(res, 'Only HR or admin can export the forms.', 403);
+      const { buildJoiningWorkbook } = await import('../utils/joiningFormsExport.js'); const { default: ExcelJS } = await import('exceljs');
+      const forms = (await everyone()).filter((f) => p.include_test || !f.test);
+      const today = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+      const wb = buildJoiningWorkbook(ExcelJS, { forms, generatedBy: await who(cu.id), generatedAt: nowIso(), today, scope: p.include_test ? 'All candidates, including test forms' : 'All candidates' });
+      return res.json({ success: true, count: new Set(forms.map((f) => f.candidate_id || f.id)).size, base64: Buffer.from(await wb.xlsx.writeBuffer()).toString('base64'), filename: `Maxvolt_Joining_Forms_${today}.xlsx` });
     }
     if (name === 'jf_issue') {      // for an offer sent before this feature, or when a manager was missing
       const c = await one("SELECT id, data FROM entities WHERE type='Candidate' AND id=$1", [String(p.candidate_id || '')]);

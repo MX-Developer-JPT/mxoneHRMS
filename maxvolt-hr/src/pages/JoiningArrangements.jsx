@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Loader2, Send, FileText, UserPlus, Laptop, Hotel, ClipboardList, RefreshCw } from 'lucide-react';
+import { Loader2, Send, FileText, UserPlus, Laptop, Hotel, ClipboardList, RefreshCw, Download, FileSpreadsheet } from 'lucide-react';
+import { openPdfBlob } from '@/utils/letterhead';
 import { toast } from 'sonner';
 
 const call = async (name, params = {}) => {
@@ -28,11 +29,17 @@ function Answer({ f, v }) {
   );
 }
 
-function Detail({ id, onClose, canManage, reload }) {
+function Detail({ id, onClose, canManage, canSend, reload }) {
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState('');
   useEffect(() => { call('jf_get', { id }).then((d) => { setForm(d.form); setEmail(d.form.recipient_email || ''); }).catch((e) => { toast.error(e.message); onClose(); }); }, [id]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const pdf = async () => {
+    setPdfBusy(true);
+    try { const d = await call('jf_pdf', { id }); openPdfBlob(d.base64, d.filename, { download: true }); } catch (e) { toast.error(e.message); }
+    setPdfBusy(false);
+  };
   const resend = async () => {
     const reopen = form.status === 'submitted';
     if (reopen && !window.confirm('This form is already submitted. Send it again so it can be filled again?')) return;
@@ -47,6 +54,7 @@ function Detail({ id, onClose, canManage, reload }) {
         <DialogHeader><DialogTitle>{form ? `${form.label} — ${form.candidate_name}` : 'Loading…'}</DialogTitle></DialogHeader>
         {!form ? <div className="py-8 flex justify-center"><Loader2 className="animate-spin" /></div> : (
           <div className="space-y-3">
+            {canSend && form.status === 'submitted' && <Button variant="outline" size="sm" onClick={pdf} disabled={pdfBusy}>{pdfBusy ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Download className="w-4 h-4 mr-1" />}Download PDF</Button>}
             <div className="text-sm text-gray-600">{[form.designation, form.department].filter(Boolean).join(' · ')}{form.joining_date ? ` · joins ${fmt(form.joining_date)}` : ''}</div>
             <div className="text-xs text-gray-500">Sent to {form.recipient_name ? `${form.recipient_name} · ` : ''}{form.recipient_email} · {form.status === 'submitted' ? `submitted ${fmt(form.submitted_at)}` : 'not filled yet'}{form.it_mail ? ` · IT mail: ${form.it_mail}` : ''}</div>
             {form.answers && Object.keys(form.answers).length > 0 && (form.definition || []).map((s) => {
@@ -67,6 +75,66 @@ function Detail({ id, onClose, canManage, reload }) {
   );
 }
 
+function SendDialog({ onClose, reload }) {
+  const [list, setList] = useState(null);
+  const [sel, setSel] = useState('');
+  const [kinds, setKinds] = useState(['enrollment', 'prejoining']);
+  const [candEmail, setCandEmail] = useState('');
+  const [mgrEmail, setMgrEmail] = useState('');
+  const [again, setAgain] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  const [q, setQ] = useState('');
+  useEffect(() => { call('jf_candidates').then((d) => setList(d.candidates)).catch((e) => { toast.error(e.message); onClose(); }); }, []);  // eslint-disable-line react-hooks/exhaustive-deps
+  const c = list?.find((x) => x.id === sel);
+  const pick = (x) => { setSel(x.id); setCandEmail(x.email || ''); setMgrEmail(x.manager_email || ''); setResult(null); };
+  const send = async () => {
+    setBusy(true);
+    try { const d = await call('jf_send', { candidate_id: sel, kinds, candidate_email: candEmail, manager_email: mgrEmail, reopen: again }); setResult(d.results); reload(); const l = await call('jf_candidates'); setList(l.candidates); }
+    catch (e) { toast.error(e.message); }
+    setBusy(false);
+  };
+  const state = (s) => (s ? (s === 'submitted' ? 'filled' : 'sent') : 'not sent');
+  const shown = (list || []).filter((x) => !q || `${x.name} ${x.department} ${x.designation}`.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[88vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>Send joining forms</DialogTitle></DialogHeader>
+        {!list ? <div className="py-8 flex justify-center"><Loader2 className="animate-spin" /></div> : (
+          <div className="space-y-3">
+            <p className="text-sm text-gray-500">Candidates with an offer letter who have not joined. The Enrollment Form goes to the candidate and the Pre-Joining Arrangements form to the reporting manager.</p>
+            <Input placeholder="Search candidate, department…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <div className="max-h-56 overflow-y-auto grid gap-1.5">
+              {shown.length === 0 && <div className="text-sm text-gray-500 p-3">No candidate found.</div>}
+              {shown.map((x) => (
+                <button key={x.id} onClick={() => pick(x)} className={`text-left rounded-lg border px-3 py-2 text-sm ${sel === x.id ? 'border-amber-500 bg-amber-50' : 'hover:bg-gray-50'}`}>
+                  <div className="font-medium">{x.name}</div>
+                  <div className="text-xs text-gray-500">{[x.designation, x.department].filter(Boolean).join(' · ')}{x.joining_date ? ` · joins ${fmt(x.joining_date)}` : ''}</div>
+                  <div className="text-xs text-gray-500">Enrollment: {state(x.enrollment)} · Pre-joining: {state(x.prejoining)}</div>
+                </button>
+              ))}
+            </div>
+            {c && (
+              <div className="space-y-3 border-t pt-3">
+                <div className="flex gap-4 text-sm">
+                  {[['enrollment', 'Employee Enrollment Form'], ['prejoining', 'Pre-Joining Arrangements']].map(([k, l]) => (
+                    <label key={k} className="flex items-center gap-2"><input type="checkbox" checked={kinds.includes(k)} onChange={() => setKinds((x) => (x.includes(k) ? x.filter((y) => y !== k) : [...x, k]))} />{l}</label>
+                  ))}
+                </div>
+                {kinds.includes('enrollment') && <label className="block text-xs text-gray-500">Candidate e-mail<Input value={candEmail} onChange={(e) => setCandEmail(e.target.value)} /></label>}
+                {kinds.includes('prejoining') && <label className="block text-xs text-gray-500">Reporting manager e-mail{c.manager_name ? ` (${c.manager_name})` : ''}<Input value={mgrEmail} onChange={(e) => setMgrEmail(e.target.value)} placeholder="manager@maxvoltenergy.com" /></label>}
+                {(c.enrollment === 'submitted' || c.prejoining === 'submitted') && <label className="flex items-center gap-2 text-xs text-gray-600"><input type="checkbox" checked={again} onChange={(e) => setAgain(e.target.checked)} />A form is already filled — send it again so it can be filled once more</label>}
+                <Button onClick={send} disabled={busy || !kinds.length}>{busy ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Send className="w-4 h-4 mr-1" />}Send by e-mail</Button>
+                {result && <div className="rounded-lg border bg-gray-50 p-3 text-sm space-y-1">{Object.entries(result).map(([k, v]) => <div key={k}><b>{k === 'enrollment' ? 'Enrollment' : 'Pre-Joining'}:</b> {v}</div>)}</div>}
+              </div>
+            )}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function JoiningArrangements() {
   const [forms, setForms] = useState(null);
   const [meta, setMeta] = useState({});
@@ -76,6 +144,8 @@ export default function JoiningArrangements() {
   const [itPeople, setItPeople] = useState([]);
   const [emails, setEmails] = useState('');
   const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -85,6 +155,12 @@ export default function JoiningArrangements() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
+  const exportXlsx = async () => {
+    setExporting(true);
+    try { const d = await call('jf_export'); openPdfBlob(d.base64, d.filename, { download: true, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); toast.success(`Exported ${d.count} candidate(s)`); }
+    catch (e) { toast.error(e.message); }
+    setExporting(false);
+  };
   const saveCfg = async () => {
     try { const d = await call('jf_config_save', { it_emails: emails }); setCfg(d.config); toast.success('Saved'); } catch (e) { toast.error(e.message); }
   };
@@ -107,7 +183,11 @@ export default function JoiningArrangements() {
               : 'The Employee Enrollment Form goes to the candidate and Pre-Joining Arrangements to the reporting manager as soon as an offer letter is sent.'}
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={load}><RefreshCw className="w-4 h-4 mr-1" />Refresh</Button>
+        <div className="flex gap-2 flex-wrap justify-end">
+          {meta.can_send && <Button size="sm" onClick={() => setSending(true)}><Send className="w-4 h-4 mr-1" />Send forms</Button>}
+          {meta.can_send && <Button variant="outline" size="sm" onClick={exportXlsx} disabled={exporting}>{exporting ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <FileSpreadsheet className="w-4 h-4 mr-1" />}Export to Excel</Button>}
+          <Button variant="outline" size="sm" onClick={load}><RefreshCw className="w-4 h-4 mr-1" />Refresh</Button>
+        </div>
       </div>
 
       {showTabs && (
@@ -144,7 +224,8 @@ export default function JoiningArrangements() {
         </div>
       )}
 
-      {open && <Detail id={open} onClose={() => setOpen(null)} canManage={meta.can_manage} reload={load} />}
+      {sending && <SendDialog onClose={() => setSending(false)} reload={load} />}
+      {open && <Detail id={open} onClose={() => setOpen(null)} canManage={meta.can_manage} canSend={meta.can_send} reload={load} />}
     </div>
   );
 }

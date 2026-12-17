@@ -432,6 +432,12 @@ cron.schedule('40 9 * * *', async () => {
   catch (err) { console.error('[mrf-reminders] failed:', err.message); }
 }, { timezone: 'Asia/Kolkata' });
 
+// ── Joining forms: remind HR when a candidate's joining date is near and a form is still to be sent / filled — 9:50 AM IST ──
+cron.schedule('50 9 * * *', async () => {
+  try { const { sendJoiningFormReminders } = await import('./cron/joiningFormReminders.js'); await sendJoiningFormReminders(); }
+  catch (err) { console.error('[joining-reminders] failed:', err.message); }
+}, { timezone: 'Asia/Kolkata' });
+
 // ── Left employees: disable their login once the exit date arrives — 12:10 AM IST, plus once shortly after boot. ──
 startDisabledRefresh();
 cron.schedule('10 0 * * *', () => { runAccountDisable().catch(err => console.error('[account-access] failed:', err.message)); }, { timezone: 'Asia/Kolkata' });
