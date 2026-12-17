@@ -10,6 +10,7 @@
 //   di_list        the register (filters: text, item, dates, employee)
 //   di_cancel      cancel a wrong entry (kept, marked, not counted)
 //   di_mine        what the signed-in employee has received
+//   di_import      bring in a paper register (preview first, then commit)
 //   di_export      the whole register as Excel
 //
 // ItemIssue and IssueItem are PRIVATE entity types: only these functions touch them.
@@ -128,6 +129,62 @@ const HANDLERS = {
     if (p.to) rows = rows.filter((r) => r.issued_date <= p.to);
     rows.sort((a, b) => String(b.issued_date).localeCompare(String(a.issued_date)) || String(b.created_at).localeCompare(String(a.created_at)));
     return res.json({ success: true, total: rows.length, records: rows.slice(0, 500) });
+  },
+  // Bring in a paper register (the front desk's "Distribution Master Sheet"): every sheet with a Code/Name column and a column
+  // headed Jacket / Dis. holding values like "Jacket (L)". The date comes from the heading ("Jacket Dis./ 15-12-2026") or the date given.
+  async di_import({ p, cx, res }) {
+    if (!can(cx.roles, MANAGE)) return fail(res, 'Not allowed', 403);
+    if (!p.base64) return fail(res, 'Choose the Excel file');
+    const fallback = /^\d{4}-\d{2}-\d{2}$/.test(String(p.default_date || '')) ? p.default_date : istToday();
+    const { default: ExcelJS } = await import('exceljs');
+    const wb = new ExcelJS.Workbook();
+    try { await wb.xlsx.load(Buffer.from(String(p.base64), 'base64')); } catch { return fail(res, 'That is not a readable Excel (.xlsx) file'); }
+    const cell = (v) => String(v == null ? '' : (v.text ?? v.result ?? v)).trim();
+    const catalogue = await items();
+    const sizeFix = (s) => { const u = s.toUpperCase().replace(/\s/g, ''); return { '3XL': 'XXXL', '2XL': 'XXL' }[u] || u; };
+    const emps = [];
+    for (const r of await all("SELECT data FROM entities WHERE type='Employee'")) { const d = jparse(r.data); if (d) emps.push(d); }
+    const byCode = new Map(emps.filter((d) => d.employee_code).map((d) => [String(d.employee_code).trim().toLowerCase(), d]));
+    const byName = new Map(); for (const d of emps) { const k = String(d.display_name || '').trim().toLowerCase(); byName.set(k, byName.has(k) ? null : d); }
+    const existing = await records();
+    const seen = new Set(existing.filter((r) => r.status !== 'cancelled').map((r) => `${r.user_id || String(r.employee_name).toLowerCase()}|${r.item_id}|${r.issued_date}`));
+    const found = [], problems = [];
+    for (const ws of wb.worksheets) {
+      const head = []; ws.getRow(1).eachCell({ includeEmpty: true }, (c, n) => { head[n] = cell(c.value); });
+      const codeCol = head.findIndex((h) => /code/i.test(h || '')), nameCol = head.findIndex((h) => /name/i.test(h || ''));
+      const cols = head.map((h, n) => (h && /jacket|t-?shirt|rain|dis\./i.test(h) ? n : 0)).filter(Boolean);
+      if (nameCol < 1 || !cols.length) continue;
+      const deptCol = head.findIndex((h) => /functional|department/i.test(h || '')), desigCol = head.findIndex((h) => /designation/i.test(h || ''));
+      ws.eachRow((row, i) => {
+        if (i === 1) return;
+        const name = cell(row.getCell(nameCol).value); if (!name) return;
+        const code = codeCol > 0 ? cell(row.getCell(codeCol).value) : '';
+        for (const c of cols) {
+          const raw = cell(row.getCell(c).value); if (!raw) continue;
+          const m = /^([A-Za-z][A-Za-z\- ]*?)\s*\(\s*([A-Za-z0-9]+)\s*\)$/.exec(raw);
+          const it = m && catalogue.find((x) => x.name.toLowerCase().replace(/[- ]/g, '') === m[1].trim().toLowerCase().replace(/[- ]/g, ''));
+          if (!it) { problems.push(`${ws.name} row ${i}: "${raw}" is not an item (size)`); continue; }
+          const size = sizeFix(m[2]); if (it.sizes.length && !it.sizes.includes(size)) { problems.push(`${ws.name} row ${i}: size "${m[2]}" is not a ${it.name} size`); continue; }
+          const dm = /(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/.exec(head[c] || ''); const date = dm ? `${dm[3]}-${dm[2].padStart(2, '0')}-${dm[1].padStart(2, '0')}` : fallback;
+          const emp = (code && byCode.get(code.toLowerCase())) || byName.get(name.toLowerCase()) || null;
+          const dup = seen.has(`${emp?.user_id || name.toLowerCase()}|${it.id}|${date}`);
+          found.push({ sheet: ws.name, row: i, name, code, emp, it, size, date, dup, department: deptCol > 0 ? cell(row.getCell(deptCol).value) : '', designation: desigCol > 0 ? cell(row.getCell(desigCol).value) : '' });
+        }
+      });
+    }
+    const fresh = found.filter((f) => !f.dup);
+    const summary = { found: found.length, already_recorded: found.length - fresh.length, matched: fresh.filter((f) => f.emp?.user_id).length, by_name_only: fresh.filter((f) => !f.emp?.user_id).length,
+      by_sheet: Object.fromEntries([...new Set(found.map((f) => f.sheet))].map((s) => [s, found.filter((f) => f.sheet === s).length])), problems: problems.slice(0, 30), problem_count: problems.length,
+      unmatched_sample: fresh.filter((f) => !f.emp?.user_id).slice(0, 15).map((f) => `${f.name}${f.code ? ` (${f.code})` : ''}`) };
+    if (!p.commit) return res.json({ success: true, preview: true, ...summary });
+    let added = 0;
+    for (const f of fresh) {
+      const id = uuidv4(); const e = f.emp;
+      const rec = { id, user_id: e?.user_id || null, employee_name: e?.display_name || f.name, employee_code: e?.employee_code || f.code, department: e?.department || f.department, location: e?.work_location || e?.location || '', designation: e?.designation || f.designation || (f.sheet === 'Off-Roll' ? 'Off-roll' : ''),
+        contact: '', external: !e?.user_id, item_id: f.it.id, item_name: f.it.name, size: f.size, quantity: 1, issued_date: f.date, remarks: `Imported from "${f.sheet}" sheet`, issued_by: cx.cu.id, issued_by_name: cx.name, status: 'issued', created_at: new Date().toISOString(), imported: true };
+      await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'ItemIssue',$2,'issued',$3)", [id, rec.user_id, JSON.stringify(rec)]); added++;
+    }
+    return res.json({ success: true, preview: false, added, ...summary });
   },
   async di_cancel({ p, cx, res }) {
     if (!can(cx.roles, MANAGE)) return fail(res, 'Not allowed', 403);

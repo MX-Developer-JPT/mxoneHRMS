@@ -184,6 +184,38 @@ function ItemsTab({ items, setItems }) {
   );
 }
 
+function ImportTab({ onDone }) {
+  const [file, setFile] = useState(null);
+  const [date, setDate] = useState('2026-12-15');
+  const [res, setRes] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const toB64 = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(f); });
+  const run = async (commit) => {
+    if (!file) return; setBusy(true);
+    try { const d = await call('di_import', { base64: await toB64(file), default_date: date, commit }); setRes(d); if (commit) { toast.success(`${d.added} entries imported`); onDone(); } } catch (e) { toast.error(e.message); }
+    setBusy(false);
+  };
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-gray-600">Bring in an existing paper register (like the "Distribution Master Sheet"). Every sheet with a Name column and a Jacket / Dis. column holding values such as "Jacket (L)" is read. People are matched by employee code, then by name; anyone not found is kept by name. Entries already recorded are skipped, so importing twice is safe. You see a preview first.</p>
+      <div className="grid sm:grid-cols-3 gap-3 items-end">
+        <label className="text-xs text-gray-500 sm:col-span-2">Excel file (.xlsx)<Input type="file" accept=".xlsx" onChange={(e) => { setFile(e.target.files?.[0] || null); setRes(null); }} /></label>
+        <label className="text-xs text-gray-500">Date, if the sheet heading has none<Input type="date" value={date} onChange={(e) => { setDate(e.target.value); setRes(null); }} /></label>
+      </div>
+      <Button variant="outline" disabled={!file || busy} onClick={() => run(false)}>{busy ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}Check the file</Button>
+      {res && (
+        <div className="rounded-xl border bg-white p-4 space-y-2 text-sm">
+          <div><b>{res.found}</b> entries found ({Object.entries(res.by_sheet).map(([k, v]) => `${k}: ${v}`).join(', ')}).</div>
+          <div>{res.matched} matched to employees · {res.by_name_only} kept by name only · {res.already_recorded} already recorded (skipped).</div>
+          {res.unmatched_sample.length > 0 && <div className="text-xs text-gray-600">Kept by name: {res.unmatched_sample.join(', ')}{res.by_name_only > res.unmatched_sample.length ? '…' : ''}</div>}
+          {res.problem_count > 0 && <div className="text-xs text-red-700">{res.problem_count} cells could not be read: {res.problems.slice(0, 6).join(' · ')}</div>}
+          {res.preview && res.found - res.already_recorded > 0 && <Button disabled={busy} onClick={() => run(true)}>Import {res.found - res.already_recorded} entries</Button>}
+          {!res.preview && <div className="text-green-800 font-medium">Done — {res.added} entries added to the register.</div>}
+        </div>)}
+    </div>
+  );
+}
+
 export default function ItemDistribution() {
   const [tab, setTab] = useState('give');
   const [items, setItems] = useState(null);
@@ -193,7 +225,7 @@ export default function ItemDistribution() {
   useEffect(() => { call('di_items').then((d) => setItems(d.items)).catch((e) => { toast.error(e.message); setItems([]); }); reloadPeople(); }, [reloadPeople]);
   useEffect(() => { if (!canGive && tab === 'give') setTab('register'); }, [canGive, tab]);
   if (!items) return <div className="py-20 flex justify-center"><Loader2 className="animate-spin" /></div>;
-  const tabs = [...(canGive ? [['give', 'Give items', PackageCheck]] : []), ['register', 'Register & export', ListChecks], ...(canGive ? [['items', 'Items & sizes', Settings2]] : [])];
+  const tabs = [...(canGive ? [['give', 'Give items', PackageCheck]] : []), ['register', 'Register & export', ListChecks], ...(canGive ? [['items', 'Items & sizes', Settings2], ['import', 'Import from sheet', FileSpreadsheet]] : [])];
   return (
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-4">
       <div><h1 className="text-2xl font-bold">Item Distribution</h1><p className="text-sm text-gray-500">Jackets, T-shirts, raincoats and other items given to employees. No letter is issued; every hand-over is recorded and can be exported.</p></div>
@@ -201,6 +233,7 @@ export default function ItemDistribution() {
       {tab === 'give' && <GiveTab items={items} people={people} reloadPeople={reloadPeople} />}
       {tab === 'register' && <RegisterTab items={items} />}
       {tab === 'items' && <ItemsTab items={items} setItems={setItems} />}
+      {tab === 'import' && <ImportTab onDone={reloadPeople} />}
     </div>
   );
 }
