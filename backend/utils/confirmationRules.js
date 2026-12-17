@@ -4,6 +4,9 @@ import { isLeaver } from './leavers.js';
 export const STATUS = { pending_hr: 'Pending HR Initiation', pending_manager: 'Pending Manager Assessment', confirmed: 'Confirmed', on_hold: 'On Hold', rejected: 'Rejected' };
 export const DECISIONS = { confirm: 'confirmed', hold: 'on_hold', reject: 'rejected' };
 export const REMINDER_DAYS = 15;
+// A request waiting for the reporting manager: reminded by e-mail from day 3 and every day after; escalated to the Head of Department on day 5.
+export const NUDGE_FROM_DAYS = 3;
+export const ESCALATE_AFTER_DAYS = 5;
 export const CRITERIA = ['work_quality', 'productivity', 'technical_competence', 'communication', 'teamwork', 'discipline', 'learning_ability', 'attendance'];
 export const OBSERVATION_FIELDS = { attendance: 'Attendance irregularities / absenteeism', complaints: 'Complaints or negative feedback', disciplinary: 'Disciplinary issues', other: 'Other observations' };
 
@@ -80,3 +83,11 @@ export function employeeAfterDecision(emp, status, { today, reviewDate = '', rem
 /** Fields only the workflow (or an administrator's correction) may change once an employee has a confirmation case. */
 export const PROTECTED_FIELDS = ['employee_status', 'confirmation_date', 'employee_confirmation_date', 'probation_end_date', 'confirmation_status', 'probation_outcome'];
 export const changedProtected = (current, patch) => PROTECTED_FIELDS.filter((k) => k in (patch || {}) && String(patch[k] ?? '') !== String(current?.[k] ?? ''));
+
+/** Where a request that is waiting for the reporting manager stands. `initiatedDay` and `today` are India dates (YYYY-MM-DD). */
+export function pendingStage(c, today) {
+  if (c?.status !== 'pending_manager' || !ymd(c.initiated_at)) return null;
+  const started = new Date(Date.parse(c.initiated_at) + 5.5 * 3600000).toISOString().slice(0, 10);
+  const days = daysBetween(started, today);
+  return { days, remind: days >= NUDGE_FROM_DAYS, escalate: days >= ESCALATE_AFTER_DAYS };
+}

@@ -75,11 +75,29 @@ function prejoiningMail(f) {
     <p style="font-size:12px;color:#6b7280">The link is meant only for you and works for ${J.LINK_DAYS} days. IT and the Front Desk act on your answers as soon as you submit.</p>`) };
 }
 
+// Employees picked to be copied get an information-only mail: the fill-in link is private to the recipient, so it is not included.
+async function sendCcCopy(f) {
+  const to = (f.cc_emails || []).filter(validEmail);
+  if (!to.length) return;
+  const what = J.KIND_LABEL[f.kind];
+  const who = f.kind === 'enrollment' ? `the candidate (${f.candidate_name})` : `the reporting manager (${f.recipient_name || f.recipient_email})`;
+  try {
+    await sendEmail({ to, subject: `${f.test ? '[TEST] ' : ''}Copy: ${what} sent for ${f.candidate_name}`, html: shell(`${what} — copy`, `<p>For your information: the <b>${esc(what)}</b> has been e-mailed to ${esc(who)}${f.joining_date ? `, who joins on <b>${esc(day(f.joining_date))}</b>` : ''}.</p>${table([['Candidate', f.candidate_name], ['Designation', f.designation || '—'], ['Department', f.department || '—'], ['Sent to', f.recipient_email]])}<p style="font-size:12px;color:#6b7280">The link to fill the form is private to the recipient, so it is not included in this copy.</p>`, f.test), meta: { source: 'joining-form-cc' } });
+  } catch (e) { console.warn('[joiningForms] CC copy failed:', e.message); }
+}
+export async function emailsOfUsers(ids = []) {
+  const list = [...new Set((ids || []).map(String).filter(Boolean))].slice(0, 15);
+  if (!list.length) return { ids: [], emails: [] };
+  const rows = await all('SELECT id, email FROM users WHERE disabled_at IS NULL AND id = ANY($1)', [list]);
+  return { ids: rows.map((r) => r.id), emails: [...new Set(rows.map((r) => String(r.email || '').trim().toLowerCase()).filter(validEmail))] };
+}
+
 async function sendFormMail(f) {
   if (!validEmail(f.recipient_email)) throw new Error('The recipient has no valid e-mail address');
   const m = f.kind === 'enrollment' ? enrollmentMail(f) : prejoiningMail(f);
   if (f.test) { m.subject = `[TEST] ${m.subject}`; m.html = m.html.replace('<div style="border:1px solid #e5e7eb;border-top:0;border-radius:0 0 10px 10px;padding:22px">', `<div style="border:1px solid #e5e7eb;border-top:0;border-radius:0 0 10px 10px;padding:22px">${TESTBAR}`); }
   await sendEmail({ to: f.recipient_email, subject: m.subject, html: m.html, meta: { source: `joining-form-${f.kind}`, confirm: true } });
+  await sendCcCopy(f);
 }
 
 // ── creating the forms after an offer is sent ───────────────────────────────────────
@@ -93,14 +111,14 @@ async function managerOf(candidate) {
   return { id: u.id, email: ed?.work_email || u.email, name: ed?.display_name || u.full_name || u.email };
 }
 
-async function createForm(kind, cand, who, test = false) {
+async function createForm(kind, cand, who, test = false, cc = { ids: [], emails: [] }) {
   const token = randomBytes(24).toString('hex'), id = uuidv4();
   const f = {
     id, kind, test: !!test, candidate_id: cand.id || null, candidate_name: cand.full_name || cand.name || 'Candidate',
     designation: cand.designation || cand.position_applied || '', department: cand.department || '', joining_date: cand.joining_date || '',
     prefill: { full_name: cand.full_name || cand.name || '', phone: cand.phone || '', joining_date: cand.joining_date || '' },
     recipient_email: who.email, recipient_name: who.name || '', recipient_user_id: who.user_id || null,
-    token_hash: sha(token), token, status: 'sent', created_at: nowIso(), expires_at: new Date(Date.now() + J.LINK_DAYS * 86400000).toISOString(), mails: [],
+    cc_user_ids: cc.ids, cc_emails: cc.emails, token_hash: sha(token), token, status: 'sent', created_at: nowIso(), expires_at: new Date(Date.now() + J.LINK_DAYS * 86400000).toISOString(), mails: [],
   };
   await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'JoiningForm',NULL,'sent',$2)", [id, JSON.stringify(f)]);
   return f;
@@ -123,13 +141,14 @@ export async function issueForms(candidate, actor = {}, opts = {}) {
     const existing = (await all("SELECT id, data FROM entities WHERE type='JoiningForm'")).map(parse).filter((x) => x && x.candidate_id === candidate.id);
     const made = {};
     const kinds = opts.kinds || J.KINDS;
+    const cc = await emailsOfUsers(opts.cc_user_ids);
     const make = async (kind, who, noWho) => {
       if (!kinds.includes(kind)) return;
       if (existing.some((x) => x.kind === kind)) { out[kind] = 'already sent'; return; }
       if (!who) { out.problems.push(noWho); return; }
       let f;
       try {
-        f = await createForm(kind, candidate, who);
+        f = await createForm(kind, candidate, who, false, cc);
         await sendFormMail(f);
         f.mails.push({ at: nowIso(), to: f.recipient_email, ok: true }); await save(f);
         out[kind] = 'sent'; made[kind] = f;
@@ -240,7 +259,7 @@ async function viewerOf(cu) {
   return { id: cu.id, admin: roles.includes('admin'), roles, hr: roles.some((r) => HR.includes(r)), recruiter: roles.includes('recruiter'), frontDesk: roles.includes(FRONT_DESK), it: J.isItDept(dept) };
 }
 
-const summary = (f) => ({ id: f.id, kind: f.kind, label: J.KIND_LABEL[f.kind], candidate_id: f.candidate_id, candidate_name: f.candidate_name, designation: f.designation, department: f.department, joining_date: f.joining_date, recipient_name: f.recipient_name, recipient_email: f.recipient_email, test: !!f.test, status: f.status, created_at: f.created_at, submitted_at: f.submitted_at || null, mails: (f.mails || []).slice(-3), it_mail: f.it_mail || null });
+const summary = (f) => ({ id: f.id, kind: f.kind, label: J.KIND_LABEL[f.kind], candidate_id: f.candidate_id, candidate_name: f.candidate_name, designation: f.designation, department: f.department, joining_date: f.joining_date, recipient_name: f.recipient_name, recipient_email: f.recipient_email, test: !!f.test, status: f.status, created_at: f.created_at, submitted_at: f.submitted_at || null, mails: (f.mails || []).slice(-3), it_mail: f.it_mail || null, cc_user_ids: f.cc_user_ids || [], cc_emails: f.cc_emails || [] });
 
 /** What this viewer may see of one form. */
 function shape(f, v) {
@@ -256,8 +275,9 @@ function shape(f, v) {
 }
 
 /** New link (the old one stops working), e-mailed again; a submitted form is reopened with its answers kept as a draft. */
-async function reissue(f, { to, reopen, by }) {
+async function reissue(f, { to, reopen, by, cc }) {
   f.recipient_email = to;
+  if (cc) { f.cc_user_ids = cc.ids; f.cc_emails = cc.emails; }
   const token = randomBytes(24).toString('hex');
   f.token = token; f.token_hash = sha(token); f.expires_at = new Date(Date.now() + J.LINK_DAYS * 86400000).toISOString();
   if (reopen) { f.status = 'sent'; f.draft = f.answers; f.answers = {}; f.reopened_at = nowIso(); delete f.submitted_at; }
@@ -319,8 +339,14 @@ export async function handleJoiningForms(name, p, cu, res) {
       const to = String(p.recipient_email || f.recipient_email).trim();
       if (!validEmail(to)) return fail(res, 'Enter a valid e-mail address.');
       if (f.status === 'submitted' && !p.reopen) return fail(res, 'This form is already submitted. Resend it only if you want it filled again.');
-      try { await reissue(f, { to, reopen: f.status === 'submitted', by: cu.id }); } catch (e) { return fail(res, `The e-mail could not be sent: ${e.message}`, 502); }
+      try { await reissue(f, { to, reopen: f.status === 'submitted', by: cu.id, cc: Array.isArray(p.cc_user_ids) ? await emailsOfUsers(p.cc_user_ids) : null }); } catch (e) { return fail(res, `The e-mail could not be sent: ${e.message}`, 502); }
       return res.json({ success: true, form: summary(f) });
+    }
+    if (name === 'jf_people') {
+      if (!v.hr) return fail(res, 'Only HR or admin can send these forms.', 403);
+      const emps = (await all("SELECT data FROM entities WHERE type='Employee'")).map((r) => jparse(r.data)).filter((d) => d?.user_id && d.status !== 'left' && d.status !== 'inactive');
+      const users = new Map((await all('SELECT id, email FROM users WHERE disabled_at IS NULL')).map((u) => [u.id, u]));
+      return res.json({ success: true, people: emps.filter((d) => users.has(d.user_id)).map((d) => ({ user_id: d.user_id, name: d.display_name || '', department: d.department || '', designation: d.designation || '', email: users.get(d.user_id).email })).sort((a, b) => a.name.localeCompare(b.name)) });
     }
     if (name === 'jf_candidates') {
       if (!v.hr) return fail(res, 'Only HR or admin can send these forms.', 403);
@@ -344,9 +370,10 @@ export async function handleJoiningForms(name, p, cu, res) {
       if (!kinds.length) return fail(res, 'Choose at least one form.');
       const have = (await everyone()).filter((f) => f.candidate_id === c.id && !f.test);
       const results = {};
+      const ccNow = Array.isArray(p.cc_user_ids) ? await emailsOfUsers(p.cc_user_ids) : null;
       const fresh = kinds.filter((k) => !have.some((f) => f.kind === k));
       if (fresh.length) {
-        const o = await issueForms(cand, { id: cu.id }, { kinds: fresh, candidate_email: p.candidate_email, manager_email: p.manager_email });
+        const o = await issueForms(cand, { id: cu.id }, { kinds: fresh, candidate_email: p.candidate_email, manager_email: p.manager_email, cc_user_ids: p.cc_user_ids });
         for (const k of fresh) results[k] = o[k] === 'sent' ? 'sent' : (o.problems.find((x) => x.includes(J.KIND_LABEL[k]) || (k === 'enrollment' ? /candidate/i : /manager/i).test(x)) || 'not sent');
       }
       for (const k of kinds.filter((k) => !fresh.includes(k))) {
@@ -354,7 +381,7 @@ export async function handleJoiningForms(name, p, cu, res) {
         if (f.status === 'submitted' && !p.reopen) { results[k] = 'already filled — tick "send again" to have it filled once more'; continue; }
         const to = String((k === 'enrollment' ? p.candidate_email : p.manager_email) || f.recipient_email).trim();
         if (!validEmail(to)) { results[k] = 'invalid e-mail address'; continue; }
-        try { await reissue(f, { to, reopen: f.status === 'submitted', by: cu.id }); results[k] = `sent again to ${to}`; } catch (e) { results[k] = `not sent: ${e.message}`; }
+        try { await reissue(f, { to, reopen: f.status === 'submitted', by: cu.id, cc: ccNow }); results[k] = `sent again to ${to}`; } catch (e) { results[k] = `not sent: ${e.message}`; }
       }
       return res.json({ success: true, results });
     }

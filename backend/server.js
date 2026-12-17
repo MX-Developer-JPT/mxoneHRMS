@@ -45,7 +45,7 @@ import { runNightlyAttendanceAutomation, closeStaleGeofenceSessions, closeStaleO
 import { sendDueCandidateReminders, checkStalePipeline } from './cron/recruitmentAutomation.js';
 import { closeUnreturnedGatePasses, closeStaleGatePassRequests } from './cron/gatePassAutomation.js';
 import { nudgeSilentFieldSessions, syncODFieldSessions } from './cron/fieldTrackingWatch.js';
-import { sendConfirmationDueReminders } from './cron/confirmationAutomation.js';
+import { sendConfirmationDueReminders, sendPendingDecisionNudges } from './cron/confirmationAutomation.js';
 import { sendExitClearanceReminders } from './cron/exitClearanceReminders.js';
 import { sendAbsentLeaveReminders, sendRegularisationReminders, sendCelebrationNotifications, sendUpcomingHolidayReminders } from './cron/dailyReminders.js';
 
@@ -609,6 +609,12 @@ cron.schedule('*/10 9-11 * * *', async () => {
 // end date, so an extension allows a fresh reminder later.
 cron.schedule('30 8 * * *', () => {
   sendConfirmationDueReminders().catch(err => console.error('[confirmation-reminder] failed:', err));
+}, { timezone: 'Asia/Kolkata' });
+
+// ── Confirmation decisions waiting for the reporting manager — daily at 8:45 AM IST (again at 11:45 in case a mail did not go) ──
+// Reminder e-mail from day 3 and every day after; on day 5 the Head of Department is told the manager did not respond.
+cron.schedule('45 8,11 * * *', () => {
+  sendPendingDecisionNudges().catch(err => console.error('[confirmation-nudges] failed:', err));
 }, { timezone: 'Asia/Kolkata' });
 
 // ── Recruitment pipeline stall check — daily at 9:00 AM IST ──
