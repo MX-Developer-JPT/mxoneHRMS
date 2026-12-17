@@ -19,7 +19,7 @@ t('the request carries who, what, why and the two buttons keyed to the pass', ()
   assert.equal(M.templateParams({ pass, employee: { name: 'Asha Rao' }, passNo: 'GP-1' }).length, 4);
 });
 t('replies are read from the button id or the typed words', () => {
-  assert.deepEqual(M.readReply({ id: 'gp:reject:aaaaaaaa-1111' }), { decision: 'rejected', passId: 'aaaaaaaa-1111', passNo: '' });
+  assert.deepEqual(M.readReply({ id: 'gp:reject:aaaaaaaa-1111' }), { decision: 'rejected', passId: 'aaaaaaaa-1111', passNo: '', kind: 'gatepass' });
   assert.equal(M.readReply({ text: 'Approve' }).decision, 'approved'); assert.equal(M.readReply({ text: ' reject. ' }).decision, 'rejected');
   assert.equal(M.readReply({ text: 'approve gp-261214-ab12c' }).passNo, 'GP-261214-AB12C');
   assert.equal(M.readReply({ text: 'what is this' }), null); assert.equal(M.readReply({ text: 'I do not approve of this' }), null);

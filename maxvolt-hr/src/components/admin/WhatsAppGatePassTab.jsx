@@ -17,6 +17,7 @@ export default function WhatsAppGatePassTab() {
   const [data, setData] = useState(null);
   const [status, setStatus] = useState(null);
   const [enabled, setEnabled] = useState(false);
+  const [visitors, setVisitors] = useState(true);
   const [rows, setRows] = useState([]);          // [{ user_id, phone }]
   const [find, setFind] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -26,7 +27,7 @@ export default function WhatsAppGatePassTab() {
   const load = useCallback(async () => {
     try {
       const d = await call('mt_config_get', {});
-      setData(d); setEnabled(d.config.enabled); setRows(d.config.approvers); setDirty(false); setError('');
+      setData(d); setEnabled(d.config.enabled); setVisitors(d.config.visitors !== false); setRows(d.config.approvers); setDirty(false); setError('');
       call('mt_status', {}).then(setStatus).catch(() => {});
     } catch (e) { setError(e.message); }
   }, []);
@@ -40,7 +41,7 @@ export default function WhatsAppGatePassTab() {
   const addManagement = () => edit((r) => [...r, ...(data.employees || []).filter((e) => e.management && !chosen.has(e.user_id)).map((e) => ({ user_id: e.user_id, phone: '' }))]);
   const save = async () => {
     setBusy(true);
-    try { const d = await call('mt_config_save', { enabled, approvers: rows }); setRows(d.config.approvers); setEnabled(d.config.enabled); setDirty(false); toast.success('Saved'); load(); }
+    try { const d = await call('mt_config_save', { enabled, visitors, approvers: rows }); setRows(d.config.approvers); setEnabled(d.config.enabled); setDirty(false); toast.success('Saved'); load(); }
     catch (e) { toast.error(e.message); }
     setBusy(false);
   };
@@ -58,6 +59,7 @@ export default function WhatsAppGatePassTab() {
             {status?.connection?.ok ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
             {!status ? 'Checking the MAXTICK connection…' : status.connection.ok ? `Connected to MAXTICK${status.connection.account ? ` (${status.connection.account})` : ''}${status.webhook_secret_set ? '' : ' — answers cannot come back yet: MAXTICK_WEBHOOK_SECRET is not set'}` : `MAXTICK is not connected: ${status.connection.error}`}
           </div>
+          <label className="flex items-center gap-2 text-sm font-medium rounded-md bg-amber-50/60 px-3 py-2"><input type="checkbox" checked={visitors} onChange={(e) => { setVisitors(e.target.checked); setDirty(true); }} />Send visitor approval requests to every host on WhatsApp <span className="font-normal text-gray-500">(all employees with a valid mobile number; the host taps Approve or Reject)</span></label>
           <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={enabled} onChange={(e) => { setEnabled(e.target.checked); setDirty(true); }} />Send gate pass requests to the approvers below on WhatsApp</label>
 
           <div className="overflow-x-auto">
@@ -78,7 +80,7 @@ export default function WhatsAppGatePassTab() {
                     </tr>
                   );
                 })}
-                {!rows.length && <tr><td colSpan={6} className="py-8 text-center text-gray-400">No approver chosen yet — nothing is sent on WhatsApp.</td></tr>}
+                {!rows.length && <tr><td colSpan={7} className="py-8 text-center text-gray-400">No approver chosen yet — nothing is sent on WhatsApp.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -108,16 +110,16 @@ export default function WhatsAppGatePassTab() {
         <CardContent>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead><tr className="text-left bg-gray-100">{['Pass', 'Employee', 'Sent to', 'Status', 'Sent', 'Answered'].map((h) => <th key={h} className="px-2 py-2 whitespace-nowrap">{h}</th>)}</tr></thead>
+              <thead><tr className="text-left bg-gray-100">{['Type', 'Reference', 'Employee / visitor', 'Sent to', 'Status', 'Sent', 'Answered'].map((h) => <th key={h} className="px-2 py-2 whitespace-nowrap">{h}</th>)}</tr></thead>
               <tbody>
                 {(status?.recent || []).map((l, i) => (
                   <tr key={i} className="border-b align-top">
-                    <td className="px-2 py-2 whitespace-nowrap">{l.pass_no}</td><td className="px-2 py-2">{l.employee}</td><td className="px-2 py-2">{l.manager}<p className="text-gray-400">{l.to}</p></td>
+                    <td className="px-2 py-2 whitespace-nowrap">{l.kind}</td><td className="px-2 py-2 whitespace-nowrap">{l.pass_no}</td><td className="px-2 py-2">{l.employee}</td><td className="px-2 py-2">{l.manager}<p className="text-gray-400">{l.to}</p></td>
                     <td className="px-2 py-2">{STATE[l.state] || l.state}{l.decision && <span className="capitalize"> — {l.decision}</span>}{l.mode === 'template' && <p className="text-gray-400">via template</p>}{l.error && <p className="text-red-600">{l.error}</p>}</td>
                     <td className="px-2 py-2 whitespace-nowrap">{when(l.sent_at)}</td><td className="px-2 py-2 whitespace-nowrap">{when(l.decided_at)}</td>
                   </tr>
                 ))}
-                {!status?.recent?.length && <tr><td colSpan={6} className="py-8 text-center text-gray-400">No request has been sent on WhatsApp yet.</td></tr>}
+                {!status?.recent?.length && <tr><td colSpan={7} className="py-8 text-center text-gray-400">No request has been sent on WhatsApp yet.</td></tr>}
               </tbody>
             </table>
           </div>

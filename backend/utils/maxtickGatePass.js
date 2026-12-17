@@ -61,10 +61,10 @@ export function templateParams({ pass, employee = {}, passNo = '' }) {
  * only its label), `text` is typed text. Returns { decision, passId, passNo } or null when it is not an answer.
  */
 export function readReply({ id = '', text = '' } = {}) {
-  const idm = /^gp:(approve|reject):([0-9a-f-]{8,})$/i.exec(String(id || '').trim());
-  if (idm) return { decision: idm[1].toLowerCase() === 'approve' ? 'approved' : 'rejected', passId: idm[2], passNo: '' };
+  const idm = /^(gp|vp):(approve|reject):([0-9a-f-]{8,})$/i.exec(String(id || '').trim());
+  if (idm) return { decision: idm[2].toLowerCase() === 'approve' ? 'approved' : 'rejected', passId: idm[3], passNo: '', kind: idm[1].toLowerCase() === 'vp' ? 'visitor' : 'gatepass' };
   const t = String(text || id || '').trim().toLowerCase().replace(/[.!]+$/, '');
-  const m = /^(approve|approved|yes|ok|reject|rejected|decline|no)(?:\s+(gp-[0-9a-z-]+))?$/.exec(t);
+  const m = /^(approve|approved|yes|ok|reject|rejected|decline|no)(?:\s+((?:gp|vm)-[0-9a-z-]+))?$/.exec(t);
   if (!m) return null;
   return { decision: /^(approve|approved|yes|ok)$/.test(m[1]) ? 'approved' : 'rejected', passId: '', passNo: (m[2] || '').toUpperCase() };
 }

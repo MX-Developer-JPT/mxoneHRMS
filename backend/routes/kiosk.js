@@ -364,6 +364,7 @@ kioskRouter.post('/walkin', async (req, res) => {
     };
     data = withEvent(data, 'registered', { by_name: `Kiosk — ${kiosk.name}`, via: 'kiosk' }, data.registered_at);
     await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'Visitor',$2,'pending_approval',$3)", [id, host.user_id, JSON.stringify(data)]);
+    import('./maxtick.js').then((m) => m.requestVisitorApprovalViaMaxtick(id)).catch(() => {});   // the host is also asked on WhatsApp
     await writeLog(kiosk, 'walkin_register', { visitor_id: id, result: 'pending_approval', detail: `host ${host.name}`, ip });
     await notify(host.user_id, { title: 'Visitor Waiting at Gate', message: `${name}${grp.visitor_count > 1 ? ` + ${grp.visitor_count - 1} more` : ''}${company ? ` from ${company}` : ''}${hasVehicle ? ` (vehicle ${vehicle})` : ''} is at the ${kiosk.location_name} kiosk to meet you — please approve or reject.`, type: 'info', link: '/MyVisitors' });
     for (const gid of await gateAdminIdsFor(kiosk.location_name)) {

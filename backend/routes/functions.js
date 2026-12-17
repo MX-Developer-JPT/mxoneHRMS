@@ -20771,6 +20771,7 @@ Rank critical issues first, then warnings, then positives/info. Max 6 insights.`
       rwvData = withEvent(rwvData, 'registered', { by: cu.id, by_name: rwvActor, via: 'gate' }, rwvNow);
       await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'Visitor',$2,'pending_approval',$3)", [rwvId, rwvHostId, JSON.stringify(rwvData)]);
       await notify(rwvHostId, { title: 'Visitor Waiting at Gate', message: `${visitor_name}${company ? ` from ${company}` : ''} is at the ${rwvLocation} gate to meet you — please approve or reject.`, type: 'info', link: '/MyVisitors' });
+      import('./maxtick.js').then((m) => m.requestVisitorApprovalViaMaxtick(rwvId)).catch(() => {});   // the host is also asked on WhatsApp
       return res.json({ success: true, visitor: rwvData });
     }
 
