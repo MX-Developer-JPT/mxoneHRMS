@@ -195,7 +195,7 @@ export async function requestVisitorApprovalViaMaxtick(visitId, { force = false 
       if ([401, 403].includes(e.status)) return fail(e.message);
       // outside the window a free message is refused: an approved template opens the conversation. With a photo, the
       // template that carries the photo in its header is tried first, then the plain one.
-      const params = V.templateParams({ visit });
+      const params = V.templateParams({ visit, appUrl: c.appUrl });
       const tries = [photo && c.visitorPhotoTemplate ? { name: c.visitorPhotoTemplate, params: { body: params, headerMediaUrl: photo }, mode: 'template with photo' } : null, c.visitorTemplate ? { name: c.visitorTemplate, params, mode: 'template' } : null].filter(Boolean);
       let lastErr = e;
       for (const t of tries) {

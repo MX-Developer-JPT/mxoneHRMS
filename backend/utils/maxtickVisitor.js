@@ -50,8 +50,9 @@ export function requestMessage({ visit, link = '' }) {
   return { body: lines.join('\n').slice(0, 1000), buttons: [{ id: ids.approve, title: 'Approve' }, { id: ids.reject, title: 'Reject' }] };
 }
 
-/** Template fallback {{1}}..{{4}}: visitor, details (everything else), purpose, reference. */
-export function templateParams({ visit }) {
-  const rest = detailRows(visit).filter(([k]) => !['Visitor', 'Purpose'].includes(k)).map(([k, val]) => `${k}: ${val}`).join(' | ');
-  return [clean(who(visit)), clean(rest, 400), clean(visit.purpose), visitRef(visit.id)];
+/** Template fallback {{1}}..{{4}}: visitor, details (everything else, with a link to the photo), purpose, reference. */
+export function templateParams({ visit, appUrl = '' }) {
+  const rest = detailRows(visit).filter(([k]) => !['Visitor', 'Purpose'].includes(k)).map(([k, val]) => `${k}: ${val}`);
+  const photo = photoUrl(visit, appUrl);
+  return [clean(who(visit)), clean([...(photo ? [`Photo: ${photo}`] : []), ...rest].join(' | '), 600), clean(visit.purpose), visitRef(visit.id)];
 }
