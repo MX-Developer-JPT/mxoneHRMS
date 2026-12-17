@@ -56,6 +56,8 @@ const Support = lazy(() => import('./pages/Support'));
 const CareersPage = lazy(() => import('./pages/CareersPage'));
 const KioskApp = lazy(() => import('./pages/KioskApp'));   // visitor kiosk: own sign-in, no app shell
 const OfferAcceptPage = lazy(() => import('./pages/OfferAcceptPage'));
+const JoiningForm = lazy(() => import('./pages/JoiningForm'));
+const JoiningArrangements = lazy(() => import('./pages/JoiningArrangements'));
 const CandidateDocumentPortal = lazy(() => import('./pages/CandidateDocumentPortal'));
 const ApplicationStatusPage = lazy(() => import('./pages/ApplicationStatusPage'));
 const PayslipView = lazy(() => import('./pages/PayslipView'));
@@ -237,7 +239,7 @@ const ForceChangePassword = ({ onDone }) => {
   );
 };
 
-const PUBLIC_PATHS = ['/PublicJobBoard', '/ApplyForJob', '/PublicBusinessCard', '/careers', '/career', '/offer-accept', '/candidate-documents', '/application-status', '/payslip-view', '/onboarding-invite'];
+const PUBLIC_PATHS = ['/PublicJobBoard', '/ApplyForJob', '/PublicBusinessCard', '/careers', '/career', '/offer-accept', '/joining-form', '/candidate-documents', '/application-status', '/payslip-view', '/onboarding-invite'];
 
 // Guards the login/register/forgot-password/reset-password routes against an
 // already-authenticated session. Without this, pressing the browser/hardware
@@ -660,6 +662,11 @@ const AuthenticatedApp = () => {
           <LocationMaster />
         </LayoutWrapper>
       } />
+      <Route path="/JoiningArrangements" element={
+        <LayoutWrapper currentPageName="JoiningArrangements">
+          <JoiningArrangements />
+        </LayoutWrapper>
+      } />
       <Route path="/AssetTracking" element={
         <LayoutWrapper currentPageName="AssetTracking">
           <AssetTracking />
@@ -729,6 +736,7 @@ function App() {
           <Route path="/career" element={<Suspense fallback={<PageLoader />}><CareersPage /></Suspense>} />
           <Route path="/career/:jobId" element={<Suspense fallback={<PageLoader />}><CareersPage /></Suspense>} />
           <Route path="/offer-accept/:token" element={<Suspense fallback={<PageLoader />}><OfferAcceptPage /></Suspense>} />
+          <Route path="/joining-form/:token" element={<Suspense fallback={<PageLoader />}><JoiningForm /></Suspense>} />
           <Route path="/candidate-documents/:token" element={<Suspense fallback={<PageLoader />}><CandidateDocumentPortal /></Suspense>} />
           <Route path="/application-status/:token" element={<Suspense fallback={<PageLoader />}><ApplicationStatusPage /></Suspense>} />
           <Route path="/payslip-view/:token" element={<Suspense fallback={<PageLoader />}><PayslipView /></Suspense>} />

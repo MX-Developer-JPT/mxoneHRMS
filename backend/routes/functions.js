@@ -2705,6 +2705,11 @@ router.post('/:name', async (req, res) => {
     const { handleAssetLetters } = await import('./assetLetters.js');
     return await handleAssetLetters(name, p, cu, res);
   }
+  // Forms that follow an offer letter (routes/joiningForms.js) — every jf_* function
+  if (name.startsWith('jf_')) {
+    const { handleJoiningForms } = await import('./joiningForms.js');
+    return await handleJoiningForms(name, p, cu, res);
+  }
   // Invite-only onboarding (routes/onboarding.js) — every ob_* function
   if (name.startsWith('ob_')) {
     const { handleOnboarding } = await import('./onboarding.js');
@@ -12668,7 +12673,10 @@ router.post('/:name', async (req, res) => {
       });
 
       await Offers.offerAudit(candidate_id, emailError ? 'send_failed' : 'sent', actor, { recipient_email: recipient, cc, offer_ref: offerRef, ...(internship ? { stipend_monthly: sal.stipend_monthly } : { annual_ctc: ctc }), ...(emailError ? { error: emailError } : {}), ...(overrideReason && cand.doc_collection_status !== 'verified' ? { override_reason: overrideReason } : {}) });
-      return res.json({ success: true, accept_link: acceptLink, offer_ref: offerRef, recipient_email: recipient, cc, email_error: emailError });
+      // the candidate's Employee Enrollment Form and the reporting manager's Pre-Joining Arrangements form follow the offer
+      let joiningForms = null;
+      if (!emailError) joiningForms = await (await import('./joiningForms.js')).issueForms({ ...offerData, id: candidate_id }, actor);
+      return res.json({ success: true, accept_link: acceptLink, offer_ref: offerRef, recipient_email: recipient, cc, email_error: emailError, joining_forms: joiningForms });
     }
 
     /* ── Get Offer by Accept Token (public) ─────────── */

@@ -325,6 +325,7 @@ const hrMenuGroups = [
     { name: 'Add Candidates',          icon: UserPlus,        page: 'CandidateIntake' },
     { name: 'Interviews',              icon: Calendar,        page: 'InterviewManagement' },
     { name: 'Offer Letters',           icon: FileSignature,   page: 'OfferLetters' },
+    { name: 'Joining Forms',           icon: ClipboardList,   page: 'JoiningArrangements' },
     { name: 'Recruitment Analytics',   icon: BarChart3,       page: 'RecruitmentAnalytics' },
   ]},
   { label: 'Performance', items: [
@@ -428,6 +429,7 @@ const recruiterMenuGroups = [
     { name: 'Add Candidates',          icon: UserPlus,        page: 'CandidateIntake' },
     { name: 'Interviews',               icon: Calendar,        page: 'InterviewManagement' },
     { name: 'Offer Letters',            icon: FileSignature,   page: 'OfferLetters' },
+    { name: 'Joining Forms',            icon: ClipboardList,   page: 'JoiningArrangements' },
     { name: 'Recruitment Analytics',    icon: BarChart3,       page: 'RecruitmentAnalytics' },
     // A recruiter owns the hire all the way through inviteJoinerToApp
     // (Recruitment.jsx/OfferLetters.jsx) — the new joiner then registers
@@ -898,6 +900,10 @@ function LayoutInner({ children, currentPageName }) {
   // managers, top management, recruiters, L&D trainers and front desk had no way to reach it. (Gate admins keep their gate-only menu.)
   if (!isGateAdmin && !menuGroups.some(g => g.items.some(i => i.page === 'FeedbackSystem'))) {
     menuGroups = [...menuGroups, { label: 'Feedback', items: [{ name: '360° Feedback', icon: MessageSquare, page: 'FeedbackSystem' }] }];
+  }
+  // New joiners' IT and Front Desk arrangements (filled by the reporting manager after an offer letter is sent)
+  if ((isITDept || isFrontDesk) && !menuGroups.some(g => g.items.some(i => i.page === 'JoiningArrangements'))) {
+    menuGroups = [...menuGroups, { label: 'New Joiners', items: [{ name: 'Joining Arrangements', icon: ClipboardList, page: 'JoiningArrangements' }] }];
   }
   if ((isITDept || isAdminDept || isFrontDesk) && !isHR) {
     menuGroups = [...menuGroups, { label: isITDept ? 'IT' : 'Assets', items: [{ name: 'Asset Tracking', icon: Laptop, page: 'AssetTracking' }] }];
