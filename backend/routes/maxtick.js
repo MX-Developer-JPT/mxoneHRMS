@@ -19,7 +19,7 @@ import { withEvent } from '../utils/visitorRecord.js';
 const parse = (s) => { try { return JSON.parse(s); } catch { return {}; } };
 const cfg = () => ({
   url: String(process.env.MAXTICK_URL || '').trim().replace(/\/+$/, ''), key: String(process.env.MAXTICK_API_KEY || '').trim(),
-  secret: String(process.env.MAXTICK_WEBHOOK_SECRET || '').trim(), template: String(process.env.MAXTICK_GATEPASS_TEMPLATE || 'mv_gate_pass_approval').trim(), visitorTemplate: String(process.env.MAXTICK_VISITOR_TEMPLATE || 'mv_visitor_approval').trim(),
+  secret: String(process.env.MAXTICK_WEBHOOK_SECRET || '').trim(), template: String(process.env.MAXTICK_GATEPASS_TEMPLATE || 'mv_gate_pass_approval').trim(), visitorTemplate: String(process.env.MAXTICK_VISITOR_TEMPLATE || 'mv_visitor_approval').trim(), visitorPhotoTemplate: String(process.env.MAXTICK_VISITOR_PHOTO_TEMPLATE || 'mv_visitor_photo_approval').trim(),
   appUrl: String(process.env.APP_URL || 'https://maxone.maxvoltenergy.com').replace(/\/+$/, ''),
 });
 export const isConfigured = () => { const c = cfg(); return !!(c.url && c.key); };
@@ -184,13 +184,24 @@ export async function requestVisitorApprovalViaMaxtick(visitId, { force = false 
     if (!base.to) return fail(`${host.name || 'The host'} has no valid mobile number in Maxvolt One`);
     const c = cfg();
     const msg = V.requestMessage({ visit, link: `${c.appUrl}/MyVisitors` });
+    const photo = V.photoUrl(visit, c.appUrl);
+    const to = { to: base.to, name: host.name || undefined };
     let result, mode = 'buttons';
     try {
-      result = await callMaxtick('/messages', { to: base.to, name: host.name || undefined, type: 'interactive', interactive_payload: { kind: 'buttons', body: msg.body, footer: 'Maxvolt One', buttons: msg.buttons } });
+      // the photo first (a free message, inside the 24-hour window), then the details with the buttons
+      if (photo) { try { await callMaxtick('/messages', { ...to, type: 'image', media_url: photo, text: `Visitor photo – ${V.visitRef(visit.id)}` }); } catch (e) { if ([401, 403].includes(e.status)) throw e; mode = 'buttons (photo not sent)'; } }
+      result = await callMaxtick('/messages', { ...to, type: 'interactive', interactive_payload: { kind: 'buttons', body: msg.body, footer: 'Maxvolt One', buttons: msg.buttons } });
     } catch (e) {
-      if ([401, 403].includes(e.status) || !c.visitorTemplate) return fail(e.message);
-      try { result = await callMaxtick('/messages', { to: base.to, name: host.name || undefined, type: 'template', template: { name: c.visitorTemplate, language: 'en', params: V.templateParams({ visit }) } }); mode = 'template'; }
-      catch (e2) { return fail(e2.message); }
+      if ([401, 403].includes(e.status)) return fail(e.message);
+      // outside the window a free message is refused: an approved template opens the conversation. With a photo, the
+      // template that carries the photo in its header is tried first, then the plain one.
+      const params = V.templateParams({ visit });
+      const tries = [photo && c.visitorPhotoTemplate ? { name: c.visitorPhotoTemplate, params: { body: params, headerMediaUrl: photo }, mode: 'template with photo' } : null, c.visitorTemplate ? { name: c.visitorTemplate, params, mode: 'template' } : null].filter(Boolean);
+      let lastErr = e;
+      for (const t of tries) {
+        try { result = await callMaxtick('/messages', { ...to, type: 'template', template: { name: t.name, language: 'en', params: t.params } }); mode = t.mode; lastErr = null; break; } catch (e2) { lastErr = e2; }
+      }
+      if (lastErr) return fail(lastErr.message);
     }
     const l = { ...log, state: 'sent', mode, error: '', message_id: result?.message_id || '', whatsapp_message_id: result?.whatsapp_message_id || '', sent_at: new Date().toISOString() };
     return l.id ? (await saveVisitLog(l), l) : await newVisitLog(l);

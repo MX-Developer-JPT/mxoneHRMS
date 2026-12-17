@@ -284,9 +284,9 @@ function CodeScreen({ intent, go, setFlow, goHome }) {
   const byMobile = async (e) => {
     e.preventDefault();
     if (busyRef.current) return; busyRef.current = true; setBusy(true); setErr('');
-    const r = await kapi('/lookup', { method: 'POST', body: { mobile: phone, intent: 'checkout' } });
+    const r = await kapi('/lookup', { method: 'POST', body: { mobile: phone, intent } });
     busyRef.current = false; setBusy(false);
-    if (r.data?.success) { setFlow({ visit: r.data.visitor, ticket: r.data.ticket, intent }); go('confirm_out'); return; }
+    if (r.data?.success) { setFlow({ visit: r.data.visitor, ticket: r.data.ticket, intent }); go(intent === 'checkout' ? 'confirm_out' : 'confirm'); return; }
     setErr(r.data?.error || 'Something went wrong. Please try again.');
   };
   const tab = (key, Icon, label) => <button onClick={() => { setMode(key); setErr(''); }} className={`flex-1 min-h-[64px] px-3 rounded-2xl text-xl font-semibold flex items-center justify-center gap-3 ${mode === key ? 'bg-primary text-primary-foreground' : 'bg-white border-2 border-slate-300 text-slate-700'}`}><Icon className="w-6 h-6 shrink-0" />{label}</button>;
@@ -299,11 +299,12 @@ function CodeScreen({ intent, go, setFlow, goHome }) {
       <div className="flex gap-3 mb-6">
         {intent === 'checkout' && tab('mobile', Smartphone, 'Mobile number')}
         {tab('scan', QrCode, 'Scan QR code')}
+        {intent !== 'checkout' && tab('mobile', Smartphone, 'Mobile number')}
         {tab('type', Keyboard, intent === 'checkout' ? 'Type Pass ID' : 'Type my code')}
       </div>
       {mode === 'mobile' ? (
         <form onSubmit={byMobile} className="space-y-5">
-          <Field label="Your mobile number" hint="The 10-digit number you gave when you registered." required>
+          <Field label="Your mobile number" hint={intent === 'checkout' ? 'The 10-digit number you gave when you registered.' : 'The number you registered with, once the person you came to meet has approved your visit.'} required>
             <input className={`${inputCls} tracking-widest`} inputMode="numeric" pattern="[0-9]*" value={phone} onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(-10))} autoComplete="off" autoFocus />
           </Field>
           <BigButton type="submit" tone="dark" className="w-full" disabled={busy || phone.length !== 10}>{busy ? <Spinner className="w-6 h-6" /> : 'Continue'}</BigButton>

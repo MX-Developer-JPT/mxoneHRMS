@@ -189,6 +189,14 @@ async function findInsideByMobile(kiosk, mobile) {
   const hits = rows.map((r) => ({ row: r, v: JSON.parse(r.data) }));
   return hits.sort((a, b) => String(b.v.check_in_time || '').localeCompare(String(a.v.check_in_time || '')))[0] || null;
 }
+// the latest visit at this location by this whole number, whatever its state: says why a check-out found no one inside
+async function latestByMobile(kiosk, mobile, statuses) {
+  const rows = await all(
+    `SELECT id, data FROM entities WHERE type='Visitor' AND status = ANY($3) AND data::jsonb->>'location_name'=$1
+        AND right(regexp_replace(data::jsonb->>'mobile_number','\\D','','g'),10)=$2`, [kiosk.location_name, mobile, statuses]);
+  const hits = rows.map((r) => ({ row: r, v: JSON.parse(r.data) }));
+  return hits.sort((a, b) => String(b.v.registered_at || b.v.approved_at || '').localeCompare(String(a.v.registered_at || a.v.approved_at || '')))[0] || null;
+}
 const NOT_INSIDE = 'No visitor with this mobile number is checked in here. Please check the number, or ask the reception.';
 
 kioskRouter.post('/lookup', async (req, res) => {
@@ -199,11 +207,34 @@ kioskRouter.post('/lookup', async (req, res) => {
       await writeLog(kiosk, 'invite_lookup', { result: 'rate_limited', ip });
       return res.status(429).json({ success: false, code: 'rate_limited', error: 'Too many attempts. Please wait a few minutes or ask the reception for help.' });
     }
+    if (intent === 'checkin' && !req.body?.code && req.body?.mobile) {      // an approved visitor (a walk-in has no pass) checks in with the number
+      const mobile = last10(req.body.mobile);
+      if (mobile.length !== 10) return res.json({ success: false, code: 'invalid_input', error: 'Please enter your 10-digit mobile number.' });
+      const found = await latestByMobile(kiosk, mobile, ['approved']);
+      if (!found) {
+        codeFailLimiter.hit(kiosk.id); await writeLog(kiosk, 'invite_lookup', { result: 'invalid', detail: 'checkin by mobile: none approved', ip });
+        const waiting = await latestByMobile(kiosk, mobile, ['pending_approval']);
+        return res.json({ success: false, code: 'not_approved', error: waiting ? 'Your visit is still waiting for approval from the person you came to meet. Please wait for the confirmation.' : 'No approved visit was found for this mobile number here. Please check the number, or ask the reception.' });
+      }
+      const verdict = validateVisit(found.v, kiosk.location_name, 'checkin');
+      if (!verdict.ok) { await writeLog(kiosk, 'invite_lookup', { visitor_id: found.v.id, result: verdict.code, detail: 'checkin by mobile', ip }); return res.json({ success: false, code: verdict.code, error: verdict.message }); }
+      await writeLog(kiosk, 'invite_lookup', { visitor_id: found.v.id, result: 'valid', detail: 'checkin by mobile', ip });
+      return res.json({ success: true, visitor: publicVisit((await withVisitorNames([found.v]))[0]), ticket: signTicket(kiosk, found.v.id, intent, TICKET_MINUTES), intent });
+    }
     if (intent === 'checkout' && !req.body?.code && req.body?.mobile) {
       const mobile = last10(req.body.mobile);
       if (mobile.length !== 10) return res.json({ success: false, code: 'invalid_input', error: 'Please enter your 10-digit mobile number.' });
       const inside = await findInsideByMobile(kiosk, mobile);
-      if (!inside) { codeFailLimiter.hit(kiosk.id); await writeLog(kiosk, 'invite_lookup', { result: 'invalid', detail: 'checkout by mobile: not inside', ip }); return res.json({ success: false, code: 'not_checked_in', error: NOT_INSIDE }); }
+      if (!inside) {
+        // say why: approved but never checked in, still waiting, or already out
+        const elsewhere = (await all("SELECT data FROM entities WHERE type='Visitor' AND status='checked_in' AND right(regexp_replace(data::jsonb->>'mobile_number','\\D','','g'),10)=$1", [mobile])).map((r) => JSON.parse(r.data))[0];
+        if (elsewhere) { codeFailLimiter.hit(kiosk.id); await writeLog(kiosk, 'invite_lookup', { result: 'invalid', detail: 'checkout by mobile: checked in at another location', ip }); return res.json({ success: false, code: 'wrong_location', error: `You are checked in at ${elsewhere.location_name || 'another office'}, not here. Please check out there, or ask the reception.` }); }
+        const other = await latestByMobile(kiosk, mobile, ['approved', 'pending_approval', 'checked_out']);
+        if (other) {
+          codeFailLimiter.hit(kiosk.id); await writeLog(kiosk, 'invite_lookup', { visitor_id: other.v.id, result: 'invalid', detail: `checkout by mobile: visit is ${other.v.status}`, ip });
+          const why = { approved: 'Your visit was approved but you have not checked in yet. Go back and tap “I Have an Invitation”, then “Mobile number”, to check in first.', pending_approval: 'Your visit is still waiting for approval, so you have not checked in yet.', checked_out: 'You have already checked out. Thank you for visiting!' }[other.v.status];
+          return res.json({ success: false, code: 'not_checked_in', error: why });
+        } codeFailLimiter.hit(kiosk.id); await writeLog(kiosk, 'invite_lookup', { result: 'invalid', detail: 'checkout by mobile: not inside', ip }); return res.json({ success: false, code: 'not_checked_in', error: NOT_INSIDE }); }
       await writeLog(kiosk, 'invite_lookup', { visitor_id: inside.v.id, result: 'valid', detail: 'checkout by mobile', ip });
       return res.json({ success: true, visitor: publicVisit((await withVisitorNames([inside.v]))[0]), ticket: signTicket(kiosk, inside.v.id, intent, TICKET_MINUTES), intent });
     }
