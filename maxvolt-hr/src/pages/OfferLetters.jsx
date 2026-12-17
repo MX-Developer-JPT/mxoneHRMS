@@ -176,6 +176,9 @@ export default function OfferLetters() {
   const [role, setRole] = useState('');
   useEffect(() => { base44.auth.me().then(u => setRole(u?.custom_role || u?.role || '')).catch(() => {}); }, []);
   const [docDialogCandidate, setDocDialogCandidate] = useState(null);
+  const [moveJoin, setMoveJoin] = useState(null);      // candidate whose joining date is being rescheduled
+  const [moveForm, setMoveForm] = useState({ date: '', reason: '', notify: true });
+  const [moving, setMoving] = useState(false);
   const [sendingDocReqId, setSendingDocReqId] = useState(null);
   const [downloadingConsentId, setDownloadingConsentId] = useState(null);
 
@@ -193,6 +196,19 @@ export default function OfferLetters() {
       return relevant;
     } catch (e) { toast.error('Failed to load data'); return []; }
     finally { setLoading(false); }
+  };
+
+  const openReschedule = (c) => { setMoveJoin(c); setMoveForm({ date: '', reason: '', notify: true }); };
+  const saveReschedule = async () => {
+    setMoving(true);
+    try {
+      const res = await base44.functions.invoke('rescheduleJoiningDate', { candidate_id: moveJoin.id, joining_date: moveForm.date, reason: moveForm.reason, notify_candidate: moveForm.notify });
+      const d = res.data || res;
+      if (!d.success) { toast.error(d.error || 'Could not change the joining date'); setMoving(false); return; }
+      toast.success(`Joining date moved${moveForm.notify ? (d.mail === 'sent' ? ' and the candidate was told by e-mail' : ` (e-mail ${d.mail})`) : ''}`);
+      setMoveJoin(null); loadData();
+    } catch (e) { toast.error(e.message || 'Could not change the joining date'); }
+    setMoving(false);
   };
 
   const handleMarkDeclined = async (c) => {
@@ -487,6 +503,12 @@ export default function OfferLetters() {
                             }
                           </Button>
 
+                          {canOffer(role) && ['offered', 'offer_accepted'].includes(c.status) && (
+                            <Button size="sm" variant="outline" onClick={() => openReschedule(c)} className="border-amber-300 text-amber-800 hover:bg-amber-50">
+                              <CalendarCheck className="w-3 h-3 mr-1" /> Reschedule Joining
+                            </Button>
+                          )}
+
                           {/* Copy acceptance link */}
                           {c.status === 'offered' && c.offer_accept_token && (
                             <Button size="sm" variant="outline" onClick={() => copyAcceptLink(c)} className="text-xs">
@@ -579,6 +601,22 @@ export default function OfferLetters() {
       </Dialog>
 
       <EmployeeProfileDialog candidate={profileCandidate} onClose={() => setProfileCandidate(null)} onDone={loadData} />
+
+      {/* Reschedule joining date */}
+      <Dialog open={!!moveJoin} onOpenChange={(o) => { if (!o && !moving) setMoveJoin(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Reschedule joining — {moveJoin?.full_name}</DialogTitle></DialogHeader>
+          {moveJoin && (
+            <div className="space-y-3 text-sm">
+              <p className="text-gray-600">Current joining date: <strong>{offerTerms(moveJoin).joining_date ? safeDate(offerTerms(moveJoin).joining_date, 'dd MMM yyyy') : 'not entered'}</strong>. The offer letter stays as sent; the candidate is told the new date, and the joining forms, reminders and reporting manager follow it.</p>
+              <label className="block text-xs text-gray-500">New joining date<Input type="date" min={TODAY} value={moveForm.date} onChange={(e) => setMoveForm((f) => ({ ...f, date: e.target.value }))} /></label>
+              <label className="block text-xs text-gray-500">Reason<Input value={moveForm.reason} onChange={(e) => setMoveForm((f) => ({ ...f, reason: e.target.value }))} placeholder="e.g. candidate serving a longer notice period" /></label>
+              <label className="flex items-center gap-2 text-xs text-gray-600"><input type="checkbox" checked={moveForm.notify} onChange={(e) => setMoveForm((f) => ({ ...f, notify: e.target.checked }))} />E-mail the candidate the revised date</label>
+              <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setMoveJoin(null)} disabled={moving}>Cancel</Button><Button onClick={saveReschedule} disabled={moving || !moveForm.date || moveForm.reason.trim().length < 5}>{moving && <Loader2 className="w-4 h-4 animate-spin mr-1" />}Move joining date</Button></div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Document Review Dialog */}
       <Dialog open={!!docDialogCandidate} onOpenChange={open => { if (!open) setDocDialogCandidate(null); }}>

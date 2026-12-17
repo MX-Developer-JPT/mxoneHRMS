@@ -29,9 +29,9 @@ function Answer({ f, v }) {
   );
 }
 
-function CcLoader({ people, setPeople, cc, setCc }) {
+function CcLoader({ people, setPeople, cc, setCc, label }) {
   useEffect(() => { if (!people.length) call('jf_people').then((d) => setPeople(d.people)).catch(() => {}); }, []);  // eslint-disable-line react-hooks/exhaustive-deps
-  return <CcPicker people={people} value={cc} onChange={setCc} />;
+  return <CcPicker people={people} value={cc} onChange={setCc} label={label} />;
 }
 
 function Detail({ id, onClose, canManage, canSend, reload }) {
@@ -39,8 +39,8 @@ function Detail({ id, onClose, canManage, canSend, reload }) {
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState('');
   const [people, setPeople] = useState([]);
-  const [cc, setCc] = useState([]);
-  useEffect(() => { call('jf_get', { id }).then((d) => { setForm(d.form); setEmail(d.form.recipient_email || ''); setCc(d.form.cc_user_ids || []); }).catch((e) => { toast.error(e.message); onClose(); }); }, [id]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const [cc, setCc] = useState(emptyCc());
+  useEffect(() => { call('jf_get', { id }).then((d) => { setForm(d.form); setEmail(d.form.recipient_email || ''); setCc({ user_ids: d.form.cc_user_ids || [], emails: d.form.cc_extra || [] }); }).catch((e) => { toast.error(e.message); onClose(); }); }, [id]);  // eslint-disable-line react-hooks/exhaustive-deps
   const [pdfBusy, setPdfBusy] = useState(false);
   const pdf = async () => {
     setPdfBusy(true);
@@ -51,7 +51,7 @@ function Detail({ id, onClose, canManage, canSend, reload }) {
     const reopen = form.status === 'submitted';
     if (reopen && !window.confirm('This form is already submitted. Send it again so it can be filled again?')) return;
     setBusy(true);
-    try { await call('jf_resend', { id, reopen, recipient_email: email, cc_user_ids: canSend ? cc : undefined }); toast.success(`Sent to ${email}`); reload(); onClose(); }
+    try { await call('jf_resend', { id, reopen, recipient_email: email, cc: canSend ? { [form.kind]: cc } : undefined }); toast.success(`Sent to ${email}`); reload(); onClose(); }
     catch (e) { toast.error(e.message); }
     setBusy(false);
   };
@@ -71,7 +71,7 @@ function Detail({ id, onClose, canManage, canSend, reload }) {
             {form.status !== 'submitted' && <p className="text-sm text-gray-500">Nothing has been filled in yet.</p>}
             {canManage && (
               <div className="space-y-2 pt-3 border-t">
-                {canSend && <CcLoader people={people} setPeople={setPeople} cc={cc} setCc={setCc} />}
+                {canSend && <CcLoader people={people} setPeople={setPeople} cc={cc} setCc={setCc} label={`CC for the ${form.label || 'form'}`} />}
               <div className="flex gap-2">
                 <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Send to e-mail" />
                 <Button onClick={resend} disabled={busy}>{busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4 mr-1" />}{form.status === 'submitted' ? 'Send again' : 'Resend'}</Button>
@@ -85,16 +85,29 @@ function Detail({ id, onClose, canManage, canSend, reload }) {
 }
 
 // choose employees to be copied (they get an information-only mail without the private link)
-function CcPicker({ people, value, onChange }) {
+// value = { user_ids: [...], emails: [...] }: employees from the list plus any other e-mail addresses.
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const emptyCc = () => ({ user_ids: [], emails: [] });
+function CcPicker({ people, value, onChange, label = 'CC (optional)' }) {
   const [q, setQ] = useState('');
-  const chosen = people.filter((p) => value.includes(p.user_id));
-  const hits = q.trim().length < 2 ? [] : people.filter((p) => !value.includes(p.user_id) && `${p.name} ${p.department} ${p.email}`.toLowerCase().includes(q.toLowerCase())).slice(0, 6);
+  const [other, setOther] = useState('');
+  const ids = value.user_ids || [], emails = value.emails || [];
+  const chosen = people.filter((p) => ids.includes(p.user_id));
+  const hits = q.trim().length < 2 ? [] : people.filter((p) => !ids.includes(p.user_id) && `${p.name} ${p.department} ${p.email}`.toLowerCase().includes(q.toLowerCase())).slice(0, 6);
+  const addOther = () => {
+    const list = other.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+    const bad = list.filter((x) => !EMAIL.test(x));
+    if (bad.length) { toast.error(`Not a valid e-mail address: ${bad[0]}`); return; }
+    onChange({ ...value, emails: [...new Set([...emails, ...list])] }); setOther('');
+  };
+  const chip = (key, text, remove) => <span key={key} className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-900 text-xs px-2 py-1">{text}<button type="button" aria-label={`Remove ${text}`} onClick={remove}>×</button></span>;
   return (
-    <div className="space-y-1.5">
-      <div className="text-xs text-gray-500">CC (optional) — employees who should be copied</div>
-      {chosen.length > 0 && <div className="flex flex-wrap gap-1.5">{chosen.map((p) => <span key={p.user_id} className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-900 text-xs px-2 py-1">{p.name}<button type="button" aria-label={`Remove ${p.name}`} onClick={() => onChange(value.filter((x) => x !== p.user_id))}>×</button></span>)}</div>}
-      <Input placeholder="Type a name or department to add…" value={q} onChange={(e) => setQ(e.target.value)} />
-      {hits.length > 0 && <div className="rounded-lg border bg-white shadow-sm">{hits.map((p) => <button key={p.user_id} type="button" className="block w-full text-left px-3 py-1.5 text-sm hover:bg-amber-50" onClick={() => { onChange([...value, p.user_id]); setQ(''); }}>{p.name}<span className="text-xs text-gray-500"> · {[p.designation, p.department].filter(Boolean).join(' · ')}</span></button>)}</div>}
+    <div className="space-y-1.5 rounded-lg border bg-gray-50/60 p-2.5">
+      <div className="text-xs font-medium text-gray-600">{label} — people who should be copied</div>
+      {(chosen.length > 0 || emails.length > 0) && <div className="flex flex-wrap gap-1.5">{chosen.map((p) => chip(p.user_id, p.name, () => onChange({ ...value, user_ids: ids.filter((x) => x !== p.user_id) })))}{emails.map((e) => chip(e, e, () => onChange({ ...value, emails: emails.filter((x) => x !== e) })))}</div>}
+      <Input placeholder="Employee: type a name or department…" value={q} onChange={(e) => setQ(e.target.value)} />
+      {hits.length > 0 && <div className="rounded-lg border bg-white shadow-sm">{hits.map((p) => <button key={p.user_id} type="button" className="block w-full text-left px-3 py-1.5 text-sm hover:bg-amber-50" onClick={() => { onChange({ ...value, user_ids: [...ids, p.user_id] }); setQ(''); }}>{p.name}<span className="text-xs text-gray-500"> · {[p.designation, p.department].filter(Boolean).join(' · ')}</span></button>)}</div>}
+      <div className="flex gap-2"><Input placeholder="Anyone else: type an e-mail address…" value={other} onChange={(e) => setOther(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addOther(); } }} /><Button type="button" variant="outline" onClick={addOther} disabled={!other.trim()}>Add</Button></div>
     </div>
   );
 }
@@ -107,7 +120,7 @@ function SendDialog({ onClose, reload }) {
   const [mgrEmail, setMgrEmail] = useState('');
   const [again, setAgain] = useState(false);
   const [people, setPeople] = useState([]);
-  const [cc, setCc] = useState([]);
+  const [cc, setCc] = useState({ enrollment: emptyCc(), prejoining: emptyCc() });   // each form has its own audience
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const [q, setQ] = useState('');
@@ -117,7 +130,7 @@ function SendDialog({ onClose, reload }) {
   const pick = (x) => { setSel(x.id); setCandEmail(x.email || ''); setMgrEmail(x.manager_email || ''); setResult(null); };
   const send = async () => {
     setBusy(true);
-    try { const d = await call('jf_send', { candidate_id: sel, kinds, candidate_email: candEmail, manager_email: mgrEmail, reopen: again, cc_user_ids: cc }); setResult(d.results); reload(); const l = await call('jf_candidates'); setList(l.candidates); }
+    try { const d = await call('jf_send', { candidate_id: sel, kinds, candidate_email: candEmail, manager_email: mgrEmail, reopen: again, cc }); setResult(d.results); reload(); const l = await call('jf_candidates'); setList(l.candidates); }
     catch (e) { toast.error(e.message); }
     setBusy(false);
   };
@@ -150,7 +163,8 @@ function SendDialog({ onClose, reload }) {
                 </div>
                 {kinds.includes('enrollment') && <label className="block text-xs text-gray-500">Candidate e-mail<Input value={candEmail} onChange={(e) => setCandEmail(e.target.value)} /></label>}
                 {kinds.includes('prejoining') && <label className="block text-xs text-gray-500">Reporting manager e-mail{c.manager_name ? ` (${c.manager_name})` : ''}<Input value={mgrEmail} onChange={(e) => setMgrEmail(e.target.value)} placeholder="manager@maxvoltenergy.com" /></label>}
-                <CcPicker people={people} value={cc} onChange={setCc} />
+                {kinds.includes('enrollment') && <CcPicker people={people} value={cc.enrollment} onChange={(v) => setCc((x) => ({ ...x, enrollment: v }))} label="CC for the Enrollment Form (candidate)" />}
+                {kinds.includes('prejoining') && <CcPicker people={people} value={cc.prejoining} onChange={(v) => setCc((x) => ({ ...x, prejoining: v }))} label="CC for the Pre-Joining Arrangements (reporting manager)" />}
                 {(c.enrollment === 'submitted' || c.prejoining === 'submitted') && <label className="flex items-center gap-2 text-xs text-gray-600"><input type="checkbox" checked={again} onChange={(e) => setAgain(e.target.checked)} />A form is already filled — send it again so it can be filled once more</label>}
                 <Button onClick={send} disabled={busy || !kinds.length}>{busy ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Send className="w-4 h-4 mr-1" />}Send by e-mail</Button>
                 {result && <div className="rounded-lg border bg-gray-50 p-3 text-sm space-y-1">{Object.entries(result).map(([k, v]) => <div key={k}><b>{k === 'enrollment' ? 'Enrollment' : 'Pre-Joining'}:</b> {v}</div>)}</div>}

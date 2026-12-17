@@ -12526,6 +12526,62 @@ router.post('/:name', async (req, res) => {
     }
 
     /* ── Send Offer Letter (email to candidate) ─────── */
+    // Moves the joining date of a candidate whose offer is out. The candidate is told by mail; the joining forms, the
+    // reminders, the reporting manager and (when already created) the employee record follow the new date.
+    case 'rescheduleJoiningDate': {
+      if (!cu) return res.status(401).json({ error: 'Unauthorized' });
+      if (!(await hasRole(cu, [...HR_ROLES, 'recruiter']))) return res.status(403).json({ success: false, error: 'HR, admin or recruiter access required' });
+      const rjId = String(p.candidate_id || ''), rjDate = String(p.joining_date || '').slice(0, 10), rjWhy = String(p.reason || '').trim().slice(0, 300);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(rjDate) || Number.isNaN(Date.parse(rjDate))) return res.json({ success: false, error: 'Choose the new joining date' });
+      if (rjWhy.length < 5) return res.json({ success: false, error: 'Give a reason for the change (at least 5 characters)' });
+      const rjRow = await one("SELECT id, data, status FROM entities WHERE type='Candidate' AND id=$1", [rjId]);
+      if (!rjRow) return res.json({ success: false, error: 'Candidate not found' });
+      const rj = JSON.parse(rjRow.data);
+      if (!['offered', 'offer_accepted'].includes(rjRow.status)) return res.json({ success: false, error: rjRow.status === 'joined' ? 'This candidate has already joined.' : 'The joining date can be rescheduled once an offer letter has been sent, until the candidate joins.' });
+      const rjToday = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+      if (rjDate < rjToday) return res.json({ success: false, error: 'The new joining date cannot be in the past' });
+      const rjOld = String(rj.joining_date || '').slice(0, 10);
+      if (rjOld === rjDate) return res.json({ success: false, error: 'That is already the joining date' });
+      if (rj.offer_kind === 'internship' && rj.internship_end_date && rjDate >= String(rj.internship_end_date).slice(0, 10)) return res.json({ success: false, error: 'The joining date must be before the internship end date' });
+      const rjActor = (await one('SELECT full_name, email FROM users WHERE id=$1', [cu.id])); const rjActorName = rjActor?.full_name || rjActor?.email || '';
+      const rjNext = {
+        ...rj, joining_date: rjDate,
+        offer_draft: rj.offer_draft ? { ...rj.offer_draft, joining_date: rjDate } : rj.offer_draft,
+        joining_form_reminders: {},
+        joining_date_changes: [...(rj.joining_date_changes || []), { from: rjOld, to: rjDate, reason: rjWhy, by: cu.id, by_name: rjActor, at: new Date().toISOString() }],
+        timeline: HLC.appendTimeline(rj, { type: 'note', text: `Joining date moved from ${rjOld || 'not set'} to ${rjDate}: ${rjWhy}`, by: cu.id, by_name: rjActorName }),
+      };
+      await run('UPDATE entities SET data=$1, updated_at=NOW()::TEXT WHERE id=$2', [JSON.stringify(rjNext), rjId]);
+      cacheInvalidate('Candidate');
+      // the joining forms already sent carry the date
+      for (const r of await all("SELECT id, data FROM entities WHERE type='JoiningForm'")) {
+        const f = JSON.parse(r.data);
+        if (f.candidate_id !== rjId) continue;
+        await run('UPDATE entities SET data=$1 WHERE id=$2', [JSON.stringify({ ...f, joining_date: rjDate, prefill: { ...(f.prefill || {}), joining_date: rjDate } }), r.id]);
+      }
+      // an employee record that was already created follows, when it still held the old date
+      if (rj.employee_user_id) {
+        const er = await one("SELECT id, data FROM entities WHERE type='Employee' AND user_id=$1", [rj.employee_user_id]);
+        if (er) { const e = JSON.parse(er.data); if (String(e.date_of_joining || '').slice(0, 10) === rjOld) { await run('UPDATE entities SET data=$1 WHERE id=$2', [JSON.stringify({ ...e, date_of_joining: rjDate }), er.id]); cacheInvalidate('Employee'); } }
+      }
+      const rjFmt = (d) => d ? new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'UTC' }) : 'not yet fixed';
+      const rjName = rj.full_name || rj.name || 'Candidate';
+      const rjMgr = rj.reporting_manager_id && !['none'].includes(rj.reporting_manager_id) && !String(rj.reporting_manager_id).startsWith('__') ? rj.reporting_manager_id : null;
+      if (rjMgr) await notify(rjMgr, { title: 'Joining Date Changed', message: `${rjName}'s joining date is now ${rjFmt(rjDate)} (was ${rjFmt(rjOld)}).`, type: 'info', link: '/OfferLetters' });
+      let rjMail = 'sent';
+      const rjTo = String(rj.offer_recipient_email || rj.email || '').trim();
+      if (p.notify_candidate !== false && validEmail(rjTo)) {
+        const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        try {
+          await sendEmail({
+            to: rjTo, meta: { source: 'joining-date-change' }, subject: `Revised joining date – ${rj.designation || 'your position'} at Maxvolt Energy Industries Limited`,
+            html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1a1a1a;"><p>Dear <strong>${esc(properCase(rjName))}</strong>,</p><p>Your date of joining Maxvolt Energy Industries Limited has been revised to <strong>${esc(rjFmt(rjDate))}</strong>${rjOld ? ` (earlier: ${esc(rjFmt(rjOld))})` : ''}. All other terms of your offer letter remain unchanged.</p><p>Please report to HR on the revised date. For any query, write to <a href="mailto:hr@maxvoltenergy.com">hr@maxvoltenergy.com</a>.</p><p>Warm regards,<br/><strong>Human Resources</strong><br/>Maxvolt Energy Industries Limited</p></div>`,
+          });
+        } catch (e) { rjMail = `not sent: ${e.message}`; }
+      } else rjMail = 'not sent';
+      return res.json({ success: true, joining_date: rjDate, mail: rjMail });
+    }
+
     case 'sendOfferLetter': {
       const { candidate_id } = p;
       if (!candidate_id) return res.json({ success: false, error: 'candidate_id required' });

@@ -85,11 +85,18 @@ async function sendCcCopy(f) {
     await sendEmail({ to, subject: `${f.test ? '[TEST] ' : ''}Copy: ${what} sent for ${f.candidate_name}`, html: shell(`${what} — copy`, `<p>For your information: the <b>${esc(what)}</b> has been e-mailed to ${esc(who)}${f.joining_date ? `, who joins on <b>${esc(day(f.joining_date))}</b>` : ''}.</p>${table([['Candidate', f.candidate_name], ['Designation', f.designation || '—'], ['Department', f.department || '—'], ['Sent to', f.recipient_email]])}<p style="font-size:12px;color:#6b7280">The link to fill the form is private to the recipient, so it is not included in this copy.</p>`, f.test), meta: { source: 'joining-form-cc' } });
   } catch (e) { console.warn('[joiningForms] CC copy failed:', e.message); }
 }
-export async function emailsOfUsers(ids = []) {
+// Copies: employees picked from the list plus any other e-mail addresses typed in (an outsider, a consultant, a group mailbox).
+export async function emailsOfUsers(ids = [], extra = []) {
   const list = [...new Set((ids || []).map(String).filter(Boolean))].slice(0, 15);
-  if (!list.length) return { ids: [], emails: [] };
-  const rows = await all('SELECT id, email FROM users WHERE disabled_at IS NULL AND id = ANY($1)', [list]);
-  return { ids: rows.map((r) => r.id), emails: [...new Set(rows.map((r) => String(r.email || '').trim().toLowerCase()).filter(validEmail))] };
+  const rows = list.length ? await all('SELECT id, email FROM users WHERE disabled_at IS NULL AND id = ANY($1)', [list]) : [];
+  const others = [...new Set((Array.isArray(extra) ? extra : String(extra || '').split(/[\s,;]+/)).map((e) => String(e || '').trim().toLowerCase()).filter(validEmail))].slice(0, 15);
+  return { ids: rows.map((r) => r.id), extra: others, emails: [...new Set([...rows.map((r) => String(r.email || '').trim().toLowerCase()).filter(validEmail), ...others])] };
+}
+/** The copy list for one form: `cc` = { enrollment: { user_ids, emails }, prejoining: {...} } (each form its own audience); the older single list applies to both. null = leave as it is. */
+export async function ccFor(cc, legacyIds, kind) {
+  if (cc && cc[kind]) return emailsOfUsers(cc[kind].user_ids, cc[kind].emails);
+  if (Array.isArray(legacyIds)) return emailsOfUsers(legacyIds);
+  return null;
 }
 
 async function sendFormMail(f) {
@@ -118,7 +125,7 @@ async function createForm(kind, cand, who, test = false, cc = { ids: [], emails:
     designation: cand.designation || cand.position_applied || '', department: cand.department || '', joining_date: cand.joining_date || '',
     prefill: { full_name: cand.full_name || cand.name || '', phone: cand.phone || '', joining_date: cand.joining_date || '' },
     recipient_email: who.email, recipient_name: who.name || '', recipient_user_id: who.user_id || null,
-    cc_user_ids: cc.ids, cc_emails: cc.emails, token_hash: sha(token), token, status: 'sent', created_at: nowIso(), expires_at: new Date(Date.now() + J.LINK_DAYS * 86400000).toISOString(), mails: [],
+    cc_user_ids: cc.ids, cc_extra: cc.extra || [], cc_emails: cc.emails, token_hash: sha(token), token, status: 'sent', created_at: nowIso(), expires_at: new Date(Date.now() + J.LINK_DAYS * 86400000).toISOString(), mails: [],
   };
   await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'JoiningForm',NULL,'sent',$2)", [id, JSON.stringify(f)]);
   return f;
@@ -141,14 +148,13 @@ export async function issueForms(candidate, actor = {}, opts = {}) {
     const existing = (await all("SELECT id, data FROM entities WHERE type='JoiningForm'")).map(parse).filter((x) => x && x.candidate_id === candidate.id);
     const made = {};
     const kinds = opts.kinds || J.KINDS;
-    const cc = await emailsOfUsers(opts.cc_user_ids);
     const make = async (kind, who, noWho) => {
       if (!kinds.includes(kind)) return;
       if (existing.some((x) => x.kind === kind)) { out[kind] = 'already sent'; return; }
       if (!who) { out.problems.push(noWho); return; }
       let f;
       try {
-        f = await createForm(kind, candidate, who, false, cc);
+        f = await createForm(kind, candidate, who, false, (await ccFor(opts.cc, opts.cc_user_ids, kind)) || { ids: [], emails: [], extra: [] });
         await sendFormMail(f);
         f.mails.push({ at: nowIso(), to: f.recipient_email, ok: true }); await save(f);
         out[kind] = 'sent'; made[kind] = f;
@@ -259,7 +265,7 @@ async function viewerOf(cu) {
   return { id: cu.id, admin: roles.includes('admin'), roles, hr: roles.some((r) => HR.includes(r)), recruiter: roles.includes('recruiter'), frontDesk: roles.includes(FRONT_DESK), it: J.isItDept(dept) };
 }
 
-const summary = (f) => ({ id: f.id, kind: f.kind, label: J.KIND_LABEL[f.kind], candidate_id: f.candidate_id, candidate_name: f.candidate_name, designation: f.designation, department: f.department, joining_date: f.joining_date, recipient_name: f.recipient_name, recipient_email: f.recipient_email, test: !!f.test, status: f.status, created_at: f.created_at, submitted_at: f.submitted_at || null, mails: (f.mails || []).slice(-3), it_mail: f.it_mail || null, cc_user_ids: f.cc_user_ids || [], cc_emails: f.cc_emails || [] });
+const summary = (f) => ({ id: f.id, kind: f.kind, label: J.KIND_LABEL[f.kind], candidate_id: f.candidate_id, candidate_name: f.candidate_name, designation: f.designation, department: f.department, joining_date: f.joining_date, recipient_name: f.recipient_name, recipient_email: f.recipient_email, test: !!f.test, status: f.status, created_at: f.created_at, submitted_at: f.submitted_at || null, mails: (f.mails || []).slice(-3), it_mail: f.it_mail || null, cc_user_ids: f.cc_user_ids || [], cc_extra: f.cc_extra || [], cc_emails: f.cc_emails || [] });
 
 /** What this viewer may see of one form. */
 function shape(f, v) {
@@ -277,7 +283,7 @@ function shape(f, v) {
 /** New link (the old one stops working), e-mailed again; a submitted form is reopened with its answers kept as a draft. */
 async function reissue(f, { to, reopen, by, cc }) {
   f.recipient_email = to;
-  if (cc) { f.cc_user_ids = cc.ids; f.cc_emails = cc.emails; }
+  if (cc) { f.cc_user_ids = cc.ids; f.cc_extra = cc.extra || []; f.cc_emails = cc.emails; }
   const token = randomBytes(24).toString('hex');
   f.token = token; f.token_hash = sha(token); f.expires_at = new Date(Date.now() + J.LINK_DAYS * 86400000).toISOString();
   if (reopen) { f.status = 'sent'; f.draft = f.answers; f.answers = {}; f.reopened_at = nowIso(); delete f.submitted_at; }
@@ -339,7 +345,7 @@ export async function handleJoiningForms(name, p, cu, res) {
       const to = String(p.recipient_email || f.recipient_email).trim();
       if (!validEmail(to)) return fail(res, 'Enter a valid e-mail address.');
       if (f.status === 'submitted' && !p.reopen) return fail(res, 'This form is already submitted. Resend it only if you want it filled again.');
-      try { await reissue(f, { to, reopen: f.status === 'submitted', by: cu.id, cc: Array.isArray(p.cc_user_ids) ? await emailsOfUsers(p.cc_user_ids) : null }); } catch (e) { return fail(res, `The e-mail could not be sent: ${e.message}`, 502); }
+      try { await reissue(f, { to, reopen: f.status === 'submitted', by: cu.id, cc: await ccFor(p.cc, p.cc_user_ids, f.kind) }); } catch (e) { return fail(res, `The e-mail could not be sent: ${e.message}`, 502); }
       return res.json({ success: true, form: summary(f) });
     }
     if (name === 'jf_people') {
@@ -370,10 +376,9 @@ export async function handleJoiningForms(name, p, cu, res) {
       if (!kinds.length) return fail(res, 'Choose at least one form.');
       const have = (await everyone()).filter((f) => f.candidate_id === c.id && !f.test);
       const results = {};
-      const ccNow = Array.isArray(p.cc_user_ids) ? await emailsOfUsers(p.cc_user_ids) : null;
       const fresh = kinds.filter((k) => !have.some((f) => f.kind === k));
       if (fresh.length) {
-        const o = await issueForms(cand, { id: cu.id }, { kinds: fresh, candidate_email: p.candidate_email, manager_email: p.manager_email, cc_user_ids: p.cc_user_ids });
+        const o = await issueForms(cand, { id: cu.id }, { kinds: fresh, candidate_email: p.candidate_email, manager_email: p.manager_email, cc_user_ids: p.cc_user_ids, cc: p.cc });
         for (const k of fresh) results[k] = o[k] === 'sent' ? 'sent' : (o.problems.find((x) => x.includes(J.KIND_LABEL[k]) || (k === 'enrollment' ? /candidate/i : /manager/i).test(x)) || 'not sent');
       }
       for (const k of kinds.filter((k) => !fresh.includes(k))) {
@@ -381,7 +386,7 @@ export async function handleJoiningForms(name, p, cu, res) {
         if (f.status === 'submitted' && !p.reopen) { results[k] = 'already filled — tick "send again" to have it filled once more'; continue; }
         const to = String((k === 'enrollment' ? p.candidate_email : p.manager_email) || f.recipient_email).trim();
         if (!validEmail(to)) { results[k] = 'invalid e-mail address'; continue; }
-        try { await reissue(f, { to, reopen: f.status === 'submitted', by: cu.id, cc: ccNow }); results[k] = `sent again to ${to}`; } catch (e) { results[k] = `not sent: ${e.message}`; }
+        try { await reissue(f, { to, reopen: f.status === 'submitted', by: cu.id, cc: await ccFor(p.cc, p.cc_user_ids, k) }); results[k] = `sent again to ${to}`; } catch (e) { results[k] = `not sent: ${e.message}`; }
       }
       return res.json({ success: true, results });
     }
