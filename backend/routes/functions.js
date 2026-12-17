@@ -2705,6 +2705,11 @@ router.post('/:name', async (req, res) => {
     const { handleAssetLetters } = await import('./assetLetters.js');
     return await handleAssetLetters(name, p, cu, res);
   }
+  // Distribution of jackets, T-shirts, raincoats… by the front desk (routes/itemIssue.js) — every di_* function
+  if (name.startsWith('di_')) {
+    const { handleItemIssue } = await import('./itemIssue.js');
+    return await handleItemIssue(name, p, cu, res);
+  }
   // Forms that follow an offer letter (routes/joiningForms.js) — every jf_* function
   if (name.startsWith('jf_')) {
     const { handleJoiningForms } = await import('./joiningForms.js');

@@ -58,6 +58,8 @@ const KioskApp = lazy(() => import('./pages/KioskApp'));   // visitor kiosk: own
 const OfferAcceptPage = lazy(() => import('./pages/OfferAcceptPage'));
 const JoiningForm = lazy(() => import('./pages/JoiningForm'));
 const JoiningArrangements = lazy(() => import('./pages/JoiningArrangements'));
+const ItemDistribution = lazy(() => import('./pages/ItemDistribution'));
+const MyItems = lazy(() => import('./pages/MyItems'));
 const CandidateDocumentPortal = lazy(() => import('./pages/CandidateDocumentPortal'));
 const ApplicationStatusPage = lazy(() => import('./pages/ApplicationStatusPage'));
 const PayslipView = lazy(() => import('./pages/PayslipView'));
@@ -660,6 +662,16 @@ const AuthenticatedApp = () => {
       <Route path="/LocationMaster" element={
         <LayoutWrapper currentPageName="LocationMaster">
           <LocationMaster />
+        </LayoutWrapper>
+      } />
+      <Route path="/ItemDistribution" element={
+        <LayoutWrapper currentPageName="ItemDistribution">
+          <ItemDistribution />
+        </LayoutWrapper>
+      } />
+      <Route path="/MyItems" element={
+        <LayoutWrapper currentPageName="MyItems">
+          <MyItems />
         </LayoutWrapper>
       } />
       <Route path="/JoiningArrangements" element={

@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import { base44 } from '@/api/base44Client';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Cake,
+import { Cake, Shirt,
   LayoutDashboard, Clock, Calendar, FileText, Users, CreditCard,
   Target, HelpCircle, Settings, LogOut, Menu, X, Briefcase,
   DollarSign, FolderOpen, Bell, UserPlus, TrendingDown, BarChart3,
@@ -487,6 +487,7 @@ const frontDeskMenuGroups = [
     { name: 'Visitor Management',  icon: Users,       page: 'VisitorManagement' },
     { name: 'Visitor Records',     icon: Users,       page: 'VisitorRecords' },
     { name: 'Asset Tracking',      icon: Laptop,      page: 'AssetTracking' },
+    { name: 'Item Distribution',   icon: Shirt,       page: 'ItemDistribution' },
     { name: 'ID Cards',            icon: IdCard,      page: 'IdCardGenerator' },
     { name: 'Business Cards',      icon: QrCode,      page: 'BusinessCardAdmin' },
     { name: 'Celebrations',        icon: Cake,        page: 'CelebrationList' },
@@ -904,6 +905,14 @@ function LayoutInner({ children, currentPageName }) {
   // New joiners' IT and Front Desk arrangements (filled by the reporting manager after an offer letter is sent)
   if ((isITDept || isFrontDesk) && !menuGroups.some(g => g.items.some(i => i.page === 'JoiningArrangements'))) {
     menuGroups = [...menuGroups, { label: 'New Joiners', items: [{ name: 'Joining Arrangements', icon: ClipboardList, page: 'JoiningArrangements' }] }];
+  }
+  // Items handed out by the front desk (jackets, T-shirts, raincoats…): the front desk gives them, HR / admin / management see the register, everyone sees their own
+  {
+    const have = new Set(menuGroups.flatMap(g => g.items.map(i => i.page)));
+    const items = [];
+    if ((isHR || isTopManagement) && !have.has('ItemDistribution')) items.push({ name: 'Item Distribution', icon: Shirt, page: 'ItemDistribution' });
+    if (!isGateAdmin && !have.has('MyItems')) items.push({ name: 'My Items', icon: Shirt, page: 'MyItems' });
+    if (items.length) menuGroups = [...menuGroups, { label: 'Items', items }];
   }
   if ((isITDept || isAdminDept || isFrontDesk) && !isHR) {
     menuGroups = [...menuGroups, { label: isITDept ? 'IT' : 'Assets', items: [{ name: 'Asset Tracking', icon: Laptop, page: 'AssetTracking' }] }];
