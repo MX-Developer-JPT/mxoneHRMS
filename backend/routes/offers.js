@@ -235,6 +235,10 @@ async function offerExportData() {
   return { rows, approvals, audit, candidates: candidates.filter((c) => rows.some((x) => x.candidate_id === c.id) || audit.some((x) => x.candidate_id === c.id)) };
 }
 
+// Runs creations strictly one after another (this server is a single process), so a duplicate check cannot be raced.
+let queue = Promise.resolve();
+const oneAtATime = (fn) => { const run = queue.then(fn, fn); queue = run.catch(() => {}); return run; };
+
 /* ── functions ────────────────────────────────────────────────────────── */
 export async function handleOffers(name, p, cu, res) {
   if (!cu) return res.status(401).json({ error: 'Unauthorized' });
@@ -260,8 +264,12 @@ export async function handleOffers(name, p, cu, res) {
       const person = { full_name: given.full_name, email, phone: given.phone };
       const employee = (await matchesFor({ id: '', ...person })).find((m) => m.strong && !m.left);
       if (employee) return fail(res, `${employee.name} (${employee.employee_code}) is already an employee with the ${employee.reasons.filter((r) => r !== 'same name').join(' and ')}.`);
-      const found = (await all("SELECT id, data FROM entities WHERE type='Candidate' AND LOWER(data::jsonb->>'email')=$1 LIMIT 1", [email]))[0];
-      if (found) { const c = parse(found.data); return res.json({ success: true, existing: true, candidate: { ...c, id: found.id }, source: R.offerSource(c) }); }
+      // One person, one candidate record: the same e-mail OR the same mobile number (last 10 digits) is the same person.
+      // The check and the insert run one at a time, so two quick clicks (or two users) cannot both create the record.
+      const phone10 = String(given.phone || '').replace(/\D/g, '').slice(-10);
+      return await oneAtATime(async () => {
+        const found = (await all("SELECT id, data, LOWER(TRIM(data::jsonb->>'email'))=$1 AS same_email FROM entities WHERE type='Candidate' AND (LOWER(TRIM(data::jsonb->>'email'))=$1 OR RIGHT(REGEXP_REPLACE(COALESCE(data::jsonb->>'phone',''), '[^0-9]', '', 'g'), 10)=$2) ORDER BY (LOWER(TRIM(data::jsonb->>'email'))=$1) DESC, created_at DESC LIMIT 1", [email, phone10]))[0];
+        if (found) { const c = parse(found.data); return res.json({ success: true, existing: true, matched_on: found.same_email ? 'email' : 'phone', candidate: { ...c, id: found.id }, source: R.offerSource(c) }); }
       const id = uuidv4(), at = nowIso();
       const candidate = withDraft({
         id, full_name: given.full_name, email, phone: given.phone, status: 'selected', source: 'direct_offer', offer_source: 'direct', applied_date: istToday(), created_by: cu.id, created_at: at,
@@ -270,6 +278,7 @@ export async function handleOffers(name, p, cu, res) {
       await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'Candidate',NULL,'selected',$2)", [id, JSON.stringify(candidate)]);
       await offerAudit(id, 'direct_created', actor, { name: candidate.full_name });
       return res.json({ success: true, existing: false, candidate, source: 'direct' });
+      });
     }
     const candidate = await loadCandidate(p.candidate_id);
     if (!candidate) return fail(res, 'Candidate not found', 404);

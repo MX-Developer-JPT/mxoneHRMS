@@ -156,7 +156,7 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
     if (id) return id;
     const d = await call('of_save', payload());
     if (d.existing) {
-      toast.error(`${d.candidate.full_name} already has a record with this email. Open it from the list to make the offer there.`);
+      toast.error(`${d.candidate.full_name} already has a record with this ${d.matched_on === 'phone' ? 'mobile number' : 'email'}. Open it from the list to make the offer there — a second profile is not created.`);
       onRefresh?.();
       return null;
     }
