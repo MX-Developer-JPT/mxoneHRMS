@@ -52,9 +52,10 @@ export async function itPeople() {
 }
 
 // ── mails ────────────────────────────────────────────────────────────────────────────
-const shell = (title, body) => `<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;color:#1a1a1a;font-size:14px">
+const TESTBAR = '<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:8px 12px;margin-bottom:14px;font-size:12px;color:#92400e"><b>TEST</b> — sent from the Admin Panel to try the joining-forms workflow. This is not a real joiner.</div>';
+const shell = (title, body, test = false) => `<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;color:#1a1a1a;font-size:14px">
   <div style="background:#7a5a14;color:#fff;padding:18px 22px;border-radius:10px 10px 0 0;font-size:18px;font-weight:700">${esc(title)}</div>
-  <div style="border:1px solid #e5e7eb;border-top:0;border-radius:0 0 10px 10px;padding:22px">${body}
+  <div style="border:1px solid #e5e7eb;border-top:0;border-radius:0 0 10px 10px;padding:22px">${test ? TESTBAR : ''}${body}
   <p style="font-size:12px;color:#6b7280;margin-top:22px">Maxvolt Energy Industries Limited · Human Resources</p></div></div>`;
 const button = (href, label) => `<p style="margin:22px 0"><a href="${esc(href)}" style="display:inline-block;background:#b8860b;color:#fff;padding:13px 34px;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px">${esc(label)}</a></p>`;
 const table = (rows) => `<table style="width:100%;border-collapse:collapse;font-size:13px;margin:14px 0">${rows.map(([k, v]) => `<tr><td style="padding:7px 11px;border:1px solid #e5e7eb;font-weight:600;width:42%;background:#fafafa">${esc(k)}</td><td style="padding:7px 11px;border:1px solid #e5e7eb">${esc(v)}</td></tr>`).join('')}</table>`;
@@ -77,6 +78,7 @@ function prejoiningMail(f) {
 async function sendFormMail(f) {
   if (!validEmail(f.recipient_email)) throw new Error('The recipient has no valid e-mail address');
   const m = f.kind === 'enrollment' ? enrollmentMail(f) : prejoiningMail(f);
+  if (f.test) { m.subject = `[TEST] ${m.subject}`; m.html = m.html.replace('<div style="border:1px solid #e5e7eb;border-top:0;border-radius:0 0 10px 10px;padding:22px">', `<div style="border:1px solid #e5e7eb;border-top:0;border-radius:0 0 10px 10px;padding:22px">${TESTBAR}`); }
   await sendEmail({ to: f.recipient_email, subject: m.subject, html: m.html, meta: { source: `joining-form-${f.kind}`, confirm: true } });
 }
 
@@ -91,10 +93,10 @@ async function managerOf(candidate) {
   return { id: u.id, email: ed?.work_email || u.email, name: ed?.display_name || u.full_name || u.email };
 }
 
-async function createForm(kind, cand, who) {
+async function createForm(kind, cand, who, test = false) {
   const token = randomBytes(24).toString('hex'), id = uuidv4();
   const f = {
-    id, kind, candidate_id: cand.id, candidate_name: cand.full_name || cand.name || 'Candidate',
+    id, kind, test: !!test, candidate_id: cand.id || null, candidate_name: cand.full_name || cand.name || 'Candidate',
     designation: cand.designation || cand.position_applied || '', department: cand.department || '', joining_date: cand.joining_date || '',
     prefill: { full_name: cand.full_name || cand.name || '', phone: cand.phone || '', joining_date: cand.joining_date || '' },
     recipient_email: who.email, recipient_name: who.name || '', recipient_user_id: who.user_id || null,
@@ -153,12 +155,14 @@ export async function issueForms(candidate, actor = {}) {
 
 // ── submit handling ──────────────────────────────────────────────────────────────────
 async function afterEnrollment(f) {
+  if (f.test) return notify(f.created_by, { title: '[TEST] Enrollment form submitted', message: `${f.candidate_name} — the test enrollment form was filled.`, type: 'success' });
   await setCandidateFlags(f.candidate_id, { enrollment_form_status: 'submitted', enrollment_form_at: f.submitted_at });
   await notify([...(await usersWithRole(HR)), ...(await usersWithRole(recruiterRoles))].map((u) => u.id), { title: 'Enrollment form submitted', message: `${f.candidate_name} filled the Employee Enrollment Form.`, link: '/JoiningArrangements', type: 'success' });
 }
 
 async function afterPrejoining(f) {
-  await setCandidateFlags(f.candidate_id, { prejoining_form_status: 'submitted', prejoining_form_at: f.submitted_at });
+  const T = f.test ? '[TEST] ' : '';
+  if (!f.test) await setCandidateFlags(f.candidate_id, { prejoining_form_status: 'submitted', prejoining_form_at: f.submitted_at });
   const a = f.answers || {};
   const rows = [['Candidate', f.candidate_name], ['Designation', f.designation || '—'], ['Department', f.department || '—'], ['Date of joining', day(f.joining_date) || '—'], ['Reporting manager', f.recipient_name || '—'], ...J.readable('prejoining', a).filter(([k]) => k !== 'Candidate name')];
   const itUsers = await itPeople(), cfg = await loadConfig();
@@ -166,17 +170,18 @@ async function afterPrejoining(f) {
   let itMail = 'no IT recipient found';
   if (to.length) {
     try {
-      await sendEmail({ to, subject: `Joining arrangements: ${f.candidate_name}${f.joining_date ? ` (joins ${day(f.joining_date)})` : ''}`, html: shell('Pre-joining arrangements', `<p><b>${esc(f.recipient_name || 'The reporting manager')}</b> has filled the arrangements needed for a new joiner. Please arrange the IT items before the joining date.</p>${table(rows)}${button(`${appUrl()}/JoiningArrangements`, 'Open in Maxvolt One')}`), meta: { source: 'joining-arrangements-it' } });
+      await sendEmail({ to, subject: `${T}Joining arrangements: ${f.candidate_name}${f.joining_date ? ` (joins ${day(f.joining_date)})` : ''}`, html: shell('Pre-joining arrangements', `<p><b>${esc(f.recipient_name || 'The reporting manager')}</b> has filled the arrangements needed for a new joiner. Please arrange the IT items before the joining date.</p>${table(rows)}${button(`${appUrl()}/JoiningArrangements`, 'Open in Maxvolt One')}`, f.test), meta: { source: 'joining-arrangements-it' } });
       itMail = 'sent';
     } catch (e) { itMail = `failed: ${e.message}`; console.warn('[joiningForms] IT mail failed:', e.message); }
   }
   f.it_mail = itMail; await save(f);
   const body = J.needsIt(a) ? 'System / e-mail ID needed.' : 'No system or e-mail ID needed.';
-  await notify(itUsers.map((u) => u.id), { title: `Joining arrangements: ${f.candidate_name}`, message: `${body} Joins ${day(f.joining_date) || 'soon'}.`, type: 'info' });
+  await notify(itUsers.map((u) => u.id), { title: `${T}Joining arrangements: ${f.candidate_name}`, message: `${body} Joins ${day(f.joining_date) || 'soon'}.`, type: 'info' });
   if (J.needsFrontDesk(a)) {
     const asks = [a.visiting_cards === 'Yes' && 'visiting cards', a.official_phone === 'Yes' && 'official phone', a.official_number === 'Yes' && 'official number', a.hotel_booking === 'Yes' && 'hotel booking'].filter(Boolean);
-    await notify((await usersWithRole([FRONT_DESK])).map((u) => u.id), { title: `Front desk: ${f.candidate_name} joining`, message: `Needed: ${asks.join(', ')}. Joins ${day(f.joining_date) || 'soon'}.`, type: 'info' });
+    await notify((await usersWithRole([FRONT_DESK])).map((u) => u.id), { title: `${T}Front desk: ${f.candidate_name} joining`, message: `Needed: ${asks.join(', ')}. Joins ${day(f.joining_date) || 'soon'}.`, type: 'info' });
   }
+  if (f.test) return notify(f.created_by, { title: '[TEST] Pre-joining arrangements submitted', message: `IT mail: ${f.it_mail}. Front desk ${J.needsFrontDesk(a) ? 'was notified' : 'had nothing to do'}.`, type: 'success' });
   await notify([...(await usersWithRole(HR)), ...(await usersWithRole(recruiterRoles))].map((u) => u.id), { title: 'Pre-joining arrangements submitted', message: `${f.recipient_name || 'The manager'} filled the arrangements for ${f.candidate_name}.`, type: 'success' });
 }
 
@@ -229,10 +234,10 @@ async function viewerOf(cu) {
   const roles = u ? [u.role, u.custom_role].filter(Boolean) : [];
   const e = await one("SELECT data FROM entities WHERE type='Employee' AND user_id=$1", [cu.id]);
   const dept = e ? jparse(e.data)?.department : '';
-  return { id: cu.id, roles, hr: roles.some((r) => HR.includes(r)), recruiter: roles.includes('recruiter'), frontDesk: roles.includes(FRONT_DESK), it: J.isItDept(dept) };
+  return { id: cu.id, admin: roles.includes('admin'), roles, hr: roles.some((r) => HR.includes(r)), recruiter: roles.includes('recruiter'), frontDesk: roles.includes(FRONT_DESK), it: J.isItDept(dept) };
 }
 
-const summary = (f) => ({ id: f.id, kind: f.kind, label: J.KIND_LABEL[f.kind], candidate_id: f.candidate_id, candidate_name: f.candidate_name, designation: f.designation, department: f.department, joining_date: f.joining_date, recipient_name: f.recipient_name, recipient_email: f.recipient_email, status: f.status, created_at: f.created_at, submitted_at: f.submitted_at || null, mails: (f.mails || []).slice(-3), it_mail: f.it_mail || null });
+const summary = (f) => ({ id: f.id, kind: f.kind, label: J.KIND_LABEL[f.kind], candidate_id: f.candidate_id, candidate_name: f.candidate_name, designation: f.designation, department: f.department, joining_date: f.joining_date, recipient_name: f.recipient_name, recipient_email: f.recipient_email, test: !!f.test, status: f.status, created_at: f.created_at, submitted_at: f.submitted_at || null, mails: (f.mails || []).slice(-3), it_mail: f.it_mail || null });
 
 /** What this viewer may see of one form. */
 function shape(f, v) {
@@ -262,6 +267,35 @@ export async function handleJoiningForms(name, p, cu, res) {
       const f = await load(String(p.id || ''));
       const s = f && shape(f, v);
       return s ? res.json({ success: true, form: s }) : fail(res, 'Not found', 404);
+    }
+    if (name.startsWith('jf_test_')) {
+      if (!v.admin) return fail(res, 'Only an administrator can use the test environment.', 403);
+      if (name === 'jf_test_list') return res.json({ success: true, forms: (await everyone()).filter((f) => f.test).map(summary).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))) });
+      if (name === 'jf_test_clear') {
+        const r = await run("DELETE FROM entities WHERE type='JoiningForm' AND data::jsonb->>'test'='true'");
+        return res.json({ success: true, removed: r?.rowCount ?? 0 });
+      }
+      if (name === 'jf_test_send') {
+        const kinds = ['enrollment', 'prejoining'].filter((k) => (p.kinds || ['enrollment', 'prejoining']).includes(k));
+        if (!kinds.length) return fail(res, 'Choose at least one form.');
+        const name_ = String(p.candidate_name || '').trim().slice(0, 100) || 'Test Candidate';
+        const cand = { full_name: name_, phone: String(p.phone || '').slice(0, 20), designation: String(p.designation || 'Test Executive').slice(0, 100), department: String(p.department || 'Test Department').slice(0, 100), joining_date: /^\d{4}-\d{2}-\d{2}$/.test(p.joining_date || '') ? p.joining_date : '' };
+        const out = {};
+        for (const k of kinds) {
+          let who;
+          if (k === 'enrollment') who = { email: String(p.candidate_email || '').trim(), name: name_ };
+          else { const m = await one('SELECT id, email, full_name FROM users WHERE id=$1 AND disabled_at IS NULL', [String(p.manager_user_id || '')]); who = m ? { email: String(p.manager_email || '').trim() || m.email, name: m.full_name, user_id: m.id } : { email: String(p.manager_email || '').trim(), name: 'Reporting manager' }; }
+          if (!validEmail(who.email)) { out[k] = `Enter a valid ${k === 'enrollment' ? 'candidate' : 'manager'} e-mail address.`; continue; }
+          const f = await createForm(k, cand, who, true);
+          f.created_by = cu.id;
+          try { await sendFormMail(f); f.mails.push({ at: nowIso(), to: f.recipient_email, ok: true }); out[k] = `sent to ${f.recipient_email}`; }
+          catch (e) { f.mails.push({ at: nowIso(), to: f.recipient_email, ok: false, error: e.message }); out[k] = `not sent: ${e.message}`; }
+          await save(f);
+          if (k === 'prejoining' && who.user_id) await notify(who.user_id, { title: '[TEST] Pre-joining arrangements needed', message: `Test form for ${name_}.`, link: `/joining-form/${f.token}` });
+        }
+        return res.json({ success: true, results: out });
+      }
+      return fail(res, `Unknown function ${name}`, 404);
     }
     if (!(v.hr || v.recruiter)) return fail(res, 'Only HR, admin or recruiters can do this.', 403);
     if (name === 'jf_resend') {

@@ -126,7 +126,7 @@ export default function JoiningArrangements() {
         {rows.map((f) => (
           <button key={f.id} onClick={() => setOpen(f.id)} className="text-left rounded-xl border bg-white p-3.5 hover:border-amber-400 transition flex items-center gap-3">
             <div className="flex-1 min-w-0">
-              <div className="font-semibold truncate">{f.candidate_name}</div>
+              <div className="font-semibold truncate">{f.candidate_name}{f.test && <Badge className="ml-2 bg-amber-200 text-amber-900">TEST</Badge>}</div>
               <div className="text-xs text-gray-500 truncate">{[f.designation, f.department].filter(Boolean).join(' · ')}{f.joining_date ? ` · joins ${fmt(f.joining_date)}` : ''}</div>
               {showTabs && <div className="text-xs text-gray-400 truncate">Sent to {f.recipient_name || f.recipient_email}</div>}
             </div>
