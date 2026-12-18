@@ -19,6 +19,7 @@
 import { isRuledOd } from '../utils/odRules.js';
 import express from 'express';
 import { one, all, run } from '../db.js';
+import { isManualCheckInOnly, ARRIVAL_WINDOW_MS } from '../utils/manualCheckIn.js';
 import { v4 as uuidv4 } from 'uuid';
 import { keyedLock } from '../utils/keyedLock.js';
 import { canContinuePreviousDay } from '../utils/attendanceRules.js';
@@ -812,7 +813,9 @@ async function processRecordUnlocked(record, held) {
   const data = JSON.parse(row.data);
   // A HALF-day leave day still takes real punches (the employee works the other
   // half) — only a full-day leave / regularised / admin-marked day is frozen.
-  if (data.regularised || data.admin_marked || (data.leave_id && !data.leave_half_day) || data.status === 'leave') {
+  // An admin who only corrected the CHECK-IN by hand has not set the whole day: the machine's later punches still complete it.
+  const manualInOnly = isManualCheckInOnly(data);
+  if (data.regularised || (data.admin_marked && !manualInOnly) || (data.leave_id && !data.leave_half_day) || data.status === 'leave') {
     await stashBiometricPunch(row.id, data, newPunch);
     return { ok: true, punch_id: punchId, sync_status: 'synced', duplicate: !!existingLog, log_stored: logStored, attendance_updated: false, attendance_id: row.id, action: 'skipped_regularised' };
   }
@@ -826,6 +829,11 @@ async function processRecordUnlocked(record, held) {
 
   // Merge new punch into the existing raw_punches list and rebuild sessions
   const existingPunches = data.raw_punches || [];
+  // the first machine punch close to the admin's check-in is the arrival tap that check-in replaced: kept on the record, not applied
+  if (manualInOnly && existingPunches.length === 1 && Math.abs(new Date(punchIso).getTime() - new Date(String(existingPunches[0].time).replace(' ', 'T')).getTime()) <= ARRIVAL_WINDOW_MS) {
+    await stashBiometricPunch(row.id, data, newPunch);
+    return { ok: true, punch_id: punchId, sync_status: 'synced', duplicate: !!existingLog, log_stored: logStored, attendance_updated: false, attendance_id: row.id, action: 'skipped_arrival_tap_of_manual_checkin' };
+  }
   // Also migrate old punch_sessions format (time/type) if raw_punches not yet present
   if (!existingPunches.length && Array.isArray(data.punch_sessions)) {
     const oldFmt = data.punch_sessions.filter(s => s.time); // old format has .time
@@ -900,6 +908,7 @@ async function processRecordUnlocked(record, held) {
     check_in_source: (inChanged || !data.check_in_source) ? 'biometric' : data.check_in_source,
     check_out_source: (outChanged || !data.check_out_source) ? 'biometric' : data.check_out_source,
     ...sd, ...statusResult,
+    ...(manualInOnly && sd.check_out_time && !sd.is_in_progress ? { auto_closed_no_checkout: false } : {}),
   };
 
   await run(

@@ -13,6 +13,7 @@
 // Each log is then stamped (applied_to / applied_at, user_id, off_role=false) so "unprocessed" is a definite, countable thing.
 // Idempotent: a second run finds nothing to do. Punches within 60 s of an already recorded one are double taps (the same
 // rule buildSessions applies) and count as applied.
+import { isManualCheckInOnly, mergeManualCheckIn } from './manualCheckIn.js';
 import { v4 as uuidv4 } from 'uuid';
 import { canContinuePreviousDay } from './attendanceRules.js';
 import { isRuledOd } from './odRules.js';
@@ -36,7 +37,7 @@ function recordedTimes(d) {
 }
 const hasPunch = (d, t) => !!d && recordedTimes(d).some(x => Math.abs(x - t) < DUP_MS);
 
-const isFrozen = (d) => !!(d.regularised || d.admin_marked || d.status === 'leave' || (d.leave_id && !d.leave_half_day) || d.gate_pass_half_day);
+const isFrozen = (d) => !isManualCheckInOnly(d) && !!(d.regularised || d.admin_marked || d.status === 'leave' || (d.leave_id && !d.leave_half_day) || d.gate_pass_half_day);
 const isHrSetStatus = (d) => /^imported from muster/i.test(String(d.notes || '')) || (!isRuledOd(d) && ['holiday', 'week_off', 'weekly_off', 'on_duty', 'work_from_home', 'on_leave'].includes(d.status));
 
 /**
@@ -141,7 +142,12 @@ export async function reconcileBiometricPunches({ from, to, codes, apply = false
 
         let existing = Array.isArray(d.raw_punches) ? [...d.raw_punches] : [];
         if (!existing.length && d.check_in_time) { existing.push({ time: d.check_in_time, device_direction: 'IN' }); if (d.check_out_time) existing.push({ time: d.check_out_time, device_direction: 'OUT' }); }
-        const merged = [];
+        let merged = [];
+        if (isManualCheckInOnly(d) && existing.length) {          // the admin's check-in is the arrival; the machine's later punches complete the day
+          const seen = [];
+          for (const pch of [...existing.slice(1), ...newPunches]) if (!seen.some(m => Math.abs(ms(m.time) - ms(pch.time)) < 1000)) seen.push(pch);
+          merged = mergeManualCheckIn(existing[0], seen);
+        } else
         for (const pch of [...existing, ...newPunches].sort((a, b) => String(a.time).localeCompare(String(b.time)))) if (!merged.some(m => Math.abs(ms(m.time) - ms(pch.time)) < 1000)) merged.push(pch);
         const sd = closeIfOver(merged);
         const res = applyDeclaredStatus(d, applyHalfDayLeaveStatus(d, sd, computeStatusFromSessions(sd, shift, halfHours)));
@@ -161,6 +167,7 @@ export async function reconcileBiometricPunches({ from, to, codes, apply = false
           stats.days_merged++;
           if (upd.status !== d.status) { stats.status_changes++; if (samples.status_changes.length < 25) samples.status_changes.push({ uid, date, from: d.status, to: upd.status }); }
         }
+        if (isManualCheckInOnly(d) && sd.check_out_time && !sd.is_in_progress) upd.auto_closed_no_checkout = false;
         slot.d = upd; slot.dirty = true;
         for (const p of list) stamp(p, slot.id);
       } catch (e) { stats.errors++; if (!samples.error) samples.error = `${uid} ${date}: ${e.message}`; }

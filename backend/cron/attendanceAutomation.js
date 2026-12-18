@@ -2,6 +2,7 @@
 // 1. Employees with no Attendance row at all on a completed working day → marked absent.
 // 2. Employees who checked in but never checked out before 2 AM the next day → marked absent.
 import { isRuledOd, OD_RULES_FROM, absentForNoCheckout } from '../utils/odRules.js';
+import { isManualCheckInOnly, mergeManualCheckIn } from '../utils/manualCheckIn.js';
 import { v4 as uuidv4 } from 'uuid';
 import { one, all, run } from '../db.js';
 import { buildSessions, applyDeclaredStatus, applyHalfDayLeaveStatus, computeStatusFromSessions, closeTrailingOpenSession, getHalfDayOverrideHours, isOvernightShift, shiftEndDateTime } from '../routes/attendancelog.js';
@@ -844,8 +845,7 @@ export async function healAttendanceFromLogs(days = 5) {
     // An admin who only corrected the CHECK-IN by hand (Manual Attendance editor) has
     // not overridden the whole day: biometric punches must still complete it. Anything
     // else the admin pinned (a status, a manual check-out, leave/WFH/OD) stays frozen.
-    const manualInOnly = !!d.admin_marked && d.check_in_source === 'manual' && d.check_out_source !== 'manual'
-      && !['leave', 'holiday', 'week_off', 'on_duty', 'work_from_home'].includes(d.status);
+    const manualInOnly = isManualCheckInOnly(d);
     if (d.regularised || (d.admin_marked && !manualInOnly) || d.status === 'leave' || (d.leave_id && !d.leave_half_day)) {
       // Frozen day: the summary stays as set, but every machine punch is still kept on the record.
       const kept = Array.isArray(d.biometric_punches) ? [...d.biometric_punches] : [];
@@ -874,7 +874,7 @@ export async function healAttendanceFromLogs(days = 5) {
       // alternate normally after it. Recomputed from the logs each run, so it stays correct.
       const bio = [...punches].sort((x, y) => String(x.time).localeCompare(String(y.time)));
       if (!bio.length) continue;
-      merged = [existing[0], ...bio.slice(1)];
+      merged = mergeManualCheckIn(existing[0], bio);
       const same = merged.length === existing.length && merged.every((m, i) => String(m.time) === String(existing[i].time));
       if (same) continue;
     } else {
@@ -904,6 +904,7 @@ export async function healAttendanceFromLogs(days = 5) {
       healed_from_logs_at: new Date().toISOString(),
     };
     if (sd.is_in_progress) upd.check_out_time = null;
+    if (manualInOnly && hasRealCheckout(upd)) upd.auto_closed_no_checkout = false;   // the day did get its check-out
     await run("UPDATE entities SET status=$1, data=$2, updated_at=NOW()::TEXT WHERE id=$3", [result.status, JSON.stringify(upd), row.id]);
     healed++;
   }
