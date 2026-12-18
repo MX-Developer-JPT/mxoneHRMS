@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
 import { one, all, run, q } from '../db.js';
 import { JWT_SECRET } from './auth.js';
 import { callAI, callAIMessages } from '../utils/ai.js';
-import { sendEmail, emailTemplates } from '../utils/email.js';
+import { sendEmail, emailTemplates, appDownloadBlock } from '../utils/email.js';
 import { rosterFor, afterExit, isLeaver, lastWorkingDay, joinedFrom } from '../utils/leavers.js';
 import { PROTECTED_FIELDS } from '../utils/confirmationRules.js';
 import { isRuledOd } from '../utils/odRules.js';
@@ -12653,6 +12653,7 @@ router.post('/:name', async (req, res) => {
       <p style="margin:0 0 12px;font-size:13px;">Please click the button below to review your offer, sign the background verification consent form, and formally accept the offer digitally.</p>
       <a href="${acceptLink}" style="display:inline-block;background:#ea580c;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;">Accept Offer Letter</a>
     </div>
+    ${appDownloadBlock()}
     <p style="font-size:13px;">Warm regards,<br/><strong>Human Resources</strong><br/>Maxvolt Energy Industries Limited</p>
     <div style="margin-top:20px;padding:10px 14px;background:#fef9f0;border:1px solid #fcd34d;border-radius:6px;font-size:11px;color:#92400e;">
       <strong>Important:</strong> Please do not reply to this email. This is an automated notification. To accept your offer, use the button above. For any queries, contact us at <a href="mailto:hr@maxvoltenergy.com" style="color:#ea580c;">hr@maxvoltenergy.com</a>
@@ -12734,9 +12735,9 @@ router.post('/:name', async (req, res) => {
       });
 
       await Offers.offerAudit(candidate_id, emailError ? 'send_failed' : 'sent', actor, { recipient_email: recipient, cc, offer_ref: offerRef, ...(internship ? { stipend_monthly: sal.stipend_monthly } : { annual_ctc: ctc }), ...(emailError ? { error: emailError } : {}), ...(overrideReason && cand.doc_collection_status !== 'verified' ? { override_reason: overrideReason } : {}) });
-      // the candidate's Employee Enrollment Form and the reporting manager's Pre-Joining Arrangements form follow the offer
-      let joiningForms = null;
-      if (!emailError) joiningForms = await (await import('./joiningForms.js')).issueForms({ ...offerData, id: candidate_id }, actor);
+      // Joining forms (enrollment + pre-joining) are never sent automatically: HR, admin or a recruiter sends them by hand
+      // from Joining Forms, and only once the candidate has accepted the offer.
+      const joiningForms = null;
       return res.json({ success: true, accept_link: acceptLink, offer_ref: offerRef, recipient_email: recipient, cc, email_error: emailError, joining_forms: joiningForms });
     }
 

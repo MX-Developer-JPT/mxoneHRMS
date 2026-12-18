@@ -288,7 +288,7 @@ function infoTable(rows) {
 
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.maxvolt.hr&pcampaignid=web_share';
 const APP_STORE_URL = 'https://apps.apple.com/us/app/maxvolt-one/id6798641114';
-function appDownloadBlock() {
+export function appDownloadBlock() {
   const btn = (href, label) => `<a href="${href}" style="background:#1a1f36;color:#ffffff;padding:11px 22px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px;display:inline-block;margin:4px">${label}</a>`;
   return `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:16px 18px;margin:22px 0;text-align:center">
     <p style="margin:0 0 10px;font-size:14px;color:#1e293b"><strong>Get the Maxvolt One app</strong><br><span style="font-size:13px;color:#64748b">Use the same login on your phone for attendance, leave, gate pass and more.</span></p>

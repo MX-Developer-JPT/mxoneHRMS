@@ -142,7 +142,7 @@ function SendDialog({ onClose, reload }) {
         <DialogHeader><DialogTitle>Send joining forms</DialogTitle></DialogHeader>
         {!list ? <div className="py-8 flex justify-center"><Loader2 className="animate-spin" /></div> : (
           <div className="space-y-3">
-            <p className="text-sm text-gray-500">Candidates with an offer letter who have not joined. The Enrollment Form goes to the candidate and the Pre-Joining Arrangements form to the reporting manager.</p>
+            <p className="text-sm text-gray-500">Candidates who have accepted their offer letter and have not joined. The Enrollment Form goes to the candidate and the Pre-Joining Arrangements form to the reporting manager.</p>
             <Input placeholder="Search candidate, department…" value={q} onChange={(e) => setQ(e.target.value)} />
             <div className="max-h-56 overflow-y-auto grid gap-1.5">
               {shown.length === 0 && <div className="text-sm text-gray-500 p-3">No candidate found.</div>}
@@ -222,7 +222,7 @@ export default function JoiningArrangements() {
           <p className="text-sm text-gray-500">
             {audience === 'it' ? 'What new joiners need from IT: system, e-mail ID — and everything else their manager filled in.'
               : audience === 'front_desk' ? 'New joiners who need visiting cards, an official phone or number, or a hotel booking.'
-              : 'The Employee Enrollment Form goes to the candidate and Pre-Joining Arrangements to the reporting manager as soon as an offer letter is sent.'}
+              : 'The Employee Enrollment Form goes to the candidate and Pre-Joining Arrangements to the reporting manager. HR, admin or a recruiter sends them by hand, only after the candidate accepts the offer.'}
           </p>
         </div>
         <div className="flex gap-2 flex-wrap justify-end">
@@ -242,7 +242,7 @@ export default function JoiningArrangements() {
         </div>
       )}
 
-      {rows.length === 0 && <div className="rounded-xl border bg-white p-10 text-center text-gray-500 text-sm">{audience === 'front_desk' ? 'No joiner needs anything from the Front Desk right now.' : 'Nothing here yet. Forms appear when an offer letter is sent.'}</div>}
+      {rows.length === 0 && <div className="rounded-xl border bg-white p-10 text-center text-gray-500 text-sm">{audience === 'front_desk' ? 'No joiner needs anything from the Front Desk right now.' : 'Nothing here yet. Forms appear once HR or a recruiter sends them to a candidate who has accepted the offer.'}</div>}
 
       <div className="grid gap-2">
         {rows.map((f) => (

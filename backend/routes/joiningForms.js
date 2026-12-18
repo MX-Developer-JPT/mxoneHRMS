@@ -302,7 +302,7 @@ export async function handleJoiningForms(name, p, cu, res) {
     if (name === 'jf_list') {
       const rows = (await everyone()).map((f) => shape(f, v)).filter(Boolean);
       rows.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
-      return res.json({ success: true, forms: rows.map(({ answers, definition, ...s }) => s), can_manage: v.hr || v.recruiter, can_configure: v.hr, can_send: v.hr, audience: v.hr ? 'hr' : v.recruiter ? 'recruiter' : v.it ? 'it' : 'front_desk' });
+      return res.json({ success: true, forms: rows.map(({ answers, definition, ...s }) => s), can_manage: v.hr || v.recruiter, can_configure: v.hr, can_send: v.hr || v.recruiter, audience: v.hr ? 'hr' : v.recruiter ? 'recruiter' : v.it ? 'it' : 'front_desk' });
     }
     if (name === 'jf_get') {
       const f = await load(String(p.id || ''));
@@ -349,29 +349,29 @@ export async function handleJoiningForms(name, p, cu, res) {
       return res.json({ success: true, form: summary(f) });
     }
     if (name === 'jf_people') {
-      if (!v.hr) return fail(res, 'Only HR or admin can send these forms.', 403);
+      if (!(v.hr || v.recruiter)) return fail(res, 'Only HR or admin can send these forms.', 403);
       const emps = (await all("SELECT data FROM entities WHERE type='Employee'")).map((r) => jparse(r.data)).filter((d) => d?.user_id && d.status !== 'left' && d.status !== 'inactive');
       const users = new Map((await all('SELECT id, email FROM users WHERE disabled_at IS NULL')).map((u) => [u.id, u]));
       return res.json({ success: true, people: emps.filter((d) => users.has(d.user_id)).map((d) => ({ user_id: d.user_id, name: d.display_name || '', department: d.department || '', designation: d.designation || '', email: users.get(d.user_id).email })).sort((a, b) => a.name.localeCompare(b.name)) });
     }
     if (name === 'jf_candidates') {
-      if (!v.hr) return fail(res, 'Only HR or admin can send these forms.', 403);
+      if (!(v.hr || v.recruiter)) return fail(res, 'Only HR, admin or recruiters can send these forms.', 403);
       const forms = (await everyone()).filter((f) => !f.test);
       const out = [];
       for (const r of await all("SELECT id, data FROM entities WHERE type='Candidate'")) {
-        const c = jparse(r.data); if (!c?.offer_status || ['joined', 'rejected', 'declined'].includes(c.status) || c.offer_status === 'declined') continue;
+        const c = jparse(r.data); if (c?.offer_status !== 'accepted' || ['joined', 'rejected', 'declined'].includes(c.status)) continue;
         const mine = forms.filter((f) => f.candidate_id === r.id), mgr = await managerOf({ ...c, id: r.id });
         out.push({ id: r.id, name: c.full_name || c.name, designation: c.designation || c.position_applied || '', department: c.department || '', joining_date: c.joining_date || '', email: c.offer_recipient_email || c.email || '', manager_name: mgr?.name || c.reporting_to || '', manager_email: mgr?.email || '', enrollment: mine.find((f) => f.kind === 'enrollment')?.status || null, prejoining: mine.find((f) => f.kind === 'prejoining')?.status || null });
       }
       out.sort((a, b) => String(a.joining_date || '9999').localeCompare(String(b.joining_date || '9999')));
       return res.json({ success: true, candidates: out });
     }
-    if (name === 'jf_send') {      // HR / admin sends (or sends again) either form for a candidate who has an offer
-      if (!v.hr) return fail(res, 'Only HR or admin can send these forms.', 403);
+    if (name === 'jf_send') {      // HR / admin / recruiter sends (or sends again) either form, only for a candidate who has accepted the offer
+      if (!(v.hr || v.recruiter)) return fail(res, 'Only HR, admin or recruiters can send these forms.', 403);
       const c = await one("SELECT id, data FROM entities WHERE type='Candidate' AND id=$1", [String(p.candidate_id || '')]);
       if (!c) return fail(res, 'Candidate not found', 404);
       const cand = { ...JSON.parse(c.data), id: c.id };
-      if (!cand.offer_status) return fail(res, 'No offer letter has been sent to this candidate yet.');
+      if (cand.offer_status !== 'accepted') return fail(res, 'Joining forms can be sent only after the candidate has accepted the offer letter.');
       const kinds = J.KINDS.filter((k) => (p.kinds || J.KINDS).includes(k));
       if (!kinds.length) return fail(res, 'Choose at least one form.');
       const have = (await everyone()).filter((f) => f.candidate_id === c.id && !f.test);
@@ -412,7 +412,7 @@ export async function handleJoiningForms(name, p, cu, res) {
       const c = await one("SELECT id, data FROM entities WHERE type='Candidate' AND id=$1", [String(p.candidate_id || '')]);
       if (!c) return fail(res, 'Candidate not found', 404);
       const cand = { ...JSON.parse(c.data), id: c.id };
-      if (!cand.offer_status) return fail(res, 'No offer letter has been sent to this candidate yet.');
+      if (cand.offer_status !== 'accepted') return fail(res, 'Joining forms can be sent only after the candidate has accepted the offer letter.');
       return res.json({ success: true, ...(await issueForms(cand, { id: cu.id })) });
     }
     if (name === 'jf_config_get') return res.json({ success: true, config: await loadConfig(), it_people: (await itPeople()).map((u) => ({ name: u.full_name, email: u.email })) });
