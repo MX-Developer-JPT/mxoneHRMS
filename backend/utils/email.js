@@ -286,6 +286,17 @@ function infoTable(rows) {
   return `<table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin:20px 0">${cells}</table>`;
 }
 
+const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.maxvolt.hr&pcampaignid=web_share';
+const APP_STORE_URL = 'https://apps.apple.com/us/app/maxvolt-one/id6798641114';
+function appDownloadBlock() {
+  const btn = (href, label) => `<a href="${href}" style="background:#1a1f36;color:#ffffff;padding:11px 22px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px;display:inline-block;margin:4px">${label}</a>`;
+  return `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:16px 18px;margin:22px 0;text-align:center">
+    <p style="margin:0 0 10px;font-size:14px;color:#1e293b"><strong>Get the Maxvolt One app</strong><br><span style="font-size:13px;color:#64748b">Use the same login on your phone for attendance, leave, gate pass and more.</span></p>
+    ${btn(PLAY_STORE_URL, 'Android — Google Play')}${btn(APP_STORE_URL, 'iPhone — App Store')}
+  </div>`;
+}
+const APP_DOWNLOAD_TEXT = `\nGet the Maxvolt One app — Android: ${PLAY_STORE_URL}\niPhone: ${APP_STORE_URL}`;
+
 function wrap(header, body, footer) {
   return `<!DOCTYPE html><html><body style="margin:0;padding:20px;background:#f1f5f9">
 <div style="font-family:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;max-width:600px;margin:0 auto;border-radius:12px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08)">
@@ -481,10 +492,11 @@ export const emailTemplates = {
         <p><strong>Keep these ready:</strong> Aadhaar card (front and back), PAN card, a passport-size photo, a cancelled cheque or bank passbook page, education certificates / marksheets, and — if you have worked before — your experience / relieving letters.</p>
         <p style="font-size:13px;color:#64748b">This link works once and expires in <strong>${expiryDays} days</strong>. You will get access to the app as soon as you submit everything. If it expires, ask HR to send a new one.</p>
         <p style="font-size:11px;color:#94a3b8;word-break:break-all">Or copy this link: ${link}</p>
+        ${appDownloadBlock()}
       `),
       emailFooter()
     ),
-    text: `Welcome to Maxvolt Energy! Complete your onboarding here: ${link}\nLogin ID: ${loginEmail}\nThe link works once and expires in ${expiryDays} days.`,
+    text: `Welcome to Maxvolt Energy! Complete your onboarding here: ${link}\nLogin ID: ${loginEmail}\nThe link works once and expires in ${expiryDays} days.${APP_DOWNLOAD_TEXT}`,
   }),
 
   documentReuploadEmail: ({ name, documentName, reason, link }) => ({
@@ -520,10 +532,11 @@ export const emailTemplates = {
         <div style="background:#f0fdf4;border-left:4px solid #16a34a;padding:14px 18px;border-radius:0 8px 8px 0;margin:20px 0;font-size:14px;color:#166534">
           <strong>Welcome to the family!</strong> We're excited to have you on board.
         </div>
+        ${appDownloadBlock()}
       `),
       emailFooter()
     ),
-    text: `Dear ${name}, your onboarding has been approved. Welcome to Maxvolt Energy!`,
+    text: `Dear ${name}, your onboarding has been approved. Welcome to Maxvolt Energy!${APP_DOWNLOAD_TEXT}`,
   }),
 
   onboardingRejectedEmail: ({ name, reason }) => ({
