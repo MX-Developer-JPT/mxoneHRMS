@@ -302,8 +302,38 @@ function JobDetailPage({ jobId, onBack }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [resumeFile, setResumeFile] = useState(null);
+  const [reading, setReading] = useState(false);
+  const [cvNote, setCvNote] = useState(null);          // { ok, filled, warning, error }
+  const [autoFilled, setAutoFilled] = useState({});    // what the CV filled in, so a later CV never overwrites what the applicant typed
   const [form, setForm] = useState(EMPTY_FORM);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+
+  // The CV is read the moment it is chosen and fills the form. Only empty fields — or ones an earlier CV filled and the applicant has not touched — are written.
+  const QUAL = { '10th': '10th', '12th': '12th', diploma: 'Diploma', bachelors: "Bachelor's degree", masters: "Master's degree", phd: 'PhD', other: 'Other' };
+  const readCv = async (file) => {
+    setResumeFile(file || null); setCvNote(null);
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) { setCvNote({ ok: false, error: 'That file is larger than 8 MB. Please upload a smaller PDF or DOCX.' }); return; }
+    setReading(true);
+    try {
+      const fd = new FormData(); fd.append('file', file);
+      const res = await fetch('/api/careers/read-cv', { method: 'POST', body: fd });
+      const d = await res.json().catch(() => ({}));
+      if (!d.success) { setCvNote({ ok: false, error: d.error || 'This CV could not be read. Please fill the form by hand.' }); return; }
+      const next = { ...form }; const marks = { ...autoFilled }; let filled = 0;
+      for (const [k, v] of Object.entries(d.fields || {})) {
+        let val = String(v ?? '').trim();
+        if (k === 'highest_qualification') val = QUAL[val] || val;
+        if (!val || !(k in form)) continue;
+        if (form[k] === '' || form[k] === autoFilled[k]) { next[k] = val; marks[k] = val; filled++; }
+      }
+      setForm(next); setAutoFilled(marks);
+      setCvNote({ ok: true, filled, warning: d.warning || '' });
+    } catch {
+      setCvNote({ ok: false, error: 'This CV could not be read right now. You can fill the form by hand.' });
+    } finally { setReading(false); }
+  };
+  const af = (k) => (autoFilled[k] && autoFilled[k] === form[k] ? 'bg-amber-50 border-amber-300' : '');
 
   useEffect(() => {
     (async () => {
@@ -317,6 +347,7 @@ function JobDetailPage({ jobId, onBack }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!resumeFile) { toast.error('Please upload your CV'); return; }
     if (!form.full_name || !form.email || !form.phone) {
       toast.error('Name, email and phone are required');
       return;
@@ -498,25 +529,40 @@ function JobDetailPage({ jobId, onBack }) {
         <CardContent className="p-6">
           <h2 className="text-lg font-bold text-gray-900 mb-6">Apply for This Position</h2>
           <form onSubmit={handleSubmit} className="space-y-5">
+            {/* CV first: reading it fills the rest of the form */}
+            <div className="rounded-xl border-2 border-dashed border-orange-300 bg-orange-50/40 p-4">
+              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Step 1 · Upload your CV *</p>
+              <label className="flex items-center gap-3 cursor-pointer rounded-lg bg-white border px-4 py-3 text-sm text-gray-700 hover:bg-gray-50">
+                {reading ? <Loader2 className="w-5 h-5 animate-spin text-orange-500" /> : resumeFile ? <FileText className="w-5 h-5 text-orange-500" /> : <Upload className="w-5 h-5 text-gray-400" />}
+                <span className="flex-1 truncate">{reading ? 'Reading your CV…' : resumeFile ? resumeFile.name : 'Choose your CV (PDF or DOCX, up to 8 MB)'}</span>
+                {resumeFile && !reading && <span className="text-xs text-orange-600">Change</span>}
+                <input type="file" className="hidden" accept=".pdf,.docx,.doc,.txt,.rtf" onChange={e => { const input = e.target; readCv(input.files[0]).finally(() => { input.value = ''; }); }} />
+              </label>
+              {cvNote?.ok && (
+                <p className="flex items-start gap-1.5 text-sm text-green-700 mt-2"><Sparkles className="w-4 h-4 mt-0.5 shrink-0" />
+                  <span>{cvNote.filled > 0 ? `We read your CV and filled ${cvNote.filled} field${cvNote.filled === 1 ? '' : 's'} below (shaded). Please check each one and correct anything that is wrong.` : 'We read your CV, but your form already had everything it said. Please check the details below.'}{cvNote.warning ? ` ${cvNote.warning}` : ''}</span></p>
+              )}
+              {cvNote && !cvNote.ok && <p className="text-sm text-amber-700 mt-2">{cvNote.error}</p>}
+            </div>
             <div className="grid sm:grid-cols-2 gap-4">
-              <div><Label className="text-xs font-semibold">Full Name *</Label><Input className="mt-1" value={form.full_name} onChange={e => set('full_name', e.target.value)} required /></div>
-              <div><Label className="text-xs font-semibold">Email *</Label><Input className="mt-1" type="email" value={form.email} onChange={e => set('email', e.target.value)} required /></div>
-              <div><Label className="text-xs font-semibold">Phone *</Label><Input className="mt-1" value={form.phone} onChange={e => set('phone', e.target.value)} required /></div>
-              <div><Label className="text-xs font-semibold">Current City</Label><Input className="mt-1" value={form.current_city} onChange={e => set('current_city', e.target.value)} /></div>
-              <div><Label className="text-xs font-semibold">Experience (years)</Label><Input className="mt-1" type="number" min="0" value={form.experience_years} onChange={e => set('experience_years', e.target.value)} /></div>
-              <div><Label className="text-xs font-semibold">Highest Qualification</Label><Input className="mt-1" value={form.highest_qualification} onChange={e => set('highest_qualification', e.target.value)} /></div>
-              <div><Label className="text-xs font-semibold">Current Company</Label><Input className="mt-1" value={form.current_company} onChange={e => set('current_company', e.target.value)} /></div>
-              <div><Label className="text-xs font-semibold">Current Designation</Label><Input className="mt-1" value={form.current_designation} onChange={e => set('current_designation', e.target.value)} /></div>
-              <div><Label className="text-xs font-semibold">Current CTC (lakhs per annum)</Label><Input className="mt-1" type="number" inputMode="decimal" min="0" step="any" placeholder="e.g. 6 or 6.5" value={form.current_ctc} onChange={e => set('current_ctc', e.target.value)} />
+              <div><Label className="text-xs font-semibold">Full Name *</Label><Input className={`mt-1 ${af('full_name')}`} value={form.full_name} onChange={e => set('full_name', e.target.value)} required /></div>
+              <div><Label className="text-xs font-semibold">Email *</Label><Input className={`mt-1 ${af('email')}`} type="email" value={form.email} onChange={e => set('email', e.target.value)} required /></div>
+              <div><Label className="text-xs font-semibold">Phone *</Label><Input className={`mt-1 ${af('phone')}`} value={form.phone} onChange={e => set('phone', e.target.value)} required /></div>
+              <div><Label className="text-xs font-semibold">Current City</Label><Input className={`mt-1 ${af('current_city')}`} value={form.current_city} onChange={e => set('current_city', e.target.value)} /></div>
+              <div><Label className="text-xs font-semibold">Experience (years)</Label><Input className={`mt-1 ${af('experience_years')}`} type="number" min="0" value={form.experience_years} onChange={e => set('experience_years', e.target.value)} /></div>
+              <div><Label className="text-xs font-semibold">Highest Qualification</Label><Input className={`mt-1 ${af('highest_qualification')}`} value={form.highest_qualification} onChange={e => set('highest_qualification', e.target.value)} /></div>
+              <div><Label className="text-xs font-semibold">Current Company</Label><Input className={`mt-1 ${af('current_company')}`} value={form.current_company} onChange={e => set('current_company', e.target.value)} /></div>
+              <div><Label className="text-xs font-semibold">Current Designation</Label><Input className={`mt-1 ${af('current_designation')}`} value={form.current_designation} onChange={e => set('current_designation', e.target.value)} /></div>
+              <div><Label className="text-xs font-semibold">Current CTC (lakhs per annum)</Label><Input className={`mt-1 ${af('current_ctc')}`} type="number" inputMode="decimal" min="0" step="any" placeholder="e.g. 6 or 6.5" value={form.current_ctc} onChange={e => set('current_ctc', e.target.value)} />
                 <p className={`text-xs mt-1 ${ctcTooHigh(form.current_ctc) ? 'text-red-600' : 'text-gray-500'}`}>{ctcPreview(form.current_ctc) || 'Yearly salary in lakhs — 6 means ₹6,00,000'}</p></div>
-              <div><Label className="text-xs font-semibold">Expected CTC (lakhs per annum)</Label><Input className="mt-1" type="number" inputMode="decimal" min="0" step="any" placeholder="e.g. 8 or 8.5" value={form.expected_ctc} onChange={e => set('expected_ctc', e.target.value)} />
+              <div><Label className="text-xs font-semibold">Expected CTC (lakhs per annum)</Label><Input className={`mt-1 ${af('expected_ctc')}`} type="number" inputMode="decimal" min="0" step="any" placeholder="e.g. 8 or 8.5" value={form.expected_ctc} onChange={e => set('expected_ctc', e.target.value)} />
                 <p className={`text-xs mt-1 ${ctcTooHigh(form.expected_ctc) ? 'text-red-600' : 'text-gray-500'}`}>{ctcPreview(form.expected_ctc) || 'Yearly salary in lakhs — 8 means ₹8,00,000'}</p></div>
-              <div><Label className="text-xs font-semibold">Notice Period (days)</Label><Input className="mt-1" type="number" min="0" value={form.notice_period} onChange={e => set('notice_period', e.target.value)} /></div>
-              <div><Label className="text-xs font-semibold">Available From</Label><Input className="mt-1" type="date" value={form.available_from} onChange={e => set('available_from', e.target.value)} /></div>
+              <div><Label className="text-xs font-semibold">Notice Period (days)</Label><Input className={`mt-1 ${af('notice_period')}`} type="number" min="0" value={form.notice_period} onChange={e => set('notice_period', e.target.value)} /></div>
+              <div><Label className="text-xs font-semibold">Available From</Label><Input className={`mt-1 ${af('available_from')}`} type="date" value={form.available_from} onChange={e => set('available_from', e.target.value)} /></div>
             </div>
 
-            <div><Label className="text-xs font-semibold">Key Skills (comma-separated)</Label><Input className="mt-1" value={form.key_skills} onChange={e => set('key_skills', e.target.value)} placeholder="e.g. Python, Project Management, Electrical" /></div>
-            <div><Label className="text-xs font-semibold">LinkedIn Profile URL</Label><Input className="mt-1" type="url" value={form.linkedin_url} onChange={e => set('linkedin_url', e.target.value)} /></div>
+            <div><Label className="text-xs font-semibold">Key Skills (comma-separated)</Label><Input className={`mt-1 ${af('key_skills')}`} value={form.key_skills} onChange={e => set('key_skills', e.target.value)} placeholder="e.g. Python, Project Management, Electrical" /></div>
+            <div><Label className="text-xs font-semibold">LinkedIn Profile URL</Label><Input className={`mt-1 ${af('linkedin_url')}`} type="url" value={form.linkedin_url} onChange={e => set('linkedin_url', e.target.value)} /></div>
             <div>
               <Label className="text-xs font-semibold">How did you hear about us?</Label>
               <Select value={form.source} onValueChange={v => set('source', v)}>
@@ -535,25 +581,6 @@ function JobDetailPage({ jobId, onBack }) {
               <Label className="text-xs font-semibold">Cover Letter / Why do you want to join?</Label>
               <Textarea className="mt-1" rows={4} value={form.cover_letter} onChange={e => set('cover_letter', e.target.value)} placeholder="Tell us why you're a great fit for this role..." />
             </div>
-            <div>
-              <Label className="text-xs font-semibold">Upload CV / Resume *</Label>
-              <div className="mt-1 border-2 border-dashed border-gray-200 rounded-lg p-4 text-center hover:border-orange-300 transition-colors">
-                <input type="file" id="resume-upload" className="hidden" accept=".pdf,.doc,.docx"
-                  onChange={e => setResumeFile(e.target.files?.[0] || null)} />
-                <label htmlFor="resume-upload" className="cursor-pointer">
-                  <Upload className="w-6 h-6 text-gray-400 mx-auto mb-2" />
-                  {resumeFile ? (
-                    <p className="text-sm text-green-600 font-medium">{resumeFile.name}</p>
-                  ) : (
-                    <>
-                      <p className="text-sm text-gray-500">Click to upload or drag and drop</p>
-                      <p className="text-xs text-gray-400">PDF, DOC, DOCX (max 5MB)</p>
-                    </>
-                  )}
-                </label>
-              </div>
-            </div>
-
             <div className="flex gap-3 pt-2">
               <Button type="submit" disabled={submitting} className="flex-1 bg-primary hover:bg-primary/90">
                 {submitting ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Submitting...</> : 'Submit Application'}
