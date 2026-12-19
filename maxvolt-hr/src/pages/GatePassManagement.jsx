@@ -12,6 +12,7 @@ import { safeDate } from '@/lib/dateUtils';
 import { requestedAt } from '@/components/gatepass/GatePassTimeline';
 import { toast } from 'sonner';
 
+import useAutoRefresh from '@/lib/useAutoRefresh';
 const STATUS_LABELS = {
   pending_approval: 'Pending Approval', approved: 'Approved', rejected: 'Rejected', departed: 'Out / In Transit',
   returned: 'Returned', completed: 'Completed', auto_closed: 'Auto-Closed', cancelled: 'Cancelled',
@@ -52,6 +53,7 @@ export default function GatePassManagement() {
   useEffect(() => {
     loadData();
   }, []);
+  useAutoRefresh(() => loadData(), '/GatePassManagement');
 
   const loadData = async () => {
     const [me, allPasses, allUsers, allEmployees] = await Promise.all([

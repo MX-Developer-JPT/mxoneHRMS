@@ -21,6 +21,7 @@ import ExitDocuments from '../components/exit/ExitDocuments';
 import SignaturePad from '@/components/SignaturePad';
 import { deriveOverallExitStatus, OVERALL_STATUS_COLORS } from '@/lib/exitStatus';
 
+import useAutoRefresh from '@/lib/useAutoRefresh';
 const STATUS_STEPS = [
   { status: 'submitted',        label: 'Submitted',      desc: 'Awaiting manager approval' },
   { status: 'manager_approved', label: 'Mgr Approved',   desc: 'Awaiting HR review' },
@@ -97,6 +98,8 @@ export default function MyExit() {
 
   useEffect(() => { loadData(); }, []);
 
+
+  useAutoRefresh(() => loadData(), '/MyExit');
   const loadData = async () => {
     try {
       const me = await base44.auth.me();

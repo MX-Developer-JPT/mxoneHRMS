@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import VisitorQRCode from '@/components/visitor/VisitorQRCode';
 
+import useAutoRefresh from '@/lib/useAutoRefresh';
 const STATUS_COLORS = {
   pending_approval: 'bg-yellow-100 text-yellow-800',
   approved: 'bg-blue-100 text-blue-800',
@@ -58,8 +59,10 @@ export default function MyVisitors() {
 
   useEffect(() => { loadData(); }, []);
 
-  const loadData = async () => {
-    setLoading(true);
+
+  useAutoRefresh(() => loadData(true), '/MyVisitors');
+  const loadData = async (silent) => {
+    if (silent !== true) setLoading(true);
     try {
       const [me, emps, locs, res] = await Promise.all([
         base44.auth.me(),

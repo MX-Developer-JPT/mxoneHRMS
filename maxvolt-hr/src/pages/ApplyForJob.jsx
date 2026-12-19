@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ctcToRupees, ctcPreview, ctcTooHigh } from '@/lib/ctc';
 import { Badge } from "@/components/ui/badge";
 import { toast } from 'sonner';
-import { Briefcase, MapPin, Clock, CheckCircle2, Upload, Loader2 } from 'lucide-react';
+import { Briefcase, MapPin, Clock, CheckCircle2, Upload, Loader2, FileText, Sparkles } from 'lucide-react';
 
 export default function ApplyForJob() {
   const urlParams = new URLSearchParams(window.location.search);
@@ -23,6 +23,9 @@ export default function ApplyForJob() {
   const [aiDescription, setAiDescription] = useState('');
   const [resumeFile, setResumeFile] = useState(null);
   const [aiConsent, setAiConsent] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [cvNote, setCvNote] = useState(null);          // { ok, filled, warning, error }
+  const [autoFilled, setAutoFilled] = useState({});    // what the CV filled in, so a later CV never overwrites what the applicant typed
   const [form, setForm] = useState({
     full_name: '',
     email: '',
@@ -66,12 +69,40 @@ export default function ApplyForJob() {
 
 
 
+  // The careers page reads the CV the moment it is chosen and fills the form. Only fields that are empty — or that an earlier CV filled
+  // and the applicant has not touched — are written, so nothing the applicant typed is ever replaced.
+  const readCv = async (file) => {
+    setResumeFile(file || null); setCvNote(null);
+    if (!file) return;     // (the input is cleared only after the read, so the same file can be chosen again)
+    if (file.size > 8 * 1024 * 1024) { setCvNote({ ok: false, error: 'That file is larger than 8 MB. Please upload a smaller PDF or DOCX.' }); return; }
+    setReading(true);
+    try {
+      const fd = new FormData(); fd.append('file', file);
+      const res = await fetch('/api/careers/read-cv', { method: 'POST', body: fd });
+      const d = await res.json().catch(() => ({}));
+      if (!d.success) { setCvNote({ ok: false, error: d.error || 'This CV could not be read. Please fill the form by hand.' }); return; }
+      const next = { ...form }; const marks = { ...autoFilled }; const filled = [];
+      for (const [k, v] of Object.entries(d.fields || {})) {
+        const val = String(v ?? '').trim();
+        if (!val || !(k in form)) continue;
+        if (form[k] === '' || form[k] === autoFilled[k]) { next[k] = val; marks[k] = val; filled.push(k); }
+      }
+      setForm(next); setAutoFilled(marks);
+      setCvNote({ ok: true, filled: filled.length, warning: d.warning || '' });
+    } catch {
+      setCvNote({ ok: false, error: 'This CV could not be read right now. You can fill the form by hand.' });
+    } finally { setReading(false); }
+  };
+  // a field the CV filled and the applicant has not changed is tinted, so it is easy to check
+  const af = (k) => (autoFilled[k] && autoFilled[k] === form[k] ? 'bg-amber-50 border-amber-300' : '');
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.full_name || !form.email || !form.phone) {
       toast.error('Please fill in all required fields');
       return;
     }
+    if (!resumeFile) { toast.error('Please upload your CV'); return; }
     setSubmitting(true);
     try {
       let resume_url = '';
@@ -129,11 +160,12 @@ export default function ApplyForJob() {
       // normally — HR can read it directly, or trigger AI parsing later
       // themselves (gated on their own AI consent) from the candidate's
       // record.
-      if (resume_url && submitRes.data?.candidate_id && aiConsent) {
+      if (resume_url && submitRes.data?.candidate_id) {
         base44.functions.invoke('parseResume', {
           candidate_id: submitRes.data.candidate_id,
           resume_url,
-          auto_triggered: true
+          auto_triggered: true,
+          ai_consent: aiConsent
         }).catch(e => console.warn('Auto-parse failed silently:', e));
       }
 
@@ -250,25 +282,52 @@ export default function ApplyForJob() {
           <CardContent className="p-6">
             <h3 className="text-lg font-semibold text-gray-900 mb-5">Your Application</h3>
             <form onSubmit={handleSubmit} className="space-y-6">
+              {/* CV first: reading it fills the rest of the form */}
+              <div className="rounded-xl border-2 border-dashed border-orange-300 bg-orange-50/40 p-4">
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Step 1 · Upload your CV *</p>
+                <label className="flex items-center gap-3 cursor-pointer rounded-lg bg-white border px-4 py-3 text-sm text-gray-700 hover:bg-gray-50">
+                  {reading ? <Loader2 className="w-5 h-5 animate-spin text-orange-500" /> : resumeFile ? <FileText className="w-5 h-5 text-orange-500" /> : <Upload className="w-5 h-5 text-gray-400" />}
+                  <span className="flex-1 truncate">{reading ? 'Reading your CV…' : resumeFile ? resumeFile.name : 'Choose your CV (PDF or DOCX, up to 8 MB)'}</span>
+                  {resumeFile && !reading && <span className="text-xs text-orange-600">Change</span>}
+                  <input type="file" className="hidden" accept=".pdf,.docx,.doc,.txt,.rtf" onChange={e => { const input = e.target; readCv(input.files[0]).finally(() => { input.value = ''; }); }} />
+                </label>
+                {cvNote?.ok && (
+                  <p className="flex items-start gap-1.5 text-sm text-green-700 mt-2"><Sparkles className="w-4 h-4 mt-0.5 shrink-0" />
+                    <span>{cvNote.filled > 0 ? `We read your CV and filled ${cvNote.filled} field${cvNote.filled === 1 ? '' : 's'} below (shaded). Please check each one and correct anything that is wrong.` : 'We read your CV, but your form already had everything it said. Please check the details below.'}{cvNote.warning ? ` ${cvNote.warning}` : ''}</span></p>
+                )}
+                {cvNote && !cvNote.ok && <p className="text-sm text-amber-700 mt-2">{cvNote.error}</p>}
+                {resumeFile && (
+                  <label className="flex items-start gap-2 mt-3 text-xs text-gray-500 cursor-pointer">
+                    <input type="checkbox" checked={aiConsent} onChange={e => setAiConsent(e.target.checked)} className="mt-0.5 rounded" />
+                    <span>
+                      Optional: I also consent to my resume being processed by <strong>Groq</strong>, a third-party AI
+                      service, to help assess my application (extracting skills, experience, and
+                      education). Reading your CV to fill this form does not use any AI service, and leaving this unchecked
+                      does not affect your application.
+                    </span>
+                  </label>
+                )}
+              </div>
+
               {/* Personal Details */}
               <div>
                 <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Personal Details</p>
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
                     <Label>Full Name *</Label>
-                    <Input value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} required placeholder="John Doe" />
+                    <Input value={form.full_name} className={af('full_name')} onChange={e => setForm({ ...form, full_name: e.target.value })} required placeholder="John Doe" />
                   </div>
                   <div>
                     <Label>Email Address *</Label>
-                    <Input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} required placeholder="john@example.com" />
+                    <Input type="email" value={form.email} className={af('email')} onChange={e => setForm({ ...form, email: e.target.value })} required placeholder="john@example.com" />
                   </div>
                   <div>
                     <Label>Phone Number *</Label>
-                    <Input value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} required placeholder="+91 9XXXXXXXXX" />
+                    <Input value={form.phone} className={af('phone')} onChange={e => setForm({ ...form, phone: e.target.value })} required placeholder="+91 9XXXXXXXXX" />
                   </div>
                   <div>
                     <Label>Current City</Label>
-                    <Input value={form.current_city} onChange={e => setForm({ ...form, current_city: e.target.value })} placeholder="e.g., Delhi" />
+                    <Input value={form.current_city} className={af('current_city')} onChange={e => setForm({ ...form, current_city: e.target.value })} placeholder="e.g., Delhi" />
                   </div>
                 </div>
               </div>
@@ -279,12 +338,12 @@ export default function ApplyForJob() {
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
                     <Label>Years of Experience</Label>
-                    <Input type="number" min="0" step="0.5" value={form.experience_years} onChange={e => setForm({ ...form, experience_years: e.target.value })} placeholder="e.g., 3" />
+                    <Input type="number" min="0" step="0.5" value={form.experience_years} className={af('experience_years')} onChange={e => setForm({ ...form, experience_years: e.target.value })} placeholder="e.g., 3" />
                   </div>
                   <div>
                     <Label>Highest Qualification</Label>
                     <Select value={form.highest_qualification} onValueChange={v => setForm({ ...form, highest_qualification: v })}>
-                      <SelectTrigger><SelectValue placeholder="Select qualification" /></SelectTrigger>
+                      <SelectTrigger className={af('highest_qualification')}><SelectValue placeholder="Select qualification" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="10th">10th / SSC</SelectItem>
                         <SelectItem value="12th">12th / HSC</SelectItem>
@@ -298,19 +357,19 @@ export default function ApplyForJob() {
                   </div>
                   <div>
                     <Label>Current Company</Label>
-                    <Input value={form.current_company} onChange={e => setForm({ ...form, current_company: e.target.value })} placeholder="Current employer" />
+                    <Input value={form.current_company} className={af('current_company')} onChange={e => setForm({ ...form, current_company: e.target.value })} placeholder="Current employer" />
                   </div>
                   <div>
                     <Label>Current Designation</Label>
-                    <Input value={form.current_designation} onChange={e => setForm({ ...form, current_designation: e.target.value })} placeholder="e.g., Senior Engineer" />
+                    <Input value={form.current_designation} className={af('current_designation')} onChange={e => setForm({ ...form, current_designation: e.target.value })} placeholder="e.g., Senior Engineer" />
                   </div>
                   <div>
                     <Label>Key Skills</Label>
-                    <Input value={form.key_skills} onChange={e => setForm({ ...form, key_skills: e.target.value })} placeholder="e.g., React, Node.js, SQL (comma separated)" />
+                    <Input value={form.key_skills} className={af('key_skills')} onChange={e => setForm({ ...form, key_skills: e.target.value })} placeholder="e.g., React, Node.js, SQL (comma separated)" />
                   </div>
                   <div>
                     <Label>Notice Period (days)</Label>
-                    <Input type="number" min="0" value={form.notice_period} onChange={e => setForm({ ...form, notice_period: e.target.value })} placeholder="e.g., 30" />
+                    <Input type="number" min="0" value={form.notice_period} className={af('notice_period')} onChange={e => setForm({ ...form, notice_period: e.target.value })} placeholder="e.g., 30" />
                   </div>
                   <div>
                     <Label>Available From</Label>
@@ -325,12 +384,12 @@ export default function ApplyForJob() {
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
                     <Label>Current CTC (per annum)</Label>
-                    <Input type="number" inputMode="decimal" min="0" step="any" value={form.current_ctc} onChange={e => setForm({ ...form, current_ctc: e.target.value })} placeholder="e.g., 6 (lakhs) or 600000" />
+                    <Input type="number" inputMode="decimal" min="0" step="any" value={form.current_ctc} className={af('current_ctc')} onChange={e => setForm({ ...form, current_ctc: e.target.value })} placeholder="e.g., 6 (lakhs) or 600000" />
                     <p className={`text-xs mt-1 ${ctcTooHigh(form.current_ctc) ? 'text-red-600' : 'text-gray-500'}`}>{ctcPreview(form.current_ctc) || 'Type lakhs (6) or the full amount (600000)'}</p>
                   </div>
                   <div>
                     <Label>Expected CTC (per annum)</Label>
-                    <Input type="number" inputMode="decimal" min="0" step="any" value={form.expected_ctc} onChange={e => setForm({ ...form, expected_ctc: e.target.value })} placeholder="e.g., 8 (lakhs) or 800000" />
+                    <Input type="number" inputMode="decimal" min="0" step="any" value={form.expected_ctc} className={af('expected_ctc')} onChange={e => setForm({ ...form, expected_ctc: e.target.value })} placeholder="e.g., 8 (lakhs) or 800000" />
                     <p className={`text-xs mt-1 ${ctcTooHigh(form.expected_ctc) ? 'text-red-600' : 'text-gray-500'}`}>{ctcPreview(form.expected_ctc) || 'Type lakhs (8) or the full amount (800000)'}</p>
                   </div>
                 </div>
@@ -342,31 +401,11 @@ export default function ApplyForJob() {
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
                     <Label>LinkedIn Profile URL</Label>
-                    <Input type="url" value={form.linkedin_url} onChange={e => setForm({ ...form, linkedin_url: e.target.value })} placeholder="https://linkedin.com/in/..." />
+                    <Input type="url" value={form.linkedin_url} className={af('linkedin_url')} onChange={e => setForm({ ...form, linkedin_url: e.target.value })} placeholder="https://linkedin.com/in/..." />
                   </div>
                   <div>
                     <Label>Portfolio / GitHub URL</Label>
-                    <Input type="url" value={form.portfolio_url} onChange={e => setForm({ ...form, portfolio_url: e.target.value })} placeholder="https://github.com/..." />
-                  </div>
-                  <div>
-                    <Label>Resume / CV *</Label>
-                    <div className="flex items-center gap-2 mt-1">
-                      <label className="flex items-center gap-2 cursor-pointer border rounded-md px-3 py-2 text-sm text-gray-600 hover:bg-gray-50 flex-1">
-                        <Upload className="w-4 h-4 text-gray-400" />
-                        {resumeFile ? resumeFile.name : 'Upload PDF / DOC'}
-                        <input type="file" className="hidden" accept=".pdf,.doc,.docx" onChange={e => setResumeFile(e.target.files[0])} />
-                      </label>
-                    </div>
-                    {resumeFile && (
-                      <label className="flex items-start gap-2 mt-2 text-xs text-gray-500 cursor-pointer">
-                        <input type="checkbox" checked={aiConsent} onChange={e => setAiConsent(e.target.checked)} className="mt-0.5 rounded" />
-                        <span>
-                          I consent to my resume being processed by <strong>Groq</strong>, a third-party AI
-                          service, to help assess my application (extracting skills, experience, and
-                          education). Leaving this unchecked still submits my application and resume normally.
-                        </span>
-                      </label>
-                    )}
+                    <Input type="url" value={form.portfolio_url} className={af('portfolio_url')} onChange={e => setForm({ ...form, portfolio_url: e.target.value })} placeholder="https://github.com/..." />
                   </div>
                   <div>
                     <Label>How did you hear about us?</Label>

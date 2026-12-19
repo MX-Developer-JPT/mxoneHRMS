@@ -12,6 +12,7 @@ import WorkLocationSelect from '@/components/common/WorkLocationSelect';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 
+import useAutoRefresh from '@/lib/useAutoRefresh';
 export default function OnboardingApproval() {
   const [pendingUsers, setPendingUsers] = useState([]);
   const [employees, setEmployees] = useState([]);
@@ -47,6 +48,7 @@ export default function OnboardingApproval() {
   useEffect(() => {
     loadData();
   }, []);
+  useAutoRefresh(() => loadData(), '/OnboardingApproval');
 
   const loadData = async () => {
     try {

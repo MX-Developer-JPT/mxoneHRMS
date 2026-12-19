@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
 import { statusOf as mrfStatusOf, PRIORITY_CLS as MRF_PRIORITY_CLS, fmt as mrfFmt } from '@/lib/mrf';
 import { format } from 'date-fns';
+import useAutoRefresh from '@/lib/useAutoRefresh';
 import {
   Plus, Briefcase, Check, X, Eye, Printer, Loader2,
   Clock, CheckCircle2, XCircle, ChevronRight, Globe, Copy,
@@ -81,6 +82,8 @@ export default function JobRequisitions() {
 
   useEffect(() => { loadData(); }, []);
 
+
+  useAutoRefresh(() => loadData(), '/JobRequisitions');
   const loadData = async () => {
     try {
       const [currentUser, allRequisitions, deptData, usersRes, locData] = await Promise.all([

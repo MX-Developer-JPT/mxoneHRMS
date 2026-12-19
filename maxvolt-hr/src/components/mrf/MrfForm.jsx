@@ -12,7 +12,7 @@ import JdPanel from './JdPanel';
 // Three short steps: the essentials, optional role detail (with one-click suggestions), then the Job Description + submit.
 const STEPS = ['1. Basics', '2. Role details', '3. Job Description'];
 const DEFAULTS = {
-  budget_status: '', requisition_type: '', department: '', designation: '', position_tier: '', position_tier_custom: '', number_of_positions: 1, hiring_manager_id: '', reports_to_user_id: '',
+  budget_status: '', requisition_type: '', department: '', designation: '', position_tier: '', position_tier_custom: '', number_of_positions: 1, hiring_manager_id: '', jd_approver_id: '', reports_to_user_id: '',
   employment_type: 'full_time', priority: 'medium', hiring_reason: '', replaced_employee_user_id: '', replaced_employee_name: '', replaced_employee_code: '', replacement_reason: '', expected_relieving_date: '',
   exp_mode: 'range', exp_min_years: '', exp_max_years: '', exp_min: '', exp_max: '', qualification: [], specialisation: [], required_skills: [], technical_skills: [], industry_experience: [], certifications: [], gender_preference: '', age_criteria: '',
   ctc_min: '', ctc_max: '', ctc_frequency: 'annual', budget_approved: false, budget_reference: '', compensation_remarks: '', disclose_ctc: false,
@@ -52,6 +52,7 @@ export default function MrfForm({ open, onClose, options, initial, onSaved }) {
   const [errors, setErrors] = useState([]);
   const [missing, setMissing] = useState([]);
   const [hms, setHms] = useState([]);
+  const [approvers, setApprovers] = useState([]);
   const [kw, setKw] = useState(null);
   const [kwBusy, setKwBusy] = useState(false);
   const [more, setMore] = useState(false);
@@ -100,6 +101,15 @@ export default function MrfForm({ open, onClose, options, initial, onSaved }) {
     }).catch(() => {});
     return () => { live = false; };
   }, [open, f.department, locked]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a Hiring Manager raising their own requisition approves the JD by default, and may name someone else to do it
+  const selfHm = !!me?.user_id && f.hiring_manager_id === me.user_id;
+  useEffect(() => {
+    if (!open || !selfHm || approvers.length) return undefined;
+    let live = true;
+    mrf('mrf_jd_approvers', {}).then((d) => { if (live) setApprovers(d.approvers || []); }).catch(() => {});
+    return () => { live = false; };
+  }, [open, selfHm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const persist = useCallback(async () => {
     const cur = fRef.current;
@@ -238,7 +248,7 @@ export default function MrfForm({ open, onClose, options, initial, onSaved }) {
     try {
       const saved = await persist(); if (!saved) { setSubmitting(false); return; }
       const d = await mrf('mrf_submit', { id: saved.id });
-      toast.success(d.requisition.hiring_manager_id === me.user_id ? 'Submitted — now review and approve the JD as Hiring Manager' : 'Submitted to the Hiring Manager for JD approval');
+      toast.success(d.auto_approved ? 'Submitted — the Job Description is approved and sent to HR for publication' : d.requisition.jd_approver_effective_id === me.user_id ? 'Submitted — now review and approve the JD' : d.requisition.jd_approver_effective_id !== d.requisition.hiring_manager_id ? `Submitted to ${d.requisition.jd_approver_name} for JD approval` : 'Submitted to the Hiring Manager for JD approval');
       onSaved?.(d.requisition); setDirty(false); onClose();
     } catch (e) { setErrors(e.errors?.length ? e.errors : [e.message]); runChecks(); }
     setSubmitting(false);
@@ -327,6 +337,8 @@ export default function MrfForm({ open, onClose, options, initial, onSaved }) {
               {wrap('number_of_positions', <Field label="Vacancies" required error={bad('number_of_positions')}><Input type="number" min={1} {...inputP('number_of_positions')} className="max-w-[120px]" /></Field>)}
               {wrap('hiring_manager_id', <Field label="Hiring Manager" required error={bad('hiring_manager_id')} hint={locked ? 'You — you will approve the Job Description.' : 'Reviews and approves the Job Description. Department head and managers are listed first.'}>
                 <SearchSelect value={f.hiring_manager_id} disabled={locked || !f.department} options={hmOptions} placeholder={f.department ? 'Select Hiring Manager' : 'Choose a department first'} onChange={(v) => setMany({ hiring_manager_id: v, reports_to_user_id: !f.reports_to_user_id || f.reports_to_user_id === f.hiring_manager_id ? v : f.reports_to_user_id })} /></Field>)}
+              {selfHm && wrap('jd_approver_id', <Field label="JD approver" hint={f.jd_approver_id ? 'Only this person can approve the Job Description.' : 'Leave empty to approve the Job Description yourself — it is approved as soon as you submit.'}>
+                <SearchSelect value={f.jd_approver_id || ''} options={[{ value: '', label: 'Me — I approve it myself (default)' }, ...approvers.map((m) => ({ value: m.user_id, label: m.name, sub: [m.designation, m.department].filter(Boolean).join(' · '), badge: m.direct_reports > 0 ? 'Manager' : '' }))]} onChange={(v) => set('jd_approver_id', v || '')} placeholder="Me (default) — or choose someone else" /></Field>)}
               {wrap('employment_type', <Field label="Employment type" required error={bad('employment_type')}>{sel('employment_type', 'employment_type')}</Field>)}
               {wrap('priority', <Field label="Priority" required error={bad('priority')}>{sel('priority', 'priority')}</Field>)}
               {wrap('experience', <Field label="Experience (years)" required error={bad('experience')}>
@@ -419,7 +431,7 @@ export default function MrfForm({ open, onClose, options, initial, onSaved }) {
 
         {step === 2 && (
           <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">{autoGen ? 'Writing the Job Description from your details…' : rec?.hiring_manager_id === me.user_id ? 'Check the Job Description, edit it if you like, then submit. As Hiring Manager you will approve it next.' : 'This is the draft sent to the Hiring Manager, who reviews, edits and approves it.'}</p>
+            <p className="text-sm text-muted-foreground">{autoGen ? 'Writing the Job Description from your details…' : rec?.hiring_manager_id === me.user_id ? 'Check the Job Description, edit it if you like, then submit. As Hiring Manager it is approved automatically on submit, unless you chose another JD approver.' : 'This is the draft sent to the Hiring Manager, who reviews, edits and approves it.'}</p>
             {autoGen && <div className="py-10 flex justify-center"><Loader2 className="w-6 h-6 animate-spin" /></div>}
             {!autoGen && <JdPanel rec={rec} ensureSaved={ensureSaved} perms={perms} onUpdated={(r) => setRec(r)} />}
           </div>

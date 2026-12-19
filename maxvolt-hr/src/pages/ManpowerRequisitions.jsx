@@ -14,6 +14,7 @@ import MrfDashboard from '@/components/mrf/MrfDashboard';
 import MrfRules from '@/components/mrf/MrfRules';
 import MrfMasters from '@/components/mrf/MrfMasters';
 
+import useAutoRefresh from '@/lib/useAutoRefresh';
 const FILTERS = [['all', 'All'], ['mine', 'Raised by me'], ['approve', 'Needs my approval'], ['draft', 'Drafts'], ['pending_hm_approval', 'Pending JD approval'], ['pending_hr_publication', 'Pending publication'], ['published', 'Published'], ['closed', 'Closed']];
 
 export default function ManpowerRequisitions() {
@@ -38,12 +39,13 @@ export default function ManpowerRequisitions() {
     setLoading(false);
   }, []);
   useEffect(() => { load(); }, [load]);
+  useAutoRefresh(() => { if (!form.open) load(); }, '/ManpowerRequisitions', 20000);   // another person's approval shows up without a reload
 
   const me = options?.me?.user_id;
   const masters = options?.masters || {};
   const nameOf = (id) => options?.employees?.find((e) => e.user_id === id)?.name || options?.users?.find((u) => u.id === id)?.full_name || '';
   // waiting on me: as Hiring Manager (JD approval) or as Department Head
-  const needsMine = (r) => (r.hiring_manager_id === me && r.status === 'pending_hm_approval') || (r.status === 'pending_hr_publication' && r.dh_approval?.status === 'pending' && r.dh_approval.head_user_id === me);
+  const needsMine = (r) => ((r.jd_approver_id && r.jd_approver_id !== r.hiring_manager_id ? r.jd_approver_id : r.hiring_manager_id) === me && r.status === 'pending_hm_approval') || (r.status === 'pending_hr_publication' && r.dh_approval?.status === 'pending' && r.dh_approval.head_user_id === me);
   const shown = useMemo(() => {
     const s = search.trim().toLowerCase();
     return rows.filter((r) => {

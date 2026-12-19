@@ -11,6 +11,7 @@ import CompOffHistory from '@/components/compoff/CompOffHistory';
 import CompOffAdminTab from '@/components/admin/CompOffAdminTab';
 import { call, dayText } from '@/components/compoff/shared';
 
+import useAutoRefresh from '@/lib/useAutoRefresh';
 const istMonth = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 7);
 
 export default function CompOff() {
@@ -20,13 +21,14 @@ export default function CompOff() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const load = useCallback(async (m) => {
-    setLoading(true);
+  const load = useCallback(async (m, silent) => {
+    if (silent !== true) setLoading(true);
     try { setData(await call('co_calendar', { month: m })); setError(''); }
     catch (e) { setError(e.message); toast.error(e.message); }
     setLoading(false);
   }, []);
   useEffect(() => { load(month); }, [month, load]);
+  useAutoRefresh(() => load(month, true), '/CompOff');
 
   const approvals = data?.approvals || [];
   const pendingDates = approvals.reduce((a, g) => a + g.items.length, 0);

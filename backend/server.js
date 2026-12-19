@@ -28,6 +28,7 @@ import entitiesRouter       from './routes/entities.js';
 import functionsRouter, { payslipDownloadFile, payslipDownloadData } from './routes/functions.js';
 import uploadRouter         from './routes/upload.js';
 import { inviteRouter as onboardingInviteRouter } from './routes/onboarding.js';
+import careersCvRouter from './routes/careersCv.js';
 import { publicRouter as hiringPublicRouter } from './routes/hiringApi.js';
 import { publicRouter as offerApprovalRouter } from './routes/offerApproval.js';
 import { publicRouter as joiningFormsRouter } from './routes/joiningForms.js';
@@ -272,6 +273,7 @@ app.get('/api/apps/public/prod/public-settings/by-id/:id', (_req, res) => {
 app.use('/api', blockDisabledTokens);
 app.use('/api/auth',            authLimiter, authRouter);
 app.use('/api/onboarding-invite', authLimiter, onboardingInviteRouter);
+app.use('/api/careers', careersCvRouter);   // public: the careers page reads an uploaded CV to fill the application form
 app.use('/api/intake', intakeInboundRouter);   // public, key-protected: CVs received by email are posted here by the mail service
 app.use('/api/hiring', authLimiter, hiringPublicRouter);   // public: a Hiring Manager / HOD decides on a CV from the emailed link   // public: open the emailed invite link, set a password
 app.use('/api/maxtick', maxtickRouter);   // public: MAXTICK (WhatsApp CRM) delivers a manager's gate pass answer here, signed

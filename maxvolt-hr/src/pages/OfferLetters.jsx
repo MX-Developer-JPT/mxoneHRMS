@@ -26,6 +26,7 @@ import OfferDetails from '@/components/offers/OfferDetails';
 import { offerTerms } from '@/lib/offerSummary';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
+import useAutoRefresh from '@/lib/useAutoRefresh';
 const TODAY = new Date().toISOString().slice(0, 10);
 
 function fmt(n) { return Number(n || 0).toLocaleString('en-IN'); }
@@ -184,8 +185,10 @@ export default function OfferLetters() {
 
   useEffect(() => { loadData(); }, []);
 
-  const loadData = async () => {
-    setLoading(true);
+
+  useAutoRefresh(() => loadData(true), '/OfferLetters');
+  const loadData = async (silent) => {
+    if (silent !== true) setLoading(true);
     try {
       const all = await base44.entities.Candidate.list('-created_date', 500);
       const relevant = all.filter(c =>

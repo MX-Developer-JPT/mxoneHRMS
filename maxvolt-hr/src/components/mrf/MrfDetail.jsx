@@ -42,9 +42,31 @@ export default function MrfDetail({ id, onClose, masters, onChanged, onEdit }) {
   const [pipeline, setPipeline] = useState(null);
   const [note, setNote] = useState('');
   const [count, setCount] = useState(null);       // { kind: 'reopen' | 'withdraw', n, reason, needsCount }
+  const [apprDlg, setApprDlg] = useState(null);   // { list, to } — choosing who approves the JD
 
   const load = async () => { try { const d = await mrf('mrf_get', { id }); setRec(d.requisition); } catch (e) { toast.error(e.message); onClose(); } };
   useEffect(() => { if (id) { setRec(null); setPipeline(null); load(); mrf('mrf_pipeline', { id }).then(setPipeline).catch(() => {}); } }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Silent refresh: someone else may approve, send back or publish while this is open. Never while a dialog or action is in progress,
+  // and only when something that matters changed, so the Job Description being edited is never replaced under the reader.
+  const busyRef = React.useRef(false); busyRef.current = !!(busy || ask || pub || extend || reassign || count || apprDlg);
+  useEffect(() => {
+    if (!id) return undefined;
+    const tick = async () => {
+      if (document.visibilityState !== 'visible' || busyRef.current) return;
+      try {
+        const d = await mrf('mrf_get', { id });
+        setRec((cur) => {
+          if (!cur || !d.requisition) return cur;
+          const k = (r) => JSON.stringify([r.status, r.jd_status, r.jd_approver_id, r.hiring_manager_id, r.approved_jd?.version, r.dh_approval?.status, r.is_published, r.positions_filled, r.number_of_positions, (r.audit || []).length, (r.jd_versions || []).length, r.recruiter_id]);
+          return k(cur) === k(d.requisition) ? cur : d.requisition;
+        });
+      } catch { /* a missed refresh is harmless */ }
+    };
+    const t = setInterval(tick, 20000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick); };
+  }, [id]);
 
   const act = async (key, fn, okMsg) => {
     setBusy(key);
@@ -59,6 +81,7 @@ export default function MrfDetail({ id, onClose, masters, onChanged, onEdit }) {
   const status = rec?.status;
   const jdPerms = { can_generate: !!p.can_generate_jd, can_edit: !!p.can_edit_jd };
   const needAsk = (title, needsReason, run, label = 'Confirm', placeholder) => { setReason(''); setAsk({ title, needsReason, run, label, placeholder }); };
+  const openApprover = async () => { try { const d = await mrf('mrf_jd_approvers', {}); setApprDlg({ list: d.approvers || [], to: rec.jd_approver_id && rec.jd_approver_id !== rec.hiring_manager_id ? rec.jd_approver_id : '' }); } catch (e) { toast.error(e.message); } };
   const openReassign = async () => { try { const d = await mrf('mrf_hiring_managers', { department: rec.department }); setReassign({ hms: d.managers || [], to: '', reason: '' }); } catch (e) { toast.error(e.message); } };
   const openVacancies = Math.max(0, (Number(rec?.number_of_positions) || 1) - (Number(rec?.positions_filled) || 0));
   const flags = rec?.live_flags || rec?.validation?.flags || [];
@@ -102,7 +125,7 @@ export default function MrfDetail({ id, onClose, masters, onChanged, onEdit }) {
                 <p className="text-xs font-bold uppercase text-muted-foreground mb-1">Requisition</p>
                 <Row k="Budget status" v={L('budget_status', rec.budget_status) || 'Not recorded'} /><Row k="Department" v={rec.department} /><Row k="Type" v={L('requisition_type', rec.requisition_type)} /><Row k="Tier" v={rec.position_tier === 'other_custom' ? rec.position_tier_custom : L('position_tier', rec.position_tier)} />
                 <Row k="Vacancies" v={`${rec.number_of_positions}${rec.positions_filled ? ` (${rec.positions_filled} filled)` : ''}`} /><Row k="Applications received" v={rec.applications || ''} /><Row k="Employment" v={L('employment_type', rec.employment_type)} /><Row k="Raised by" v={rec.requested_by_name} />
-                <Row k="Hiring Manager" v={rec.hiring_manager_name} /><Row k="Reports to" v={rec.reports_to_name} /><Row k="Date" v={fmt(rec.requisition_date)} />
+                <Row k="Hiring Manager" v={rec.hiring_manager_name} /><Row k="JD approver" v={rec.jd_approver_effective_id && rec.jd_approver_effective_id !== rec.hiring_manager_id ? rec.jd_approver_name : ''} /><Row k="Reports to" v={rec.reports_to_name} /><Row k="Date" v={fmt(rec.requisition_date)} />
                 <Row k="Replacing" v={rec.replaced_employee_name ? `${rec.replaced_employee_name}${rec.replaced_employee_code ? ` (${rec.replaced_employee_code})` : ''} — ${rec.replacement_reason || ''}` : ''} />
               </div>
               <div className="rounded-lg border p-3 space-y-1">
@@ -156,6 +179,7 @@ export default function MrfDetail({ id, onClose, masters, onChanged, onEdit }) {
 
             {/* actions */}
             <div className="flex flex-wrap gap-2 border-t pt-3">
+              {p.can_set_jd_approver && <Button variant="outline" onClick={openApprover}>{rec.jd_approver_id && rec.jd_approver_id !== rec.hiring_manager_id ? 'Change JD approver' : 'Choose JD approver'}</Button>}
               {p.can_reassign_hm && <Button variant="outline" onClick={openReassign}>Change Hiring Manager</Button>}
               {p.can_dh_decide && (
                 <>
@@ -258,6 +282,23 @@ export default function MrfDetail({ id, onClose, masters, onChanged, onEdit }) {
             <DialogFooter>
               <Button variant="outline" onClick={() => act('save_unpub', () => mrf('mrf_hr_action', { id, action: 'save_unpublished', channels: pub.channels, notes: pub.notes }), 'Saved without publishing').then(() => setPub(null))}>Save unpublished</Button>
               <Button disabled={!!busy || !pub?.channels.length} onClick={async () => { const x = pub; setPub(null); await act('publish', () => mrf('mrf_hr_action', { id, action: 'publish', channels: x.channels, application_deadline: x.deadline, notes: x.notes }), 'Published'); }}>Publish</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={!!apprDlg} onOpenChange={(o) => !o && setApprDlg(null)}>
+          <DialogContent className="max-w-md">
+            <DialogHeader><DialogTitle>Who approves the Job Description?</DialogTitle></DialogHeader>
+            {apprDlg && (
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">By default you approve it yourself. Choose someone else and only they can approve, reject or send it back. You still own and edit the JD. Possible until it is approved.</p>
+                <SearchSelect value={apprDlg.to} onChange={(v) => setApprDlg({ ...apprDlg, to: v })} placeholder="Select the approver"
+                  options={apprDlg.list.map((m) => ({ value: m.user_id, label: m.name, sub: [m.designation, m.department].filter(Boolean).join(' · '), badge: m.direct_reports > 0 ? 'Manager' : '' }))} />
+              </div>
+            )}
+            <DialogFooter>
+              {apprDlg && <Button variant="outline" onClick={async () => { setApprDlg(null); await act('approver', () => mrf('mrf_set_jd_approver', { id, approver_id: '' }), 'You will approve the JD yourself'); }}>I will approve it</Button>}
+              <Button disabled={!apprDlg?.to} onClick={async () => { const x = apprDlg; setApprDlg(null); await act('approver', () => mrf('mrf_set_jd_approver', { id, approver_id: x.to }), 'JD approver set'); }}>Set approver</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

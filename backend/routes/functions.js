@@ -41,6 +41,7 @@ import { runNightlyAttendanceAutomation, markExemptEmployeesPresent, markMissing
 import { buildCriteria, scoreAgainst, scoreProfile, analyseResumeText, detectSkills, rulesParse, readReport, workHistory, noticeToDays, ctcToRupees, highestDegree } from '../utils/cvScreening.js';
 import { createHash } from 'crypto';
 import { extractResumeText } from '../utils/cvReader.js';
+import { readCvFields } from '../utils/cvFields.js';
 import * as HLC from '../utils/hiringLifecycle.js';
 import { ensureManagerRole } from '../utils/managerRole.js';
 import { isAdminUser, ADMIN_ONLY_MESSAGE } from '../utils/adminProtect.js';
@@ -2187,6 +2188,17 @@ ${jsonSchema}`;
   if (!parsed) {
     if (!resumeText) return { success: false, error: extractionError || aiError || 'No resume text could be read' };
     parsed = rulesParse(resumeText, cand);
+    // the same reader the careers page uses: current job, city, notice period and the qualification, straight from the CV text
+    try {
+      const cf = readCvFields(resumeText, { filename: fileUrl.split('?')[0].split('/').pop() || '' });
+      const f = cf.fields;
+      if (!parsed.current_designation && f.current_designation) parsed.current_designation = f.current_designation;
+      if (!parsed.current_company && f.current_company) parsed.current_company = f.current_company;
+      if (!parsed.current_location && f.current_city) parsed.current_location = f.current_city;
+      if (parsed.notice_period_days == null && f.notice_period !== '') parsed.notice_period_days = Number(f.notice_period);
+      if (!parsed.degree && cf.extra?.degree) parsed.degree = cf.extra.degree;
+      if (cf.extra?.education?.length) parsed.education_entries = cf.extra.education;
+    } catch (e) { console.warn('[parseResume] field reader failed:', e.message); }
   }
   // Facts read straight from the CV text, used to check the AI's numbers and to ground the screening score.
   const cvFacts = resumeText ? analyseResumeText(resumeText) : null;
@@ -12176,7 +12188,8 @@ router.post('/:name', async (req, res) => {
       const cRow = await one("SELECT data FROM entities WHERE type='Candidate' AND id=$1", [candidate_id]);
       const cand = cRow ? JSON.parse(cRow.data) : {};
 
-      const result = await performResumeParse(candidate_id, resume_url, cand);
+      // an applicant's own request reads the CV by rules unless they ticked the box that lets the third-party AI see it
+      const result = await performResumeParse(candidate_id, resume_url, cand, { useAI: auto_triggered ? p.ai_consent === true : true });
       if (!result.success) return res.json({ success: false, error: result.error });
       return res.json({ success: true, parsed_resume_id: result.parsedId, skills_extracted: result.skills_extracted, extraction_method: result.extraction_method });
     }

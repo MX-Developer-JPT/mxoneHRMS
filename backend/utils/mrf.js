@@ -80,7 +80,7 @@ export const MASTER_LABELS = {
 // ── form fields ──
 const S = (max = 200) => ({ t: 's', max }); const A = (max = 40) => ({ t: 'a', max }); const N = { t: 'n' }; const B = { t: 'b' }; const D = { t: 'd' };
 export const FIELDS = {
-  budget_status: S(40), requisition_type: S(40), department: S(100), designation: S(120), position_tier: S(80), position_tier_custom: S(80), number_of_positions: N, hiring_manager_id: S(60), reports_to_user_id: S(60),
+  budget_status: S(40), requisition_type: S(40), department: S(100), designation: S(120), position_tier: S(80), position_tier_custom: S(80), number_of_positions: N, hiring_manager_id: S(60), jd_approver_id: S(60), reports_to_user_id: S(60),
   employment_type: S(30), priority: S(20), hiring_reason: S(80),
   replaced_employee_user_id: S(60), replaced_employee_name: S(120), replaced_employee_code: S(40), replacement_reason: S(300), expected_relieving_date: D,
   exp_mode: S(10), exp_min_years: N, exp_max_years: N, exp_min: S(20), exp_max: S(20), qualification: A(15), specialisation: A(15), required_skills: A(40), technical_skills: A(40), industry_experience: A(15), certifications: A(15),

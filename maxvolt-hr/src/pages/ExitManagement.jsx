@@ -27,6 +27,7 @@ import { safeDate } from '@/lib/dateUtils';
 import { resolveHierarchy } from '@/lib/hierarchy';
 import { deriveOverallExitStatus, OVERALL_STATUS_COLORS } from '@/lib/exitStatus';
 
+import useAutoRefresh from '@/lib/useAutoRefresh';
 // Every real in-flight F&F status (mirrors lib/exitStatus.js's FNF_STATUSES)
 // — an exit case is genuinely in F&F the moment it's fnf_prepared, not only
 // at the legacy 'fnf_pending' value nothing in the app actually writes
@@ -99,8 +100,10 @@ export default function ExitManagement() {
 
   useEffect(() => { loadData(); }, []);
 
-  const loadData = async () => {
-    setLoading(true);
+
+  useAutoRefresh(() => loadData(true), '/ExitManagement');
+  const loadData = async (silent) => {
+    if (silent !== true) setLoading(true);
     try {
       const me = await base44.auth.me();
       setCurrentUser(me);

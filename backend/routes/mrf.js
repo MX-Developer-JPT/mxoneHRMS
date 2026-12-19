@@ -146,7 +146,7 @@ async function deptHeadOf(department) { return (await departments()).find((d) =>
 async function startDeptHeadApproval(rec, config) {
   if (!VR.needsDeptHeadApproval(rec, config)) { rec.dh_approval = null; return null; }
   const head = await deptHeadOf(rec.department);
-  const own = head && head === rec.hiring_manager_id;     // the Hiring Manager who just approved is the Department Head
+  const own = head && (head === rec.hiring_manager_id || head === rec.approved_jd?.approved_by);     // the Hiring Manager who just approved is the Department Head
   rec.dh_approval = { required: true, status: own ? 'approved' : 'pending', head_user_id: head, jd_version: rec.approved_jd?.version || null, ...(own ? { by: head, at: nowIso(), comment: 'Approved as Hiring Manager (also Department Head)' } : {}) };
   return own ? null : head;
 }
@@ -195,7 +195,7 @@ const escH = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
 /** The Job Description approval mail: one mail to the requester, Hiring Manager (who decides), HR and the Department Head. */
 async function sendJdApprovalMail(rec, cx, P) {
   const head = await deptHeadOf(rec.department);
-  const ids = [...new Set([rec.requested_by, rec.hiring_manager_id, head, ...(await hrAudience())].filter(Boolean))];
+  const ids = [...new Set([rec.requested_by, rec.hiring_manager_id, approverId(rec), head, ...(await hrAudience())].filter(Boolean))];
   const rows = await all("SELECT id, email FROM users WHERE id = ANY($1::text[])", [ids]);
   const to = rows.map((r) => r.email).filter((e) => e && !e.includes('.disabled-'));
   if (!to.length) return;
@@ -203,8 +203,8 @@ async function sendJdApprovalMail(rec, cx, P) {
   const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:680px">
     <p style="margin:0 0 4px;color:#F58220;font-weight:bold">Job Description for approval</p>
     <h2 style="margin:0 0 10px">${escH(rec.requisition_id)} — ${escH(rec.designation)}</h2>
-    <table style="font-size:13px;margin-bottom:12px">${row('Department', rec.department)}${row('Vacancies', rec.number_of_positions || 1)}${row('Requested by', P.name(rec.requested_by))}${row('Hiring Manager (approves the JD)', P.name(rec.hiring_manager_id))}${row('Department Head', head ? P.name(head) : '')}${row('Target hiring date', rec.target_hire_date)}</table>
-    <p><b>${escH(P.name(rec.hiring_manager_id) || 'The Hiring Manager')}</b> is asked to review and approve the Job Description below. The requester, HR and the Department Head are copied for information.</p>
+    <table style="font-size:13px;margin-bottom:12px">${row('Department', rec.department)}${row('Vacancies', rec.number_of_positions || 1)}${row('Requested by', P.name(rec.requested_by))}${row('Hiring Manager', P.name(rec.hiring_manager_id))}${row('JD approver', P.name(approverId(rec)))}${row('Department Head', head ? P.name(head) : '')}${row('Target hiring date', rec.target_hire_date)}</table>
+    <p><b>${escH(P.name(approverId(rec)) || 'The Hiring Manager')}</b> is asked to review and approve the Job Description below. The requester, HR and the Department Head are copied for information.</p>
     <div style="border:1px solid #ddd;border-radius:6px;padding:12px;background:#fafafa;white-space:pre-wrap;font-size:13px">${escH(rec.jd_current_text)}</div>
     <p style="margin-top:16px"><a href="${appUrl()}/ManpowerRequisitions?open=${rec.id}" style="background:#F58220;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold">Open the requisition</a></p>
     <p style="color:#888;font-size:12px">Submitted by ${escH(cx.name)}. Approve, request changes or reject from the requisition page in Maxvolt One.</p></div>`;
@@ -216,10 +216,18 @@ const label = (rec) => `${rec.requisition_id} — ${rec.designation || 'position
 // ── access ──
 const isCreator = (rec, cx) => rec.requested_by === cx.cu.id;
 const isHm = (rec, cx) => !!rec.hiring_manager_id && rec.hiring_manager_id === cx.cu.id;
+// The Hiring Manager owns the JD; by default they approve it too, unless they have named someone else as the JD approver.
+const approverId = (rec) => (rec.jd_approver_id && rec.jd_approver_id !== rec.hiring_manager_id ? rec.jd_approver_id : rec.hiring_manager_id) || '';
+const isApprover = (rec, cx) => !!approverId(rec) && approverId(rec) === cx.cu.id;
 const isOrgWide = (cx) => hasAny(cx, ['hr', 'admin', 'management', 'recruiter']);
 const isDeptHead = (rec, cx) => cx.headOf.has(rec.department);
-const canSee = (rec, cx) => isOrgWide(cx) || isCreator(rec, cx) || isHm(rec, cx) || (isDeptHead(rec, cx) && rec.status !== 'draft');
+const canSee = (rec, cx) => isOrgWide(cx) || isCreator(rec, cx) || isHm(rec, cx) || isApprover(rec, cx) || (isDeptHead(rec, cx) && rec.status !== 'draft');
 
+function approverProblem(id, P) {
+  const e = P.empBy[id];
+  if (!e || ['resigned', 'terminated', 'retired', 'inactive', 'absconded', 'left'].includes(e.status) || String(P.byUser[id]?.email || '').includes('.disabled-')) return 'The chosen JD approver is not an active employee.';
+  return null;
+}
 // Hiring manager must be an active employee of the department (or that department's head).
 async function checkHiringManager(department, hmId, P) {
   const e = P.empBy[hmId];
@@ -231,7 +239,7 @@ async function checkHiringManager(department, hmId, P) {
 }
 
 function hydrate(rec, P) {
-  return { ...rec, requested_by_name: P.name(rec.requested_by), hiring_manager_name: P.name(rec.hiring_manager_id), reports_to_name: P.name(rec.reports_to_user_id) };
+  return { ...rec, requested_by_name: P.name(rec.requested_by), hiring_manager_name: P.name(rec.hiring_manager_id), reports_to_name: P.name(rec.reports_to_user_id), jd_approver_name: P.name(approverId(rec)), jd_approver_effective_id: approverId(rec) };
 }
 /** hydrate(), minus what this viewer may not see (flags that describe other people's salaries). */
 function view(rec, P, cx) {
@@ -303,6 +311,21 @@ function applyJd(rec, cx, text, source, action, note) {
 }
 
 // ── handlers ──
+/** Approves the current JD version as cx (the approver, or the Hiring Manager approving their own requisition automatically). */
+async function approveJd(rec, cx, { comment = '', auto = false } = {}) {
+  const cur = (rec.jd_versions || []).length;
+  const v = rec.jd_versions[cur - 1];
+  rec.approved_jd = { version: v.version, text: v.text, hash: v.hash, approved_by: cx.cu.id, approved_by_name: cx.name, approved_at: nowIso(), ...(auto ? { auto: true } : {}) };
+  rec.jd_status = 'approved'; rec.jd_approved_by = cx.cu.id; rec.jd_approved_date = rec.approved_jd.approved_at; rec.ai_job_description = v.text;
+  rec.status = 'pending_hr_publication'; rec.hm_approved_at = rec.approved_jd.approved_at; rec.hm_comment = comment; rec.unpublished_reason = '';
+  addAudit(rec, cx, auto ? 'jd_auto_approved' : 'jd_approved', auto ? `Approved automatically — raised by the Hiring Manager (version ${v.version})` : `Approved version ${v.version}${comment ? ' — ' + comment : ''}`, { version: v.version, hash: v.hash });
+  const head = await startDeptHeadApproval(rec, await loadRulesConfig());
+  await save(rec, cx.cu.id);
+  if (head) await notify([head], { title: 'Requisition needs your approval', message: `${label(rec)} was approved and needs your approval as Department Head.`, link: `/ManpowerRequisitions?open=${rec.id}`, type: 'warning' });
+  const pendingDh = rec.dh_approval?.status === 'pending';
+  await notifyTrail(rec, cx, { title: pendingDh ? 'Job Description approved — awaiting Department Head' : 'Job Description approved — ready to publish', message: `${auto ? `${cx.name} raised ${label(rec)} as Hiring Manager, so the Job Description was approved automatically.` : `${cx.name} approved the Job Description for ${label(rec)}.`} ${pendingDh ? 'The Department Head has to approve it before publication.' : 'It is waiting for HR publication.'}`, type: 'success' }, { exclude: head && pendingDh ? [head] : [] });
+}
+
 const H = {
   async mrf_options({ cx, res }) {
     const masters = await loadMasters();
@@ -401,6 +424,15 @@ const H = {
     if (merged.hiring_manager_id && merged.department) {
       const bad = await checkHiringManager(merged.department, merged.hiring_manager_id, P);
       if (bad) return fail(res, bad);
+    }
+    // only the Hiring Manager who is raising the requisition can choose another JD approver here
+    {
+      let a;
+      if (merged.hiring_manager_id && merged.hiring_manager_id === cx.cu.id) a = String(form.jd_approver_id ?? rec?.jd_approver_id ?? '');
+      else a = rec && (!form.hiring_manager_id || form.hiring_manager_id === rec.hiring_manager_id) ? String(rec.jd_approver_id || '') : '';
+      if (a === merged.hiring_manager_id) a = '';
+      if (a) { const bad = approverProblem(a, P); if (bad) return fail(res, bad); }
+      form.jd_approver_id = a;
     }
     if (form.hiring_manager_id && !form.reports_to_user_id && !merged.reports_to_user_id) form.reports_to_user_id = form.hiring_manager_id;
     let unlock = null;
@@ -510,9 +542,14 @@ const H = {
     if (warn.length) addAudit(rec, cx, 'validation_flags', `${warn.length} warning(s) for HR review: ${warn.map((x) => x.title).join(', ')}`);
     addAudit(rec, cx, 'submitted', `Submitted for Hiring Manager approval (${P.name(rec.hiring_manager_id)})`);
     await save(rec, cx.cu.id);
+    // A Hiring Manager raising their own requisition approves the JD by default — unless they chose someone else to approve it.
+    if (isHm(rec, cx) && approverId(rec) === cx.cu.id) {
+      await approveJd(rec, cx, { auto: true, comment: 'Raised by the Hiring Manager' });
+      return res.json({ success: true, auto_approved: true, requisition: view(rec, P, cx) });
+    }
     await sendJdApprovalMail(rec, cx, P);
-    if (!isHm(rec, cx)) await notify([rec.hiring_manager_id], { title: 'Job Description needs your approval', message: `${cx.name} raised ${label(rec)} and you are the Hiring Manager. Please review and approve the Job Description.`, link: `/ManpowerRequisitions?open=${rec.id}`, type: 'warning', email: false });
-    await notifyTrail(rec, cx, { title: 'Requisition submitted', message: `${cx.name} submitted ${label(rec)}. The Job Description is with the Hiring Manager (${P.name(rec.hiring_manager_id)}) for approval.${warn.length ? ` Warnings for HR: ${warn.map((x) => x.title).join(', ')}.` : ''}`, type: warn.length ? 'warning' : 'info', email: false }, { exclude: [rec.hiring_manager_id] });
+    if (approverId(rec) !== cx.cu.id) await notify([approverId(rec)], { title: 'Job Description needs your approval', message: `${cx.name} raised ${label(rec)}${approverId(rec) === rec.hiring_manager_id ? ' and you are the Hiring Manager' : ` and chose you to approve its Job Description`}. Please review and approve the Job Description.`, link: `/ManpowerRequisitions?open=${rec.id}`, type: 'warning', email: false });
+    await notifyTrail(rec, cx, { title: 'Requisition submitted', message: `${cx.name} submitted ${label(rec)}. The Job Description is with ${P.name(approverId(rec))} for approval.${warn.length ? ` Warnings for HR: ${warn.map((x) => x.title).join(', ')}.` : ''}`, type: warn.length ? 'warning' : 'info', email: false }, { exclude: [approverId(rec)] });
     return res.json({ success: true, requisition: view(rec, P, cx) });
   },
 
@@ -582,7 +619,7 @@ const H = {
   // ── the Hiring Manager's decision — nobody else can make it ──
   async mrf_hm_decide({ p, cx, res }) {
     const rec = await load(p.id); if (!rec) return fail(res, 'Requisition not found', 404);
-    if (!isHm(rec, cx)) return fail(res, 'Only the designated Hiring Manager can approve, reject or send back this requisition.', 403);
+    if (!isApprover(rec, cx)) return fail(res, rec.jd_approver_id && rec.jd_approver_id !== rec.hiring_manager_id ? `Only the JD approver chosen by the Hiring Manager can approve, reject or send back this requisition.` : 'Only the designated Hiring Manager can approve, reject or send back this requisition.', 403);
     if (rec.status !== 'pending_hm_approval') return fail(res, `This requisition is ${rec.status.replace(/_/g, ' ')} — there is nothing to decide.`);
     const action = p.action; const comment = String(p.comment || '').trim().slice(0, 1000);
     const P = await people();
@@ -590,15 +627,7 @@ const H = {
       const cur = (rec.jd_versions || []).length;
       if (!cur || !String(rec.jd_current_text || '').trim()) return fail(res, 'There is no Job Description to approve.');
       if (Number(p.version) !== cur) return fail(res, 'The Job Description changed while you were reviewing. Reload and approve the latest version.', 409);
-      const v = rec.jd_versions[cur - 1];
-      rec.approved_jd = { version: v.version, text: v.text, hash: v.hash, approved_by: cx.cu.id, approved_by_name: cx.name, approved_at: nowIso() };
-      rec.jd_status = 'approved'; rec.jd_approved_by = cx.cu.id; rec.jd_approved_date = rec.approved_jd.approved_at; rec.ai_job_description = v.text;
-      rec.status = 'pending_hr_publication'; rec.hm_approved_at = rec.approved_jd.approved_at; rec.hm_comment = comment; rec.unpublished_reason = '';
-      addAudit(rec, cx, 'jd_approved', `Approved version ${v.version}${comment ? ' — ' + comment : ''}`, { version: v.version, hash: v.hash });
-      const head = await startDeptHeadApproval(rec, await loadRulesConfig());
-      await save(rec, cx.cu.id);
-      if (head) await notify([head], { title: 'Requisition needs your approval', message: `${label(rec)} was approved by the Hiring Manager and needs your approval as Department Head.`, link: `/ManpowerRequisitions?open=${rec.id}`, type: 'warning' });
-      await notifyTrail(rec, cx, { title: rec.dh_approval?.status === 'pending' ? 'Job Description approved — awaiting Department Head' : 'Job Description approved — ready to publish', message: `${cx.name} approved the Job Description for ${label(rec)}. ${rec.dh_approval?.status === 'pending' ? 'The Department Head has to approve it before publication.' : 'It is waiting for HR publication.'}`, type: 'success' }, { exclude: head && rec.dh_approval?.status === 'pending' ? [head] : [] });
+      await approveJd(rec, cx, { comment });
     } else if (action === 'request_changes') {
       if (!comment) return fail(res, 'Tell the creator what to change.');
       rec.status = 'changes_requested'; rec.changes_request = { by: cx.cu.id, by_name: cx.name, comment, at: nowIso(), from: 'hiring_manager' };
@@ -703,6 +732,34 @@ const H = {
     return res.json({ success: true, requisition: view(rec, P, cx) });
   },
 
+  // The Hiring Manager can name someone else to approve the JD (or take it back) until it is approved.
+  async mrf_set_jd_approver({ p, cx, res }) {
+    const rec = await load(p.id); if (!rec) return fail(res, 'Requisition not found', 404);
+    if (!isHm(rec, cx)) return fail(res, 'Only the Hiring Manager can choose who approves the Job Description.', 403);
+    if (!['draft', 'changes_requested', 'pending_hm_approval'].includes(rec.status)) return fail(res, 'The Job Description is already approved — the approver can no longer be changed.');
+    const P = await people(); let a = String(p.approver_id || '');
+    if (a === rec.hiring_manager_id) a = '';
+    if (a) { const bad = approverProblem(a, P); if (bad) return fail(res, bad); }
+    const before = approverId(rec); rec.jd_approver_id = a;
+    addAudit(rec, cx, 'jd_approver_set', a ? `JD approver: ${P.name(a)}` : 'JD approver: the Hiring Manager');
+    await save(rec, cx.cu.id);
+    if (rec.status === 'pending_hm_approval' && approverId(rec) !== before) {
+      if (approverId(rec) !== cx.cu.id) await notify([approverId(rec)], { title: 'Job Description needs your approval', message: `${cx.name} chose you to approve the Job Description of ${label(rec)}.`, link: `/ManpowerRequisitions?open=${rec.id}`, type: 'warning' });
+      await notifyTrail(rec, cx, { title: 'JD approver changed', message: `${label(rec)}: the Job Description is now with ${P.name(approverId(rec))} for approval.`, email: false }, { exclude: [approverId(rec)] });
+    }
+    // the Hiring Manager took it back and is the approver again: an already-submitted requisition waits for their own decision
+    return res.json({ success: true, requisition: view(rec, P, cx) });
+  },
+  // People who can be chosen as JD approver: any active employee with an account, managers first.
+  async mrf_jd_approvers({ cx, res }) {
+    if (!hasAny(cx, CREATE_ROLES)) return fail(res, 'You cannot create requisitions', 403);
+    const P = await people();
+    const rows = P.emps.filter((e) => e.user_id && e.user_id !== cx.cu.id && !['resigned', 'terminated', 'retired', 'inactive', 'absconded', 'left'].includes(e.status) && !String(P.byUser[e.user_id]?.email || '').includes('.disabled-'))
+      .map((e) => { const n = P.reports[e.user_id] || 0; return { user_id: e.user_id, name: e.display_name, code: e.employee_code, designation: e.designation, department: e.department, direct_reports: n }; })
+      .sort((a, b) => b.direct_reports - a.direct_reports || String(a.name).localeCompare(String(b.name)));
+    return res.json({ success: true, approvers: rows });
+  },
+
   // The named Hiring Manager left or moved: HR / admin / management can name another one while the JD is not yet approved.
   async mrf_reassign_hm({ p, cx, res }) {
     if (!hasAny(cx, ['hr', 'admin', 'management'])) return fail(res, 'Only HR, admin or management can change the Hiring Manager.', 403);
@@ -711,7 +768,7 @@ const H = {
     const P = await people(); const bad = await checkHiringManager(rec.department, p.hiring_manager_id, P); if (bad) return fail(res, bad);
     const reason = String(p.reason || '').trim(); if (reason.length < 3) return fail(res, 'Give a reason for the change.');
     const old = rec.hiring_manager_id; rec.hiring_manager_id = p.hiring_manager_id; if (!rec.reports_to_user_id || rec.reports_to_user_id === old) rec.reports_to_user_id = p.hiring_manager_id;
-    rec.hiring_manager_name = P.name(p.hiring_manager_id);
+    rec.hiring_manager_name = P.name(p.hiring_manager_id); rec.jd_approver_id = '';
     addAudit(rec, cx, 'hiring_manager_changed', `${P.name(old) || '—'} → ${P.name(p.hiring_manager_id)} — ${reason}`);
     await save(rec, cx.cu.id);
     await notify([p.hiring_manager_id], { title: rec.status === 'pending_hm_approval' ? 'Job Description needs your approval' : 'You are now the Hiring Manager', message: `${cx.name} named you Hiring Manager for ${label(rec)}.`, type: 'warning' });
@@ -822,7 +879,9 @@ const H = {
       can_edit_details: isCreator(rec, cx) && M.JD_EDITABLE_BY_CREATOR.includes(rec.status),
       can_edit_jd: isHm(rec, cx) && !['closed', 'cancelled', 'rejected'].includes(rec.status),
       can_generate_jd: (isHm(rec, cx) || (isCreator(rec, cx) && M.JD_EDITABLE_BY_CREATOR.includes(rec.status))) && !['closed', 'cancelled', 'rejected'].includes(rec.status),
-      can_decide: isHm(rec, cx) && rec.status === 'pending_hm_approval',
+      can_decide: isApprover(rec, cx) && rec.status === 'pending_hm_approval',
+      can_set_jd_approver: isHm(rec, cx) && ['draft', 'changes_requested', 'pending_hm_approval'].includes(rec.status),
+      jd_approver: isApprover(rec, cx),
       can_reassign_hm: hasAny(cx, ['hr', 'admin', 'management']) && ['draft', 'changes_requested', 'pending_hm_approval'].includes(rec.status),
       can_override: VR.canOverride(cx.roles, rules),
       sees_candidates: hasFullCandidateAccess(cx.roles) || isHm(rec, cx),
@@ -874,7 +933,7 @@ async function misFor(p, cx) {
   const D = await loadHiringData();
   const orgWide = isOrgWide(cx);
   const scope = orgWide ? { all: true } : { user_id: cx.cu.id, departments: [...cx.headOf] };
-  if (!orgWide && !cx.headOf.size && !D.reqs.some((r) => r.requested_by === cx.cu.id || r.hiring_manager_id === cx.cu.id)) return null;
+  if (!orgWide && !cx.headOf.size && !D.reqs.some((r) => r.requested_by === cx.cu.id || r.hiring_manager_id === cx.cu.id || r.jd_approver_id === cx.cu.id)) return null;
   const users = await all("SELECT id, full_name, email FROM users");
   const config = await loadRulesConfig();
   const candidatesVisible = hasFullCandidateAccess(cx.roles) ? () => true : (r) => r.hiring_manager_id === cx.cu.id;

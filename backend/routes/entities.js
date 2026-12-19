@@ -201,7 +201,7 @@ async function filterMrfRows(data, cu, type) {
   if (roles.some(r => ['hr', 'admin', 'management', 'recruiter'].includes(r))) return data.map(trim);
   // a Department Head also sees their department's requisitions once they are submitted
   const headed = new Set((await all("SELECT data FROM entities WHERE type='Department' AND data::jsonb->>'head_user_id'=$1", [cu.id])).map(r => JSON.parse(r.data).name));
-  return data.filter(d => d.mrf_version !== 2 || d.requested_by === cu.id || d.hiring_manager_id === cu.id || (headed.has(d.department) && d.status !== 'draft')).map(trim);
+  return data.filter(d => d.mrf_version !== 2 || d.requested_by === cu.id || d.hiring_manager_id === cu.id || d.jd_approver_id === cu.id || (headed.has(d.department) && d.status !== 'draft')).map(trim);
 }
 
 // Exit cases: HR / admin / management see everything. The employee sees their own case (without HR's private notes and interview).

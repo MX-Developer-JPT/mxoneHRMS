@@ -21,6 +21,7 @@ import VisitorQRScanner from '@/components/visitor/VisitorQRScanner';
 import AttendanceCameraCapture from '@/components/attendance/AttendanceCameraCapture';
 import { generateVisitorPassImage, downloadPass, sharePass } from '@/lib/visitorPass';
 
+import useAutoRefresh from '@/lib/useAutoRefresh';
 // Friendly copy for verifyVisitorQR's status enum — anything not listed
 // (e.g. 'valid') just proceeds straight to the check-in/out flow with no
 // extra messaging needed.
@@ -127,6 +128,7 @@ export default function VisitorManagement() {
   }, []);
 
   useEffect(() => { loadData(); }, [loadData]);
+  useAutoRefresh(() => loadData(true), '/VisitorManagement', 20000);
 
   // Pre-fill the walk-in form's location the moment we know the acting gate
   // admin's own assignment — only when it's unambiguous (exactly one

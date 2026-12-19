@@ -16,6 +16,7 @@ import { safeDate } from '@/lib/dateUtils';
 import MonthRequestFilter from '@/components/requests/MonthRequestFilter';
 import RequestMiniCalendar from '@/components/requests/RequestMiniCalendar';
 
+import useAutoRefresh from '@/lib/useAutoRefresh';
 export default function Reimbursements() {
   const [user, setUser] = useState(null);
   const [employee, setEmployee] = useState(null);
@@ -38,6 +39,7 @@ export default function Reimbursements() {
   useEffect(() => {
     loadData();
   }, []);
+  useAutoRefresh(() => loadData(), '/Reimbursements');
 
   const loadData = async () => {
     try {

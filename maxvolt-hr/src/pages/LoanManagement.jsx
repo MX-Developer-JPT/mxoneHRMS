@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { DollarSign, Calendar, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
+import useAutoRefresh from '@/lib/useAutoRefresh';
 import {
   Dialog,
   DialogContent,
@@ -41,6 +42,7 @@ export default function LoanManagement() {
   useEffect(() => {
     loadData();
   }, []);
+  useAutoRefresh(() => loadData(), '/LoanManagement');
 
   const loadData = async () => {
     try {

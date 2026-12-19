@@ -25,6 +25,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 
+import useAutoRefresh from '@/lib/useAutoRefresh';
 export default function OffCyclePayments() {
   const [payments, setPayments] = useState([]);
   const [employees, setEmployees] = useState([]);
@@ -47,6 +48,7 @@ export default function OffCyclePayments() {
   useEffect(() => {
     loadData();
   }, []);
+  useAutoRefresh(() => loadData(), '/OffCyclePayments');
 
   const loadData = async () => {
     try {
