@@ -142,6 +142,27 @@ export default function CandidateDetailDialog({ candidate, open, onClose, onCand
               <div className="flex items-center gap-2 text-gray-600 min-w-0"><DollarSign className="w-4 h-4 flex-shrink-0" /><span className="truncate">Expected: ₹{localCandidate.expected_ctc?.toLocaleString() || '—'}</span></div>
             </div>
 
+            {/* What the candidate gave in the application (careers page or HR entry) */}
+            {(() => {
+              const c = localCandidate;
+              const lakh = (v) => { const n = Number(v); return n > 0 ? `₹${(n / 100000).toFixed(n % 100000 === 0 ? 0 : 2)} L` : ''; };
+              const skills = Array.isArray(c.key_skills) ? c.key_skills : (c.key_skills ? String(c.key_skills).split(',') : (Array.isArray(c.skills) ? c.skills : []));
+              const rows = [
+                ['Current role', [c.current_designation, c.current_company].filter(Boolean).join(' at ')], ['City', c.current_city], ['Qualification', c.highest_qualification || c.education],
+                ['Current CTC', lakh(c.current_ctc)], ['Expected CTC', lakh(c.expected_ctc)], ['Available from', c.available_from], ['Source', c.source ? String(c.source).replace(/_/g, ' ') : ''],
+              ].filter(([, v]) => v);
+              if (!rows.length && !skills.length && !c.linkedin_url && !c.cover_letter) return null;
+              return (
+                <div className="rounded-lg border bg-gray-50/60 p-3 space-y-2 text-sm">
+                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Application details</p>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1">{rows.map(([k, v]) => <div key={k} className="min-w-0"><span className="text-xs text-gray-500">{k}</span><p className="truncate capitalize-first">{v}</p></div>)}</div>
+                  {skills.length > 0 && <div className="flex flex-wrap gap-1">{skills.slice(0, 20).map((s, i) => <span key={i} className="text-xs bg-white border rounded px-1.5 py-0.5">{String(s).trim()}</span>)}</div>}
+                  {c.linkedin_url && <a href={c.linkedin_url} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 hover:underline break-all block">{c.linkedin_url}</a>}
+                  {c.cover_letter && <p className="text-xs text-gray-600 whitespace-pre-wrap border-t pt-2">{c.cover_letter}</p>}
+                </div>
+              );
+            })()}
+
             {/* CV Actions */}
             <div className="flex gap-3 pt-1 border-t flex-wrap">
               {localCandidate.resume_url ? (

@@ -302,6 +302,7 @@ function JobDetailPage({ jobId, onBack }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [resumeFile, setResumeFile] = useState(null);
+  const [aiConsent, setAiConsent] = useState(false);
   const [reading, setReading] = useState(false);
   const [cvNote, setCvNote] = useState(null);          // { ok, filled, warning, error }
   const [autoFilled, setAutoFilled] = useState({});    // what the CV filled in, so a later CV never overwrites what the applicant typed
@@ -377,6 +378,7 @@ function JobDetailPage({ jobId, onBack }) {
           notice_period: parseInt(form.notice_period) || 0,
           key_skills: form.key_skills ? form.key_skills.split(',').map(s => s.trim()).filter(Boolean) : [],
           resume_url,
+          ai_consent: aiConsent,
         },
       });
 
@@ -396,7 +398,7 @@ function JobDetailPage({ jobId, onBack }) {
 
       if (resume_url && submitRes.data?.candidate_id) {
         base44.functions.invoke('parseResume', {
-          candidate_id: submitRes.data.candidate_id, resume_url, auto_triggered: true
+          candidate_id: submitRes.data.candidate_id, resume_url, auto_triggered: true, ai_consent: aiConsent
         }).catch(() => {});
       }
 
@@ -543,6 +545,12 @@ function JobDetailPage({ jobId, onBack }) {
                   <span>{cvNote.filled > 0 ? `We read your CV and filled ${cvNote.filled} field${cvNote.filled === 1 ? '' : 's'} below (shaded). Please check each one and correct anything that is wrong.` : 'We read your CV, but your form already had everything it said. Please check the details below.'}{cvNote.warning ? ` ${cvNote.warning}` : ''}</span></p>
               )}
               {cvNote && !cvNote.ok && <p className="text-sm text-amber-700 mt-2">{cvNote.error}</p>}
+              {resumeFile && (
+                <label className="flex items-start gap-2 mt-3 text-xs text-gray-500 cursor-pointer">
+                  <input type="checkbox" checked={aiConsent} onChange={e => setAiConsent(e.target.checked)} className="mt-0.5 rounded" />
+                  <span>Optional: I consent to my resume being processed by <strong>Groq</strong>, a third-party AI service, to assess my application in more depth (skills, experience, education and a written summary for our hiring team). Reading your CV to fill this form does not use any AI service, and leaving this unchecked does not affect your application.</span>
+                </label>
+              )}
             </div>
             <div className="grid sm:grid-cols-2 gap-4">
               <div><Label className="text-xs font-semibold">Full Name *</Label><Input className={`mt-1 ${af('full_name')}`} value={form.full_name} onChange={e => set('full_name', e.target.value)} required /></div>

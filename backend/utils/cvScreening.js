@@ -312,3 +312,18 @@ export function scoreProfile(f) {
   const recommendation = overall == null ? 'Not enough information' : overall >= 80 ? 'Strongly Recommend' : overall >= 65 ? 'Recommend' : overall >= 45 ? 'Maybe' : 'Not Recommend';
   return { overall_score: overall, recommendation, criteria: comps.map((c) => ({ key: c.key, label: c.label, weight: Math.round((c.weight / tw) * 100), score: c.score, detail: c.detail })), strengths, gaps };
 }
+
+/** A plain-language read of a screened candidate from computed facts only (used when no AI is permitted). Says what the CV shows, then what stands out. */
+export function factSummary({ name, criteria, result, profile = {} }) {
+  const bits = [];
+  const who = profile.designation ? `${profile.designation}${profile.company ? ` at ${profile.company}` : ''}` : (profile.company ? `works at ${profile.company}` : '');
+  bits.push(`${name || 'The candidate'}${who ? ` — ${who}` : ''}${profile.years != null ? `, ${profile.years} years of experience` : ''}${profile.degree ? `, ${profile.degree}` : ''}.`);
+  const sk = result.criteria?.find((c) => c.key === 'skills');
+  if (sk) bits.push(`${sk.detail}${result.missing_skills?.length ? `; missing: ${result.missing_skills.slice(0, 4).join(', ')}` : ''}.`);
+  const ex = result.criteria?.find((c) => c.key === 'experience'); if (ex) bits.push(`Experience: ${ex.detail}.`);
+  if (profile.career?.job_hopping) bits.push(`Short stays: ${profile.career.roles} roles averaging ${profile.career.avg_tenure_months} months.`);
+  if (profile.career?.longest_gap_months >= 6) bits.push(`A gap of ${profile.career.longest_gap_months} months between roles.`);
+  if (result.knockouts?.length) bits.push(`Knock-out: ${result.knockouts[0]}.`);
+  bits.push(`Overall ${result.overall_score}/100 — ${result.recommendation}.`);
+  return bits.join(' ').replace(/\.\./g, '.');
+}

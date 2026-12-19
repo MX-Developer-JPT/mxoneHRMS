@@ -38,7 +38,7 @@ import { buildSessions, punchesOnlyAdded, applyDeclaredStatus, applyHalfDayLeave
 import { cacheInvalidate, getAnnouncementAudienceUserIds } from './entities.js';
 import { ktSummary, buildAccessChecklist, DOC_TEMPLATES, DOC_TYPES, templatesFor, renderDocTemplate, docGate, exitAnalytics, fnfStatusLabel as fnfStatusLabelOf, clearanceSummary as clearanceSummaryOf, noticeStatus as noticeStatusOf, buildApprovalChain, currentStageOf, STAGE_LABEL, displayStatus, nextExitRef, lastDayFor, needsManagement, noticeDaysFor, evaluateResignation, recoverableShortfall, draftFnF, segregationProblem, closeBlockers, leftStatusFor, isYmd, addDaysYmd, istToday, mergeCfg as mergeExitCfg, EXIT_DEFAULTS } from '../utils/exitPolicy.js';
 import { runNightlyAttendanceAutomation, markExemptEmployeesPresent, markMissingAttendanceAsAbsent, closeUnfinishedSessions, closeStaleOpenSessions } from '../cron/attendanceAutomation.js';
-import { buildCriteria, scoreAgainst, scoreProfile, analyseResumeText, detectSkills, rulesParse, readReport, workHistory, noticeToDays, ctcToRupees, highestDegree } from '../utils/cvScreening.js';
+import { factSummary, buildCriteria, scoreAgainst, scoreProfile, analyseResumeText, detectSkills, rulesParse, readReport, workHistory, noticeToDays, ctcToRupees, highestDegree } from '../utils/cvScreening.js';
 import { createHash } from 'crypto';
 import { extractResumeText } from '../utils/cvReader.js';
 import { readCvFields } from '../utils/cvFields.js';
@@ -2040,6 +2040,9 @@ async function screenCandidate({ candidate_id, job_requisition_id, aiOk = false,
   };
   const result = scoreAgainst(criteria, facts);
   result.resume_grounded = resumeGrounded;
+  const career = parsedResume?.read_report?.career || null;
+  const profile = { designation: pr.current_designation || cand.current_designation, company: pr.current_company || cand.current_company, years, degree: pr.degree || ({ phd: 'PhD', master: "Master's degree", ca: 'CA / CMA', bachelor: "Bachelor's degree", diploma: 'Diploma', iti: 'ITI', school: 'School-level' })[facts.degree?.key] || '', career };
+  if (result.overall_score != null) result.summary = factSummary({ name: cand.full_name || cand.name, criteria, result, profile });
   result.method = aiOk ? 'rules+ai' : 'rules';
   result.read_report = parsedResume?.read_report ? { words: parsedResume.read_report.words, roles_found: parsedResume.read_report.roles_found, completeness: parsedResume.read_report.completeness, sections: parsedResume.read_report.sections, career: parsedResume.read_report.career } : null;
   result.criteria_snapshot = { title: criteria.title, must_skills: criteria.mustSkills, nice_skills: criteria.niceSkills, min_years: criteria.minYears, max_years: criteria.maxYears, ctc_max: criteria.ctcMax, qualifications: criteria.qualifications };
@@ -2049,26 +2052,44 @@ async function screenCandidate({ candidate_id, job_requisition_id, aiOk = false,
     ...((parsedResume?.read_report?.warnings || []).filter(w => w !== parsedResume?.extraction_note)),
     ...(!cand.resume_url ? ['No CV on file — scored from the application form only'] : []),
     ...((parsedResume?.contact_mismatch || []).map(m => `The ${m} on the CV differs from the one on the application`)),
+    ...(career?.job_hopping ? [`Frequent job changes: ${career.roles} roles averaging ${career.avg_tenure_months} months`] : []),
+    ...(career?.longest_gap_months >= 6 ? [`A gap of ${career.longest_gap_months} months between roles`] : []),
+    ...(cand.experience_years > 0 && parsedResume?.computed_experience_years != null && Math.abs(Number(cand.experience_years) - Number(parsedResume.computed_experience_years)) > 2 ? [`The application says ${cand.experience_years} years, the CV's dates add up to ${parsedResume.computed_experience_years}`] : []),
     ...(parsedResume?.experience_ai_value != null ? [`Experience taken from the CV's own dates (${parsedResume.total_experience_years} yrs); an automatic read gave ${parsedResume.experience_ai_value}`] : []),
   ];
 
   // Narrative + interview questions from the AI, grounded in the computed result (the AI cannot change the score).
   if (aiOk && narrative && result.overall_score != null) {
     try {
-      const narrative = await callAI(`You are an experienced recruiter. A CV screening engine has ALREADY scored this candidate; do not change the numbers. Write a short hiring note.
+      const jdText = String(jd.ai_job_description || jd.job_description || jd.jd_current_text || '').slice(0, 2500);
+      const fmtJob = (x) => (typeof x === 'string' ? x : [x?.title || x?.designation, x?.company, x?.period || x?.duration].filter(Boolean).join(' · '));
+      const narrative = await callAI(`You are a senior recruiter screening a candidate. A rules engine has ALREADY scored this candidate against the role; do not change or restate the numbers differently. Your job is an accurate, evidence-based hiring note.
+
+STRICT RULES: use ONLY facts present in the CV text or the application below. Never invent employers, skills, years, degrees or achievements. If something is not in the CV, say it is not shown. Quote or closely paraphrase the CV for each claim. Be specific (names of employers, tools, numbers), not generic.
 
 ROLE: ${criteria.title} (${criteria.department})
-SCORE: ${result.overall_score}/100 — ${result.recommendation}
+MUST-HAVE SKILLS: ${criteria.mustSkills.join(', ') || 'not specified'}
+NICE-TO-HAVE: ${criteria.niceSkills.join(', ') || 'none'}
+EXPERIENCE ASKED: ${criteria.minYears ?? '?'}–${criteria.maxYears ?? 'open'} years
+${jdText ? `JOB DESCRIPTION:\n"""\n${jdText}\n"""\n` : ''}
+ENGINE SCORE: ${result.overall_score}/100 — ${result.recommendation}
 CRITERIA: ${result.criteria.map(c => `${c.label} ${c.score}/100 (${c.detail})`).join('; ')}
 KNOCK-OUTS: ${result.knockouts.join('; ') || 'none'}
 MISSING MUST-HAVE SKILLS: ${result.missing_skills.join(', ') || 'none'}
-${resumeText ? `CV EXCERPT:\n"""\n${resumeText.slice(0, 3500)}\n"""` : 'No CV text available.'}
+CV FLAGS: ${result.cv_flags.join('; ') || 'none'}
 
-Return ONLY JSON: {"summary":"2-3 sentences for the hiring manager","strengths":["up to 4"],"gaps":["up to 4"],"interview_questions":["5 specific questions probing the gaps and the strongest claims"]}`, { json: true, maxTokens: 900 });
+APPLICATION FORM: ${[cand.current_designation && `designation ${cand.current_designation}`, cand.current_company && `company ${cand.current_company}`, years != null && `${years} years`, cand.current_city && `city ${cand.current_city}`, cand.expected_ctc && `expects ₹${Number(ctcToRupees(cand.expected_ctc) || 0).toLocaleString('en-IN')}`, cand.notice_period != null && cand.notice_period !== '' && `notice ${cand.notice_period}`].filter(Boolean).join('; ') || 'minimal'}
+CAREER FROM CV DATES: ${career ? JSON.stringify(career).slice(0, 600) : 'not detectable'}
+${pr.work_history?.roles ? '' : ''}EDUCATION/CERTIFICATIONS: ${[pr.degree, pr.specialization, pr.university, ...(pr.certifications || [])].filter(Boolean).join('; ') || 'see CV'}
+${resumeText ? `CV TEXT:\n"""\n${resumeText.length > 9000 ? resumeText.slice(0, 6500) + '\n...\n' + resumeText.slice(-2500) : resumeText}\n"""` : 'No CV text available — say the note rests on the form only.'}
+
+Return ONLY JSON: {"summary":"3-4 sentences for the hiring manager: who they are, what they have actually done that matters for THIS role, and the main concern","strengths":["up to 5, each tied to the CV"],"gaps":["up to 5, each a missing or unproven requirement"],"red_flags":["only real ones: unexplained gaps, frequent job changes, inconsistencies between form and CV; empty if none"],"interview_questions":["6 specific questions that test the gaps and verify the strongest claims"]}`, { json: true, maxTokens: 1400 });
       if (narrative && typeof narrative === 'object') {
         if (narrative.summary) result.summary = String(narrative.summary).slice(0, 800);
         const merge = (a, b) => [...new Set([...(a || []), ...((Array.isArray(b) ? b : []).map(String))])].slice(0, 8);
         result.strengths = merge(result.strengths, narrative.strengths); result.gaps = merge(result.gaps, narrative.gaps);
+        if (Array.isArray(narrative.red_flags) && narrative.red_flags.length) result.red_flags = narrative.red_flags.map(String).slice(0, 5);
+        result.summary_by = 'ai';
         if (Array.isArray(narrative.interview_questions)) result.interview_questions = narrative.interview_questions.map(String).slice(0, 6);
       }
     } catch (e) { console.warn('[scoreCandidate] narrative failed:', e.message); }
@@ -13737,7 +13758,7 @@ ${contextBlock || 'No employee context available — answer from general policy 
 
       // Read and score the CV as soon as it arrives (rules only — the applicant has no account, and the AI read is triggered by the form).
       // A few seconds' head start lets the form's own AI parse finish first; whichever has already read the CV is reused.
-      if (d.resume_url && resolvedJobId) setTimeout(() => { screenCandidate({ candidate_id: id, job_requisition_id: resolvedJobId, aiOk: false, narrative: false }).catch(e => console.warn('[auto-screen] failed:', e.message)); }, 45000);
+      if (d.resume_url && resolvedJobId) setTimeout(() => { const consent = candidateData?.ai_consent === true; screenCandidate({ candidate_id: id, job_requisition_id: resolvedJobId, aiOk: consent, narrative: consent }).catch(e => console.warn('[auto-screen] failed:', e.message)); }, 45000);
 
       const appBase = process.env.APP_URL || 'https://maxone.maxvoltenergy.com';
       const statusLink = `${appBase}/application-status/${statusToken}`;
