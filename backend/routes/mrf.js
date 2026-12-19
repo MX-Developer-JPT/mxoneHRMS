@@ -193,22 +193,34 @@ async function notifyTrail(rec, cx, opts, { exclude = [], extra = [] } = {}) {
 }
 const escH = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /** The Job Description approval mail: one mail to the requester, Hiring Manager (who decides), HR and the Department Head. */
-async function sendJdApprovalMail(rec, cx, P) {
+async function sendJdApprovalMail(rec, cx, P, { onlyApprover = false } = {}) {
   const head = await deptHeadOf(rec.department);
-  const ids = [...new Set([rec.requested_by, rec.hiring_manager_id, approverId(rec), head, ...(await hrAudience())].filter(Boolean))];
-  const rows = await all("SELECT id, email FROM users WHERE id = ANY($1::text[])", [ids]);
-  const to = rows.map((r) => r.email).filter((e) => e && !e.includes('.disabled-'));
-  if (!to.length) return;
+  const approver = approverId(rec);
   const row = (k, v) => `<tr><td style="padding:4px 12px 4px 0;color:#666">${k}</td><td style="padding:4px 0"><b>${escH(v || '—')}</b></td></tr>`;
-  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:680px">
-    <p style="margin:0 0 4px;color:#F58220;font-weight:bold">Job Description for approval</p>
+  const page = (forApprover) => `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:680px">
+    <p style="margin:0 0 4px;color:#F58220;font-weight:bold">${forApprover ? 'Your approval is needed on a Job Description' : 'Job Description sent for approval'}</p>
     <h2 style="margin:0 0 10px">${escH(rec.requisition_id)} — ${escH(rec.designation)}</h2>
-    <table style="font-size:13px;margin-bottom:12px">${row('Department', rec.department)}${row('Vacancies', rec.number_of_positions || 1)}${row('Requested by', P.name(rec.requested_by))}${row('Hiring Manager', P.name(rec.hiring_manager_id))}${row('JD approver', P.name(approverId(rec)))}${row('Department Head', head ? P.name(head) : '')}${row('Target hiring date', rec.target_hire_date)}</table>
-    <p><b>${escH(P.name(approverId(rec)) || 'The Hiring Manager')}</b> is asked to review and approve the Job Description below. The requester, HR and the Department Head are copied for information.</p>
+    <table style="font-size:13px;margin-bottom:12px">${row('Department', rec.department)}${row('Vacancies', rec.number_of_positions || 1)}${row('Requested by', P.name(rec.requested_by))}${row('Hiring Manager', P.name(rec.hiring_manager_id))}${row('JD approver', P.name(approver))}${row('Department Head', head ? P.name(head) : '')}${row('Target hiring date', rec.target_hire_date)}</table>
+    <p>${forApprover ? `Hello <b>${escH(P.name(approver) || '')}</b>, please review the Job Description below and approve it, ask for changes or reject it.` : `<b>${escH(P.name(approver) || 'The approver')}</b> has been asked to review and approve the Job Description below. You are copied for information.`}</p>
     <div style="border:1px solid #ddd;border-radius:6px;padding:12px;background:#fafafa;white-space:pre-wrap;font-size:13px">${escH(rec.jd_current_text)}</div>
-    <p style="margin-top:16px"><a href="${appUrl()}/ManpowerRequisitions?open=${rec.id}" style="background:#F58220;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold">Open the requisition</a></p>
+    <p style="margin-top:16px"><a href="${appUrl()}/ManpowerRequisitions?open=${rec.id}" style="background:#F58220;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold">${forApprover ? 'Review and approve' : 'Open the requisition'}</a></p>
     <p style="color:#888;font-size:12px">Submitted by ${escH(cx.name)}. Approve, request changes or reject from the requisition page in Maxvolt One.</p></div>`;
-  sendEmail({ to, subject: `Job Description for approval: ${rec.requisition_id} — ${rec.designation}`, html }).catch((e) => console.warn('[mrf] jd mail failed:', e.message));
+  const emailsOf = async (ids) => (await all("SELECT email FROM users WHERE id = ANY($1::text[])", [ids])).map((r) => r.email).filter((e) => e && !e.includes('.disabled-'));
+  // the approver gets a mail of their own, so it can never be lost in the copy list
+  if (approver) {
+    const to = await emailsOf([approver]);
+    let held = !to.length;
+    if (to.length) {
+      try { const r = await sendEmail({ to, subject: `Action needed: approve the Job Description — ${rec.requisition_id} ${rec.designation}`, html: page(true), meta: { source: 'jd-approval' } }); held = !!r?.skipped; }
+      catch (e) { held = true; console.warn('[mrf] approver mail failed:', e.message); }
+    }
+    if (held) await notify([rec.requested_by, rec.hiring_manager_id].filter((x) => x && x !== approver), { title: 'JD approver could not be e-mailed', message: `${P.name(approver)} has no work email (or the mail failed), so the approval request for ${label(rec)} was only sent in the app. Ask an admin to add their work email.`, type: 'warning', link: `/ManpowerRequisitions?open=${rec.id}`, email: false });
+  }
+  if (onlyApprover) return;
+  const others = [...new Set([rec.requested_by, rec.hiring_manager_id, head, ...(await hrAudience())].filter((x) => x && x !== approver))];
+  const to = await emailsOf(others);
+  if (!to.length) return;
+  sendEmail({ to, subject: `Job Description for approval: ${rec.requisition_id} — ${rec.designation}`, html: page(false) }).catch((e) => console.warn('[mrf] jd mail failed:', e.message));
 }
 async function hrAudience() { return (await all("SELECT id FROM users WHERE COALESCE(NULLIF(custom_role,''), role) IN ('hr','admin','recruiter') OR role IN ('hr','admin','recruiter')")).map((r) => r.id); }
 const label = (rec) => `${rec.requisition_id} — ${rec.designation || 'position'} (${rec.department || ''})`;
@@ -744,7 +756,7 @@ const H = {
     addAudit(rec, cx, 'jd_approver_set', a ? `JD approver: ${P.name(a)}` : 'JD approver: the Hiring Manager');
     await save(rec, cx.cu.id);
     if (rec.status === 'pending_hm_approval' && approverId(rec) !== before) {
-      if (approverId(rec) !== cx.cu.id) await notify([approverId(rec)], { title: 'Job Description needs your approval', message: `${cx.name} chose you to approve the Job Description of ${label(rec)}.`, link: `/ManpowerRequisitions?open=${rec.id}`, type: 'warning' });
+      if (approverId(rec) !== cx.cu.id) { await notify([approverId(rec)], { title: 'Job Description needs your approval', message: `${cx.name} chose you to approve the Job Description of ${label(rec)}.`, link: `/ManpowerRequisitions?open=${rec.id}`, type: 'warning', email: false }); await sendJdApprovalMail(rec, cx, P, { onlyApprover: true }); }
       await notifyTrail(rec, cx, { title: 'JD approver changed', message: `${label(rec)}: the Job Description is now with ${P.name(approverId(rec))} for approval.`, email: false }, { exclude: [approverId(rec)] });
     }
     // the Hiring Manager took it back and is the approver again: an already-submitted requisition waits for their own decision

@@ -23,7 +23,7 @@ import ProbationConfirmationTab from '@/components/admin/ProbationConfirmationTa
 import AttendanceTransferTab from '@/components/admin/AttendanceTransferTab';
 import CompOffAdminTab from '@/components/admin/CompOffAdminTab';
 import KioskManagementTab from '@/components/admin/KioskManagementTab';
-import HrEmailTab from '@/components/admin/HrEmailTab';
+import WorkEmailTab from '@/components/admin/WorkEmailTab';
 import LeaveCancelTab from '@/components/admin/LeaveCancelTab';
 import RegularisationDeleteTab from '@/components/admin/RegularisationDeleteTab';
 import LeftGatePassMailTab from '@/components/admin/LeftGatePassMailTab';
@@ -2826,7 +2826,7 @@ export default function AdminPanel() {
     { id: 'notif_health', label: 'Notification Health & MIS Mail', icon: Mail },
     { id: 'walkthrough',label: 'App Walkthrough',    icon: Compass },
     { id: 'email',      label: 'Email Settings',     icon: Mail },
-    { id: 'hr_emails',  label: 'HR Email Addresses', icon: Mail },
+    { id: 'hr_emails',  label: 'Work Emails', icon: Mail },
     { id: 'gp_mail',    label: 'Gate Pass Email', icon: Mail },
     { id: 'gp_whatsapp', label: 'WhatsApp Gate Pass', icon: Mail },
     { id: 'jf_test',    label: 'Joining Forms Test', icon: Mail },
@@ -2885,7 +2885,7 @@ export default function AdminPanel() {
       {tab === 'notif_health' && <NotificationHealthTab />}
       {tab === 'walkthrough' && <WalkthroughTab />}
       {tab === 'email'      && <EmailTab />}
-      {tab === 'hr_emails'  && <HrEmailTab adminFetch={adminFetch} />}
+      {tab === 'hr_emails'  && <WorkEmailTab adminFetch={adminFetch} />}
       {tab === 'ai'         && <AITab />}
       {tab === 'api'        && <ApiIntegrationTab />}
       {tab === 'audit'      && <AuditLogTab />}

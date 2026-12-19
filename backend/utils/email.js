@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { loadHrDirectory, planDistribution } from './hrMail.js';
+import { loadHrDirectory, planDistribution, noteSkippedMail } from './hrMail.js';
 
 // ── Email delivery ───────────────────────────────────────────
 // Mail goes out through Max Mail (our own gateway: Gmail API as no-reply@maxvoltenergy.com) and falls back to Brevo when the
@@ -206,7 +206,14 @@ export async function sendEmail({ to, cc, subject, html, text, attachments, meta
   if (!toList.length) throw new Error('sendEmail: no valid recipient address');
   // HR mailbox mapping and the HR copy are applied here, for every mail the system sends (utils/hrMail.js).
   const { primary, copy } = planDistribution({ to: toList, cc: cleanList(cc), subject, html, text, attachments, meta, scheduledAt, replyTo }, await loadHrDirectory());
+  for (const k of primary.skipped || []) noteSkippedMail(k.address, k.reason, subject);
+  if (!primary.to.length && primary.cc.length) { primary.to = primary.cc; primary.cc = []; }   // everyone addressed directly was filtered out: the copies are the mail
+  if (!primary.to.length) {
+    console.warn(`[email] "${String(subject).slice(0, 60)}" not sent: ${(primary.skipped || []).map((k) => `${k.address} (${k.reason})`).join(', ') || 'no recipient left'}`);
+    return { success: true, skipped: true, skipped_addresses: primary.skipped || [] };
+  }
   const result = await deliver(primary);
+  if ((primary.skipped || []).length) result.skipped_addresses = primary.skipped;
   if (copy) await deliver(copy).catch((e) => console.warn(`[email] HR copy of "${String(subject).slice(0, 60)}" not sent: ${e.message}`));
   return result;
 }

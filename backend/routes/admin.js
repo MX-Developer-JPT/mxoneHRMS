@@ -10,6 +10,7 @@ import { createUserDirect } from '../utils/directUser.js';
 import { isAdminUser, ADMIN_ONLY_MESSAGE } from '../utils/adminProtect.js';
 import { sendEmail, verifyEmail, emailTemplates, getEmailConfig } from '../utils/email.js';
 import { CONFIG_KEY, OPTIONAL_TYPES, HR_USERS_SQL, validEmail, clearHrMailCache } from '../utils/hrMail.js';
+import { registerWorkEmailRoutes } from './workEmails.js';
 
 const router = Router();
 
@@ -375,6 +376,8 @@ router.put('/hr-email-options', adminOnly, handle(async (req, res) => {
   await saveHrConfig(req, { ...cfg, ...next }, { action: 'options', previous_email: before, new_email: describe(next) });
   res.json({ success: true });
 }));
+
+registerWorkEmailRoutes(router, { adminOnly, handle, readConfig: readHrConfig, saveConfig: saveHrConfig });
 
 // ── Celebration alert recipients (birthday / work-anniversary emails) ─────
 const CELEBRATION_KEY = 'celebration_email_config';
