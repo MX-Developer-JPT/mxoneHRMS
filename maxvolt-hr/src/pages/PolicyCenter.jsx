@@ -24,6 +24,7 @@ const COLORS = {
 };
 const EMPTY = { title: '', category: 'other', description: '', file_url: '', file_name: '', is_active: true };
 // Stored links may carry the host of the server that saved them; the page always opens the file from the host it is on.
+const guessCategory = (n) => { const s = n.toLowerCase(); return /leave|maternity|paternity/.test(s) ? 'leave' : /attendance|flexi/.test(s) ? 'attendance' : /travel/.test(s) ? 'travel' : /loan|gratuity|payroll|salary/.test(s) ? 'payroll' : /zero tolerance|posh|harass|conduct|diversity|ethic/.test(s) ? 'conduct' : /safety|uniform|ppe/.test(s) ? 'safety' : 'other'; };
 const rel = (u) => String(u || '').replace(/^https?:\/\/[^/]+(?=\/api\/upload\/file\/)/, '');
 const isPdf = (u) => /\.pdf(\?|#|$)/i.test(String(u || ''));
 const when = (p) => { const d = new Date(p.updated_date || p.created_date || 0); return isNaN(d) || !d.getTime() ? '' : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); };
@@ -112,6 +113,35 @@ export default function PolicyCenter() {
     setSaving(false);
   };
 
+  // Many files at once: each becomes a published policy (title from the file name, category guessed). Names already in the list are skipped.
+  const [bulk, setBulk] = useState(null);
+  const bulkUpload = async (e) => {
+    const files = [...(e.target.files || [])];
+    e.target.value = '';
+    if (!files.length) return;
+    setBulk({ done: 0, total: files.length });
+    let added = 0; const problems = [];
+    const have = new Set(policies.map(p => String(p.title).trim().toLowerCase()));
+    for (const [i, file] of files.entries()) {
+      const title = file.name.replace(/\.[^.]+$/, '').replace(/\s*\(\d+\)\s*$/, '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+      try {
+        if (!/\.(pdf|docx?)$/i.test(file.name)) problems.push(`${file.name}: only PDF or Word files`);
+        else if (have.has(title.toLowerCase())) problems.push(`${title}: already in the Policy Center`);
+        else if (file.size > 25 * 1024 * 1024) problems.push(`${title}: larger than 25 MB`);
+        else {
+          const { file_url } = await base44.integrations.Core.UploadFile({ file });
+          await base44.entities.CompanyPolicy.create({ title, category: guessCategory(file.name), description: '', file_url, file_name: file.name, is_active: true, induction_required: false, uploaded_by: me?.id });
+          have.add(title.toLowerCase()); added++;
+        }
+      } catch (err) { problems.push(`${file.name}: ${err.message}`); }
+      setBulk({ done: i + 1, total: files.length });
+    }
+    setBulk(null);
+    if (added) toast.success(`${added} polic${added === 1 ? 'y' : 'ies'} published — open the pencil on each to add a description or fix the category`);
+    if (problems.length) toast.warning(problems.slice(0, 5).join(' · '), { duration: 12000 });
+    load();
+  };
+
   const remove = async (p) => {
     if (!window.confirm(`Delete "${p.title}" for everyone? Employees who already signed it in the induction keep their signed record.`)) return;
     try { await base44.entities.CompanyPolicy.delete(p.id); toast.success('Policy deleted'); load(); } catch (err) { toast.error(err.message); }
@@ -132,6 +162,10 @@ export default function PolicyCenter() {
         {canManage && (
           <div className="flex items-center gap-2">
             <Link to={createPageUrl('CompanyPolicies')}><Button variant="outline" size="sm"><Settings2 className="w-4 h-4 mr-1.5" />Induction settings</Button></Link>
+            <label className={`inline-flex items-center gap-1.5 cursor-pointer border rounded-md px-3 h-9 text-sm bg-white hover:bg-gray-50 ${bulk ? 'opacity-60 pointer-events-none' : ''}`}>
+              {bulk ? <><Loader2 className="w-4 h-4 animate-spin" />{bulk.done}/{bulk.total}…</> : <><Upload className="w-4 h-4" />Upload several</>}
+              <input type="file" multiple accept=".pdf,.doc,.docx" className="hidden" onChange={bulkUpload} />
+            </label>
             <Button onClick={openNew}><Plus className="w-4 h-4 mr-1.5" />Upload policy</Button>
           </div>
         )}
