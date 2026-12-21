@@ -127,6 +127,14 @@ t('the last Sunday of a month is judged on its real Monday in the next month, an
   const open = lopForMonth({ month: '2026-05', today: '2026-06-01', records: { '2026-05-30': { status: 'leave' } }, holidays: new Map() }).days[30];
   assert.equal(open.kind, 'week_off');
 });
+t('Sunday 20 Dec 2026: Saturday 19 absent and Monday 21 still open on the 21st is not charged; it is charged once Monday is over without attendance', () => {
+  const sun = (today, records = {}) => lopForMonth({ month: '2026-12', today, records, holidays: new Map() }).days[19];
+  assert.equal(sun('2026-12-21').weekday, 'Sunday');
+  assert.equal(sun('2026-12-21').kind, 'week_off');
+  assert.equal(sun('2026-12-21', { '2026-12-19': att('2026-12-19', '09:00', '18:00') }).kind, 'week_off');
+  assert.equal(sun('2026-12-22').kind, 'sandwich');
+  assert.equal(sun('2026-12-22', { '2026-12-21': att('2026-12-21', '09:00', '18:00') }).kind, 'week_off');
+});
 t('an attendance-exempt employee has no charge', () => assert.equal(lopForMonth({ month: '2026-11', today: '2026-11-30', exempt: true }).totals.lop, 0));
 t('restoring a leave backup keeps comp off credited or taken back after it was taken', () => {
   const since = Date.parse('2026-11-20T00:00:00Z');
