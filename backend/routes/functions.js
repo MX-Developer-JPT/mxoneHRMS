@@ -38,7 +38,7 @@ import { buildSessions, punchesOnlyAdded, applyDeclaredStatus, applyHalfDayLeave
 import { cacheInvalidate, getAnnouncementAudienceUserIds } from './entities.js';
 import { ktSummary, buildAccessChecklist, DOC_TEMPLATES, DOC_TYPES, templatesFor, renderDocTemplate, docGate, exitAnalytics, fnfStatusLabel as fnfStatusLabelOf, clearanceSummary as clearanceSummaryOf, noticeStatus as noticeStatusOf, buildApprovalChain, currentStageOf, STAGE_LABEL, displayStatus, nextExitRef, lastDayFor, needsManagement, noticeDaysFor, evaluateResignation, recoverableShortfall, draftFnF, segregationProblem, closeBlockers, leftStatusFor, isYmd, addDaysYmd, istToday, mergeCfg as mergeExitCfg, EXIT_DEFAULTS } from '../utils/exitPolicy.js';
 import { runNightlyAttendanceAutomation, markExemptEmployeesPresent, markMissingAttendanceAsAbsent, closeUnfinishedSessions, closeStaleOpenSessions } from '../cron/attendanceAutomation.js';
-import { sundaySandwiched, addDays as lopAddDays } from '../utils/lopRules.js';
+import { sundaySandwiched, excusedDaysByUser, addDays as lopAddDays } from '../utils/lopRules.js';
 import { factSummary, buildCriteria, scoreAgainst, scoreProfile, analyseResumeText, detectSkills, rulesParse, readReport, workHistory, noticeToDays, ctcToRupees, highestDegree } from '../utils/cvScreening.js';
 import { createHash } from 'crypto';
 import { extractResumeText } from '../utils/cvReader.js';
@@ -1057,6 +1057,13 @@ async function requireAiConsent(cu) {
     const u = await one('SELECT ai_consent_given FROM users WHERE id=$1', [cu.id]);
     return !!u?.ai_consent_given;
   } catch { return false; }
+}
+// Leave and regularisation requests (approved or still waiting) around a period, per user: a Saturday / Monday covered by one is not an absence for the Sunday rule.
+async function loadExcusedDays(from, to) {
+  const f = lopAddDays(from, -1), t = lopAddDays(to, 1);
+  const leaves = (await all("SELECT user_id, data FROM entities WHERE type='Leave' AND data::jsonb->>'status' IN ('approved','pending','manager_approved') AND data::jsonb->>'end_date' >= $1 AND data::jsonb->>'start_date' <= $2", [f, t])).map(r => ({ user_id: r.user_id, ...JSON.parse(r.data) }));
+  const regs = (await all("SELECT user_id, data FROM entities WHERE type='AttendanceRegularisation' AND data::jsonb->>'status' IN ('approved','pending','manager_approved') AND COALESCE(data::jsonb->>'attendance_date', data::jsonb->>'date') BETWEEN $1 AND $2", [f, t])).map(r => ({ user_id: r.user_id, ...JSON.parse(r.data) }));
+  return excusedDaysByUser(leaves, regs);
 }
 const AI_CONSENT_ERROR = { error: 'AI_CONSENT_REQUIRED', message: 'Enable AI Features in Settings to use this.' };
 
@@ -5648,6 +5655,7 @@ router.post('/:name', async (req, res) => {
           .map(r => JSON.parse(r.data).date)
       );
       const _payTodayIST = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+      const _payExcused = await loadExcusedDays(startDate, endDate);
 
       // Shifts — needed to know each employee's REAL working days, so the
       // Sunday sandwich rule below only applies to employees whose shift
@@ -5722,7 +5730,7 @@ router.post('/:name', async (req, res) => {
           // silently thrown away and decided purely by Sat/Mon presence.
           if (weekday === 'Sunday' && !_empWorkingDays.includes('Sunday') && !rec) {
             // both sides truly absent → Sunday LOP; a neighbour in the adjacent month, or one that has not happened yet, is judged like any other
-            if (sundaySandwiched({ date: ds, get: (d) => attByDate[d], isHoliday: (d) => _payHolidaySet.has(d), today: _payTodayIST })) { absentDays++; }
+            if (sundaySandwiched({ date: ds, get: (d) => attByDate[d], isHoliday: (d) => _payHolidaySet.has(d), isExcused: (d) => !!_payExcused[emp.user_id]?.has(d), today: _payTodayIST })) { absentDays++; }
             else { presentDays++; }                             // protected → count as present
             continue;
           }
@@ -6947,6 +6955,7 @@ router.post('/:name', async (req, res) => {
       // Dedups any duplicate rows for the same day, preferring a
       // regularised record — see mapAttendanceByUserDate above.
       const mAttMap = mapAttendanceByUserDate(mAttRows, { truncateDate: true });
+      const mExcused = await loadExcusedDays(monthStart, monthEnd);
       // The day before the month and the day after it: the first and last Sunday are judged on their real Saturday / Monday
       for (const a of parseEntities(await all("SELECT data FROM entities WHERE type='Attendance' AND data::jsonb->>'date' IN ($1,$2)", [lopAddDays(monthStart, -1), lopAddDays(monthEnd, 1)]))) {
         const dt = String(a.date || '').slice(0, 10); if (!dt || !a.user_id) continue;
@@ -7004,7 +7013,7 @@ router.post('/:name', async (req, res) => {
       // Saturday/Sunday check) — a shift that includes Saturday as a
       // working day must not show 'WO' for it just because there's no
       // attendance record yet.
-      const mStatusCode = (rec, dateStr, empRecs, workingDays, doj, lwd) => {
+      const mStatusCode = (rec, dateStr, empRecs, workingDays, doj, lwd, uid) => {
         // A day before the employee even joined the company must never be
         // scored at all — not absent, not week-off, nothing — regardless of
         // what the calendar says about that date. Overrides every other
@@ -7024,7 +7033,7 @@ router.post('/:name', async (req, res) => {
           if (isFuture) return '';
           // A declared holiday flanking this Sunday, a neighbour before the employee's DOJ or after their last day, a neighbour that has not
           // happened yet, and a worked neighbour (also in the adjacent month) all protect it: only two real absences make it 'A'.
-          if (sundaySandwiched({ date: dateStr, get: (d) => empRecs[d], isHoliday: (d) => mHolidaySet.has(d), today: mTodayIST, joined: doj || '', lastDay: lwd || '' })) return 'A';
+          if (sundaySandwiched({ date: dateStr, get: (d) => empRecs[d], isHoliday: (d) => mHolidaySet.has(d), isExcused: (d) => !!mExcused[uid]?.has(d), today: mTodayIST, joined: doj || '', lastDay: lwd || '' })) return 'A';
           return 'WO';
         }
         if (!rec) {
@@ -7130,7 +7139,7 @@ router.post('/:name', async (req, res) => {
         for (let d=1; d<=daysInMonth; d++) {
           const ds = `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
           // blank after a leaver's last working day, like the days before joining
-          const code = afterExit(emp, ds) ? '' : mStatusCode(empRecs[ds], ds, empRecs, workingDays, joinedFrom(emp), isLeaver(emp) ? lastWorkingDay(emp) : '');
+          const code = afterExit(emp, ds) ? '' : mStatusCode(empRecs[ds], ds, empRecs, workingDays, joinedFrom(emp), isLeaver(emp) ? lastWorkingDay(emp) : '', emp.user_id);
           codes.push(code);
           const gatePass = mGatePassMap[`${emp.user_id}|${ds}`];
           if (gatePass) gatePassDays.add(d);
@@ -8784,6 +8793,7 @@ router.post('/:name', async (req, res) => {
           .map(r => JSON.parse(r.data).date)
       );
       const ssTodayIST = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+      const ssExcused = await loadExcusedDays(monthStart, monthEnd);
 
       const otCtx = await loadOvertimeContext();
       const dataRows = employees.map((emp, idx) => {
@@ -8808,7 +8818,7 @@ router.post('/:name', async (req, res) => {
             const [yr, mo, dy] = ds.split('-').map(Number);
             if (new Date(yr, mo-1, dy).getDay() === 0) {
               // Sunday: sandwich policy
-              if (sundaySandwiched({ date: ds, get: (d) => attByDate[d], isHoliday: (d) => ssHolidaySet.has(d), today: ssTodayIST })) { daysAbsent++; }  // both sides truly absent → Sunday LOP
+              if (sundaySandwiched({ date: ds, get: (d) => attByDate[d], isHoliday: (d) => ssHolidaySet.has(d), isExcused: (d) => !!ssExcused[emp.user_id]?.has(d), today: ssTodayIST })) { daysAbsent++; }  // both sides truly absent → Sunday LOP
               else { daysPresent++; }                            // protected → count as present
               continue;
             }

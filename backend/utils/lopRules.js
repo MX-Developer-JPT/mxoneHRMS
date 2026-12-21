@@ -32,16 +32,32 @@ export const isPresentForSandwich = (r) => {
   return !r.status && !!(r.check_in_time || r.biometric_synced);
 };
 
+/** A day that is covered by a leave or a regularisation (approved, or applied for and waiting): not an unexplained absence. */
+export const isExcusedRecord = (r) => !!r && (['leave', 'approved_leave'].includes(r.status) || !!r.leave_id || !!r.regularised);
+/** Dates (YYYY-MM-DD) per user covered by a leave or a regularisation that is approved or still waiting, from the raw requests. */
+export function excusedDaysByUser(leaves = [], regularisations = []) {
+  const out = {};
+  const add = (u, d) => { if (!u || !d) return; (out[u] = out[u] || new Set()).add(d); };
+  for (const l of leaves) {
+    if (!['approved', 'pending', 'manager_approved'].includes(l.status) || l.is_wfh) continue;
+    const st = String(l.start_date || '').slice(0, 10), en = String(l.end_date || l.start_date || '').slice(0, 10);
+    if (!st) continue;
+    for (let d = st, n = 0; d <= en && n < 400; d = addDays(d, 1), n++) add(l.user_id, d);
+  }
+  for (const g of regularisations) if (['approved', 'pending', 'manager_approved'].includes(g.status)) add(g.user_id, String(g.attendance_date || g.date || '').slice(0, 10));
+  return out;
+}
+
 /**
- * Sunday sandwich: an unrecorded Sunday off is lost pay only when BOTH neighbouring days (Saturday and Monday) are genuine absences.
- * A neighbour protects the Sunday when the employee worked it, it is a holiday, it falls outside their employment, or it has not
- * finished yet (today or later: a Monday that has not happened cannot be judged). A neighbour in the adjacent month counts exactly
- * like one inside the month, so the last Sunday of a month is judged on its real Monday, not on a missing record.
- * One day of leave on one side therefore never triggers it: the other side only has to be worked (or still to come) to protect the Sunday.
- * get(date) returns that day's attendance record; isHoliday(date) tells whether it is a holiday for this employee.
+ * Sunday sandwich: an unrecorded Sunday off is lost pay only when BOTH neighbouring days (Saturday and Monday) are genuine absences,
+ * with no leave and no regularisation applied for them. A neighbour protects the Sunday when the employee worked it, it is a holiday,
+ * a leave or regularisation covers it (approved or applied for), it falls outside their employment, or it has not finished yet
+ * (today or later: a Monday that has not happened cannot be judged). A neighbour in the adjacent month counts like one inside the month.
+ * get(date) returns that day's attendance record; isHoliday(date) tells whether it is a holiday; isExcused(date) whether a leave or
+ * regularisation request covers it.
  */
-export function sundaySandwiched({ date, get, isHoliday = () => false, today, joined = '', lastDay = '' }) {
-  const protects = (d) => (today && d >= today) || (joined && d < joined) || (lastDay && d > lastDay) || isHoliday(d) || isPresentForSandwich(get(d));
+export function sundaySandwiched({ date, get, isHoliday = () => false, isExcused = () => false, today, joined = '', lastDay = '' }) {
+  const protects = (d) => (today && d >= today) || (joined && d < joined) || (lastDay && d > lastDay) || isHoliday(d) || isPresentForSandwich(get(d)) || isExcusedRecord(get(d)) || isExcused(d);
   return !protects(addDays(date, -1)) && !protects(addDays(date, 1));
 }
 
@@ -68,6 +84,7 @@ export function lopForMonth({ month, today, records = {}, leaves = [], regularis
   const approved = leaves.filter((l) => l.status === 'approved' && !isWfh(l));
   const pendingLeaves = leaves.filter((l) => ['pending', 'manager_approved'].includes(l.status) && !isWfh(l));
   const pendingRegs = new Set(regularisations.filter((g) => ['pending', 'manager_approved'].includes(g.status)).map((g) => String(g.attendance_date || g.date || '').slice(0, 10)));
+  const excusedAll = {}; for (const set of Object.values(excusedDaysByUser(leaves.map((l) => ({ ...l, user_id: 'x' })), regularisations.map((g) => ({ ...g, user_id: 'x' }))))) for (const d of set) excusedAll[d] = true;
   const totals = { lop: 0, unregularised: 0, pending: 0, pending_leave: 0, pending_regularisation: 0, approved_leave: 0, week_off: 0, holiday: 0, present: 0 };
 
   const days = monthDates(month).map((date) => {
@@ -81,7 +98,7 @@ export function lopForMonth({ month, today, records = {}, leaves = [], regularis
     if (date >= today) return { ...day, kind: leave ? 'approved_leave' : holiday ? 'holiday' : off ? 'week_off' : 'upcoming', note: holiday?.name || '' };
 
     if (off && weekday === 'Sunday' && !rec && !exempt) {
-      if (sundaySandwiched({ date, get: (d) => records[d], isHoliday: (d) => holidays.has(d), today, joined, lastDay })) { day.kind = 'sandwich'; day.lop = 1; day.note = 'Sunday between two days without attendance'; return day; }
+      if (sundaySandwiched({ date, get: (d) => records[d], isHoliday: (d) => holidays.has(d), isExcused: (d) => !!excusedAll[d], today, joined, lastDay })) { day.kind = 'sandwich'; day.lop = 1; day.note = 'Sunday between two days without attendance'; return day; }
       return { ...day, kind: holiday ? 'holiday' : 'week_off', note: holiday?.name || '' };
     }
     if (holiday || off) return { ...day, kind: holiday ? 'holiday' : 'week_off', note: holiday?.name || (rec?.check_in_time ? 'Worked on a non-working day' : '') };

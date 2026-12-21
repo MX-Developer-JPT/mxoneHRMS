@@ -111,9 +111,18 @@ t('the last Sunday of a month is judged on its real Monday in the next month, an
   // 2026-05-31 is a Sunday: Saturday 30 May leave, Monday 1 Jun worked
   const may31 = lopForMonth({ month: '2026-05', today: '2026-06-10', records: { '2026-05-30': { status: 'leave' }, '2026-06-01': att('2026-06-01', '09:00', '18:00') }, holidays: new Map() }).days[30];
   assert.equal(may31.weekday, 'Sunday'); assert.equal(may31.kind, 'week_off');
-  // Saturday leave AND Monday unworked: both sides genuinely out -> still a sandwich
+  // Saturday on leave, Monday unworked: a leave is applied, so the Sunday is protected; Saturday and Monday both plain absences -> sandwich
   const both = lopForMonth({ month: '2026-05', today: '2026-06-10', records: { '2026-05-30': { status: 'leave' } }, holidays: new Map() }).days[30];
-  assert.equal(both.kind, 'sandwich');
+  assert.equal(both.kind, 'week_off');
+  const bare = lopForMonth({ month: '2026-05', today: '2026-06-10', records: {}, holidays: new Map() }).days[30];
+  assert.equal(bare.kind, 'sandwich');
+  // an applied (pending) leave or regularisation on one side also stops it; a rejected one does not
+  const pend = lopForMonth({ month: '2026-05', today: '2026-06-10', records: {}, leaves: [{ status: 'pending', start_date: '2026-06-01', end_date: '2026-06-01' }], holidays: new Map() }).days[30];
+  assert.equal(pend.kind, 'week_off');
+  const reg = lopForMonth({ month: '2026-05', today: '2026-06-10', records: {}, regularisations: [{ status: 'pending', attendance_date: '2026-05-30' }], holidays: new Map() }).days[30];
+  assert.equal(reg.kind, 'week_off');
+  const rej = lopForMonth({ month: '2026-05', today: '2026-06-10', records: {}, leaves: [{ status: 'rejected', start_date: '2026-06-01', end_date: '2026-06-01' }], holidays: new Map() }).days[30];
+  assert.equal(rej.kind, 'sandwich');
   // Monday in the next month has not happened yet: the Sunday is not charged
   const open = lopForMonth({ month: '2026-05', today: '2026-06-01', records: { '2026-05-30': { status: 'leave' } }, holidays: new Map() }).days[30];
   assert.equal(open.kind, 'week_off');
