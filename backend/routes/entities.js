@@ -302,6 +302,12 @@ async function requireAdminForType(cu, res, type) {
     if (!['hr', 'admin'].includes(role)) { res.status(403).json({ error: 'Only HR or admin can create or change announcements' }); return false; }
     return true;
   }
+  // The Policy Center: everyone reads company policies, only HR or admin may add, change or remove one.
+  if (type === 'CompanyPolicy') {
+    const role = await getEffectiveRole(cu);
+    if (!['hr', 'admin'].includes(role)) { res.status(403).json({ error: 'Only HR or admin can add or change company policies' }); return false; }
+    return true;
+  }
   return true;
 }
 

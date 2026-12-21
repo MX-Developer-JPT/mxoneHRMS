@@ -906,6 +906,10 @@ function LayoutInner({ children, currentPageName }) {
   if ((isITDept || isFrontDesk) && !menuGroups.some(g => g.items.some(i => i.page === 'JoiningArrangements'))) {
     menuGroups = [...menuGroups, { label: 'New Joiners', items: [{ name: 'Joining Arrangements', icon: ClipboardList, page: 'JoiningArrangements' }] }];
   }
+  // Policy Center: every role (gate admins and front desk included) can read all published company policies; HR and admin upload them there.
+  if (!menuGroups.some(g => g.items.some(i => i.page === 'PolicyCenter'))) {
+    menuGroups = [...menuGroups, { label: 'Policies', items: [{ name: 'Policy Center', icon: BookOpen, page: 'PolicyCenter' }] }];
+  }
   // Items handed out by the front desk (jackets, T-shirts, raincoats…): the front desk gives them, HR / admin / management see the register, everyone sees their own
   {
     const have = new Set(menuGroups.flatMap(g => g.items.map(i => i.page)));
