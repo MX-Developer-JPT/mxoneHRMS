@@ -44,15 +44,23 @@ const STATUS_CONFIG = {
   interview_done: { label: 'Interviewed',  color: 'bg-purple-100 text-purple-800',  icon: Clock },
 };
 
-// the same list as backend/utils/candidateDocs.js
-const CANDIDATE_DOC_TYPES = [
-  { key: 'aadhaar_card', label: 'Aadhaar Card' },
-  { key: 'pan_card', label: 'PAN Card' },
-  { key: 'salary_slips', label: "Last 3 Months' Salary Slips" },
-  { key: 'bank_statements', label: "Last 6 Months' Bank Statements" },
-  { key: 'previous_offer_letter', label: 'Previous Offer Letter', optional: true },
-  { key: 'previous_appraisal_letter', label: 'Previous Appraisal Letter', optional: true },
+// the same lists as backend/utils/candidateDocs.js: an intern sends identity and education papers only
+const ID_DOCS = [{ key: 'aadhaar_card', label: 'Aadhaar Card' }, { key: 'pan_card', label: 'PAN Card' }];
+const EDU_DOCS = [
+  { key: 'class_10', label: 'Class 10th Marksheet / Certificate' }, { key: 'class_12', label: 'Class 12th Marksheet / Certificate' },
+  { key: 'degree_diploma', label: 'Degree / Diploma (highest qualification)' }, { key: 'other_education', label: 'Other Education Certificates', optional: true },
 ];
+const WORK_DOCS = [
+  { key: 'salary_slips', label: "Last 3 Months' Salary Slips" }, { key: 'bank_statements', label: "Last 6 Months' Bank Statements" },
+  { key: 'previous_offer_letter', label: 'Previous Offer Letter', optional: true }, { key: 'previous_appraisal_letter', label: 'Previous Appraisal Letter', optional: true },
+];
+const DOC_KINDS = {
+  regular: [...ID_DOCS, ...EDU_DOCS, ...WORK_DOCS],
+  intern: [...ID_DOCS, ...EDU_DOCS, { key: 'college_proof', label: 'College ID Card / Bonafide Letter', optional: true }],
+  legacy: [...ID_DOCS, ...WORK_DOCS],
+};
+// a candidate never asked yet is shown the list that a request would send now
+const docTypesOf = (c) => DOC_KINDS[c.doc_kind] || (c.doc_collection_token ? DOC_KINDS.legacy : ((c.offer_draft?.letter_kind || c.offer_kind) === 'internship' ? DOC_KINDS.intern : DOC_KINDS.regular));
 const DOC_STATUS_CONFIG = {
   pending:    { label: 'Pending',    color: 'bg-gray-100 text-gray-600',   icon: Clock },
   submitted:  { label: 'Submitted',  color: 'bg-blue-100 text-blue-700',   icon: FileText },
@@ -93,7 +101,7 @@ function CandidateDocReviewDialog({ candidate, onClose, onRefresh, onRemind, rem
       <p className="text-sm text-gray-500">
         Review the documents of <strong>{candidate.full_name}</strong>. Every required document, and any optional one the candidate sent, must be verified before the offer letter can be sent.
       </p>
-      {CANDIDATE_DOC_TYPES.map(t => {
+      {docTypesOf(candidate).map(t => {
         const d = docs[t.key] || { status: 'pending' };
         const notSentOptional = t.optional && (!d.status || d.status === 'pending');
         const sc = notSentOptional ? { ...DOC_STATUS_CONFIG.pending, label: 'Optional' } : DOC_STATUS_CONFIG[d.status] || DOC_STATUS_CONFIG.pending;

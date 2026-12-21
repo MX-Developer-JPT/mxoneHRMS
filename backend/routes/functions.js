@@ -30,7 +30,7 @@ import { offerOverrides, addDays, isInternship } from '../utils/offerRules.js';
 import { buildInternshipLetterDoc } from '../utils/internshipLetterDoc.js';
 import { properCase } from '../utils/properCase.js';
 import { buildAppointmentLetterDoc, appointmentContent, appointmentData } from '../utils/appointmentLetterDoc.js';
-import { CANDIDATE_DOC_TYPES, blankCandidateDocs, deriveDocCollectionStatus, mergeSubmission, submissionMail } from '../utils/candidateDocs.js';
+import { CANDIDATE_DOC_TYPES, blankCandidateDocs, deriveDocCollectionStatus, mergeSubmission, submissionMail, docKindFor, docTypesFor } from '../utils/candidateDocs.js';
 import { letterStructure, breakup, annexureRows, comparisonRows, ceilingsFrom } from '../utils/letterSalary.js';
 import { validEmail } from '../utils/hrMail.js';
 import { loadOvertimeContext, decorateOvertime } from '../utils/overtimeData.js';
@@ -12344,6 +12344,9 @@ router.post('/:name', async (req, res) => {
       // asking again keeps the same link and whatever has been submitted so far
       const reminder = !!cand.doc_collection_token;
       const token = cand.doc_collection_token || uuidv4();
+      // an intern sends identity and education papers only; everyone else also sends salary slips, bank statements and previous letters
+      const docKind = docKindFor(p.letter_kind || cand.offer_draft?.letter_kind || cand.offer_kind || cand.letter_kind);
+      const nextDocs = reminder && cand.documents ? { ...blankCandidateDocs(docKind), ...cand.documents } : blankCandidateDocs(docKind);
       const offerOut = ['offered', 'offer_accepted'].includes(cand.status);
       const cc = await Offers.documentCc(cand);
       const appBase = process.env.APP_URL || 'https://maxone.maxvoltenergy.com';
@@ -12353,8 +12356,9 @@ router.post('/:name', async (req, res) => {
         ...cand,
         doc_collection_token: token,
         doc_collection_sent_at: now,
-        doc_collection_status: reminder ? cand.doc_collection_status || 'pending' : 'pending',
-        documents: reminder && cand.documents ? cand.documents : blankCandidateDocs(),
+        doc_kind: docKind,
+        doc_collection_status: reminder ? deriveDocCollectionStatus(nextDocs, docKind) : 'pending',
+        documents: nextDocs,
         doc_audit_log: [...(cand.doc_audit_log || []), { action: reminder ? 'reminded' : 'requested', by: cu.id, by_name: actor.name, at: now, cc }],
       };
       await run("UPDATE entities SET data=$1 WHERE id=$2", [JSON.stringify(updated), cRow.id]);
@@ -12374,18 +12378,12 @@ router.post('/:name', async (req, res) => {
               <p>Dear <strong>${cand.full_name || 'Candidate'}</strong>,</p>
               <p>${offerOut ? 'In connection with your offer for' : 'Before we can proceed with your offer letter for'} <strong>${cand.designation || cand.position_applied || 'the role you applied for'}</strong>, please submit the following via the secure link below:</p>
               <ul>
-                <li>Last 3 months' salary slips</li>
-                <li>Last 6 months' bank statements</li>
-                <li>Aadhaar Card</li>
-                <li>PAN Card (a clear photo)</li>
+                ${docTypesFor(docKind).filter(t => !t.optional).map(t => `<li>${t.label}</li>`).join('')}
                 <li>Your expected/confirmed date of joining</li>
                 <li>Whether you currently hold any other offer</li>
               </ul>
-              <p>If you have them, please also upload <strong>(optional)</strong>:</p>
-              <ul>
-                <li>Your previous offer letter</li>
-                <li>Your previous appraisal letter</li>
-              </ul>
+              ${docTypesFor(docKind).some(t => t.optional) ? `<p>If you have them, please also upload <strong>(optional)</strong>:</p>
+              <ul>${docTypesFor(docKind).filter(t => t.optional).map(t => `<li>${t.label}</li>`).join('')}</ul>` : ''}
               <p style="background:#fff7ed;border-left:4px solid #ea580c;padding:10px 12px;"><strong>You can upload more than one file under each item.</strong> For example, a separate PDF for each month’s salary slip or bank statement, and two photos for the Aadhaar card (front and back). PDF, JPG and PNG files are accepted.</p>
               <div style="text-align:center;margin:24px 0;">
                 <a href="${link}" style="display:inline-block;background:#ea580c;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;">Submit Documents</a>
@@ -12397,7 +12395,7 @@ router.post('/:name', async (req, res) => {
       } catch (e) { emailError = e.message; }
       await Offers.offerAudit(candidate_id, emailError ? 'documents_request_failed' : reminder ? 'documents_reminded' : 'documents_requested', actor, { recipient_email: cand.email, cc, ...(emailError ? { error: emailError } : {}) });
 
-      return res.json({ success: true, link, email_error: emailError, cc, reminder, direct: Offers.isDirect(cand), sent_at: now, doc_collection_status: updated.doc_collection_status });
+      return res.json({ success: true, link, email_error: emailError, cc, reminder, direct: Offers.isDirect(cand), sent_at: now, doc_kind: docKind, doc_collection_status: updated.doc_collection_status });
     }
 
     case 'getCandidateDocPortal': {
@@ -12408,7 +12406,9 @@ router.post('/:name', async (req, res) => {
       const cand = JSON.parse(row.data);
       return res.json({ success: true, candidate: {
         full_name: cand.full_name, position_applied: cand.position_applied, department: cand.department,
-        documents: cand.documents || blankCandidateDocs(),
+        documents: { ...blankCandidateDocs(cand.doc_kind), ...(cand.documents || {}) },
+        doc_kind: cand.doc_kind || 'legacy',
+        doc_types: docTypesFor(cand.doc_kind),
         doc_collection_status: cand.doc_collection_status || 'pending',
         expected_doj: cand.expected_doj || '',
         has_other_offer: cand.has_other_offer || false,
@@ -12424,13 +12424,13 @@ router.post('/:name', async (req, res) => {
       const cand = JSON.parse(row.data);
 
       const now = new Date().toISOString();
-      const { documents: nextDocs, added, error } = mergeSubmission(cand.documents, documents, now);
+      const { documents: nextDocs, added, error } = mergeSubmission(cand.documents, documents, now, cand.doc_kind);
       if (error) return res.json({ success: false, error });
 
       const updated = {
         ...cand,
         documents: nextDocs,
-        doc_collection_status: deriveDocCollectionStatus(nextDocs),
+        doc_collection_status: deriveDocCollectionStatus(nextDocs, cand.doc_kind),
         expected_doj: expected_doj || cand.expected_doj || '',
         has_other_offer: !!has_other_offer,
         other_offer_details: has_other_offer ? (other_offer_details || {}) : null,
@@ -12451,7 +12451,7 @@ router.post('/:name', async (req, res) => {
         const c = JSON.parse(r.data);
         return {
           id: r.id, full_name: c.full_name, email: c.email, position_applied: c.position_applied,
-          documents: c.documents || {}, doc_collection_status: c.doc_collection_status || 'pending',
+          documents: c.documents || {}, doc_kind: c.doc_kind || 'legacy', doc_types: docTypesFor(c.doc_kind), doc_collection_status: c.doc_collection_status || 'pending',
           expected_doj: c.expected_doj, has_other_offer: c.has_other_offer, other_offer_details: c.other_offer_details,
           doc_collection_sent_at: c.doc_collection_sent_at, doc_audit_log: c.doc_audit_log || [],
         };
@@ -12475,7 +12475,7 @@ router.post('/:name', async (req, res) => {
       const actor = await Offers.offerActor(cu);
       const denied = Offers.accessProblem(actor, cand);
       if (denied) return res.status(403).json({ success: false, error: denied });
-      const docs = { ...(cand.documents || blankCandidateDocs()) };
+      const docs = { ...(cand.documents || blankCandidateDocs(cand.doc_kind)) };
       const now = new Date().toISOString();
       docs[doc_key] = {
         ...docs[doc_key],
@@ -12486,7 +12486,7 @@ router.post('/:name', async (req, res) => {
       const updated = {
         ...cand,
         documents: docs,
-        doc_collection_status: deriveDocCollectionStatus(docs),
+        doc_collection_status: deriveDocCollectionStatus(docs, cand.doc_kind),
         doc_audit_log: [...(cand.doc_audit_log || []), { action, doc_key, by: cu.id, by_name: actor.name, at: now, reason: reason || null }],
       };
       await run("UPDATE entities SET data=$1 WHERE id=$2", [JSON.stringify(updated), row.id]);

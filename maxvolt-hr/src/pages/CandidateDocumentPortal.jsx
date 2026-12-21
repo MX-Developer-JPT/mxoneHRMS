@@ -9,14 +9,10 @@ import {
   CheckCircle2, Loader2, FileText, AlertCircle, Upload, Clock, XCircle, ShieldCheck, RotateCcw,
 } from 'lucide-react';
 
-// every item takes several files; the same list as backend/utils/candidateDocs.js
-const DOC_TYPES = [
+// every item takes several files; the list for this candidate (intern or regular) comes from the server
+const FALLBACK_TYPES = [
   { key: 'aadhaar_card', label: 'Aadhaar Card', hint: 'Upload both sides: two photos (front and back), or one PDF with both.' },
   { key: 'pan_card', label: 'PAN Card', hint: 'Upload a clear photo of your PAN card.' },
-  { key: 'salary_slips', label: "Last 3 Months' Salary Slips", hint: 'You can select several files, for example 3 PDFs, one for each month.' },
-  { key: 'bank_statements', label: "Last 6 Months' Bank Statements", hint: 'One file for all 6 months, or several files, one for each month.' },
-  { key: 'previous_offer_letter', label: 'Previous Offer Letter', hint: 'Only if you have one: the offer letter from your current or last employer.', optional: true },
-  { key: 'previous_appraisal_letter', label: 'Previous Appraisal Letter', hint: 'Only if you have one: your latest appraisal or increment letter.', optional: true },
 ];
 const MAX_FILES = 20;
 const filesOf = (d) => (d?.files?.length ? d.files : d?.file_url ? [{ file_url: d.file_url, filename: d.filename }] : []);
@@ -85,7 +81,7 @@ export default function CandidateDocumentPortal() {
   });
 
   const handleSubmit = async () => {
-    const someNewUpload = DOC_TYPES.some(t => pending[t.key]);
+    const someNewUpload = Object.keys(pending).length > 0;
     if (!someNewUpload && !expectedDoj) {
       toast.error('Please upload at least one document or confirm your expected date of joining.');
       return;
@@ -143,6 +139,7 @@ export default function CandidateDocumentPortal() {
   );
 
   const docs = candidate?.documents || {};
+  const DOC_TYPES = candidate?.doc_types?.length ? candidate.doc_types : FALLBACK_TYPES;
 
   return (
     <div className="min-h-screen bg-gray-50">

@@ -208,7 +208,7 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
     run('docs', async () => {
       let cid = id;
       if (!cid) { cid = await ensureRecord(); if (!cid) return; } else await call('of_save', payload(cid));   // a corrected email is used
-      const d = await call('sendCandidateDocRequest', { candidate_id: cid });
+      const d = await call('sendCandidateDocRequest', { candidate_id: cid, letter_kind: form.letter_kind });
       if (!d.success) { toast.error(d.error || 'Could not request the documents'); return; }
       if (d.email_error) toast.error(`The request was saved, but the email failed: ${d.email_error}`);
       else toast.success(d.cc.length ? `Document request sent, with ${d.cc.length} HR address(es) in CC` : 'Document request sent');

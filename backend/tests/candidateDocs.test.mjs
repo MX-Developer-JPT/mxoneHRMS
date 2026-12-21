@@ -37,4 +37,24 @@ await t('the PAN card is required; previous offer and appraisal letters count on
   assert.equal(D.deriveDocCollectionStatus({}), 'pending');
   assert.ok(D.mergeSubmission({}, { previous_offer_letter: { files: [f('offer')] } }, 'now').documents.previous_offer_letter.status === 'submitted');
 });
+t('an intern is asked for identity and education papers, never salary slips, bank statements or previous-employer letters', () => {
+  const keys = (k) => D.docTypesFor(k).map((x) => x.key);
+  assert.deepEqual(keys(D.docKindFor('internship')), ['aadhaar_card', 'pan_card', 'class_10', 'class_12', 'degree_diploma', 'other_education', 'college_proof']);
+  for (const k of ['salary_slips', 'bank_statements', 'previous_offer_letter', 'previous_appraisal_letter']) assert.ok(!keys('intern').includes(k), k);
+  assert.deepEqual(Object.keys(D.blankCandidateDocs('intern')), keys('intern'));
+});
+t('a regular offer asks for education as well as identity and employment papers; old requests keep the old list', () => {
+  const r = D.docTypesFor(D.docKindFor('offer')).map((x) => x.key);
+  for (const k of ['aadhaar_card', 'pan_card', 'class_10', 'class_12', 'degree_diploma', 'salary_slips', 'bank_statements']) assert.ok(r.includes(k), k);
+  assert.ok(!D.docTypesFor(undefined).some((x) => x.key === 'class_10'), 'a request sent before this change is not suddenly missing papers');
+});
+t('an intern is verified once identity and education are verified; the education papers are mandatory', () => {
+  const ok = { status: 'verified', files: [f('x')] };
+  const all = { aadhaar_card: ok, pan_card: ok, class_10: ok, class_12: ok, degree_diploma: ok };
+  assert.equal(D.deriveDocCollectionStatus(all, 'intern'), 'verified');
+  assert.equal(D.deriveDocCollectionStatus({ ...all, class_12: { status: 'pending' } }, 'intern'), 'partially_submitted');
+  assert.equal(D.deriveDocCollectionStatus(all, 'regular'), 'partially_submitted', 'a regular offer also needs salary slips and bank statements');
+  assert.equal(D.mergeSubmission({}, { salary_slips: { files: [f('s')] }, class_10: { files: [f('c')] } }, 'now', 'intern').added.map((a) => a.key).join(), 'class_10');
+  assert.ok(!D.submissionMail({ full_name: 'A', doc_kind: 'intern', documents: {} }, [], 'https://app').html.includes('Salary Slips'));
+});
 console.log(`\n${n} passed`);
