@@ -32,6 +32,19 @@ export const isPresentForSandwich = (r) => {
   return !r.status && !!(r.check_in_time || r.biometric_synced);
 };
 
+/**
+ * Sunday sandwich: an unrecorded Sunday off is lost pay only when BOTH neighbouring days (Saturday and Monday) are genuine absences.
+ * A neighbour protects the Sunday when the employee worked it, it is a holiday, it falls outside their employment, or it has not
+ * finished yet (today or later: a Monday that has not happened cannot be judged). A neighbour in the adjacent month counts exactly
+ * like one inside the month, so the last Sunday of a month is judged on its real Monday, not on a missing record.
+ * One day of leave on one side therefore never triggers it: the other side only has to be worked (or still to come) to protect the Sunday.
+ * get(date) returns that day's attendance record; isHoliday(date) tells whether it is a holiday for this employee.
+ */
+export function sundaySandwiched({ date, get, isHoliday = () => false, today, joined = '', lastDay = '' }) {
+  const protects = (d) => (today && d >= today) || (joined && d < joined) || (lastDay && d > lastDay) || isHoliday(d) || isPresentForSandwich(get(d));
+  return !protects(addDays(date, -1)) && !protects(addDays(date, 1));
+}
+
 export function recordCharge(r) {
   const s = r?.status;
   if (!r) return 1;
@@ -68,11 +81,7 @@ export function lopForMonth({ month, today, records = {}, leaves = [], regularis
     if (date >= today) return { ...day, kind: leave ? 'approved_leave' : holiday ? 'holiday' : off ? 'week_off' : 'upcoming', note: holiday?.name || '' };
 
     if (off && weekday === 'Sunday' && !rec && !exempt) {
-      const [sat, mon] = [addDays(date, -1), addDays(date, 1)];
-      // payroll looks only inside the month; a Monday that has not finished cannot be judged yet
-      const kept = (d) => d.startsWith(month) && (isPresentForSandwich(records[d]) || holidays.has(d));
-      const mondayOpen = mon.startsWith(month) && mon >= today;
-      if (!kept(sat) && !kept(mon) && !mondayOpen) { day.kind = 'sandwich'; day.lop = 1; day.note = 'Sunday between two days without attendance'; return day; }
+      if (sundaySandwiched({ date, get: (d) => records[d], isHoliday: (d) => holidays.has(d), today, joined, lastDay })) { day.kind = 'sandwich'; day.lop = 1; day.note = 'Sunday between two days without attendance'; return day; }
       return { ...day, kind: holiday ? 'holiday' : 'week_off', note: holiday?.name || '' };
     }
     if (holiday || off) return { ...day, kind: holiday ? 'holiday' : 'week_off', note: holiday?.name || (rec?.check_in_time ? 'Worked on a non-working day' : '') };

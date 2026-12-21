@@ -38,6 +38,7 @@ import { buildSessions, punchesOnlyAdded, applyDeclaredStatus, applyHalfDayLeave
 import { cacheInvalidate, getAnnouncementAudienceUserIds } from './entities.js';
 import { ktSummary, buildAccessChecklist, DOC_TEMPLATES, DOC_TYPES, templatesFor, renderDocTemplate, docGate, exitAnalytics, fnfStatusLabel as fnfStatusLabelOf, clearanceSummary as clearanceSummaryOf, noticeStatus as noticeStatusOf, buildApprovalChain, currentStageOf, STAGE_LABEL, displayStatus, nextExitRef, lastDayFor, needsManagement, noticeDaysFor, evaluateResignation, recoverableShortfall, draftFnF, segregationProblem, closeBlockers, leftStatusFor, isYmd, addDaysYmd, istToday, mergeCfg as mergeExitCfg, EXIT_DEFAULTS } from '../utils/exitPolicy.js';
 import { runNightlyAttendanceAutomation, markExemptEmployeesPresent, markMissingAttendanceAsAbsent, closeUnfinishedSessions, closeStaleOpenSessions } from '../cron/attendanceAutomation.js';
+import { sundaySandwiched, addDays as lopAddDays } from '../utils/lopRules.js';
 import { factSummary, buildCriteria, scoreAgainst, scoreProfile, analyseResumeText, detectSkills, rulesParse, readReport, workHistory, noticeToDays, ctcToRupees, highestDegree } from '../utils/cvScreening.js';
 import { createHash } from 'crypto';
 import { extractResumeText } from '../utils/cvReader.js';
@@ -5643,9 +5644,10 @@ router.post('/:name', async (req, res) => {
       // into LOP even though the "both sides skipped work to extend a
       // weekend" reasoning the sandwich rule exists for doesn't apply here.
       const _payHolidaySet = new Set(
-        (await all("SELECT data FROM entities WHERE type='Holiday' AND data::jsonb->>'date' >= $1 AND data::jsonb->>'date' <= $2", [startDate, endDate]))
+        (await all("SELECT data FROM entities WHERE type='Holiday' AND data::jsonb->>'date' >= $1 AND data::jsonb->>'date' <= $2", [lopAddDays(startDate, -1), lopAddDays(endDate, 1)]))   // a day either side: the first and last Sunday are judged on their real Saturday / Monday
           .map(r => JSON.parse(r.data).date)
       );
+      const _payTodayIST = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
 
       // Shifts — needed to know each employee's REAL working days, so the
       // Sunday sandwich rule below only applies to employees whose shift
@@ -5662,7 +5664,7 @@ router.post('/:name', async (req, res) => {
 
       const attAllRows = await all(
         "SELECT user_id, data FROM entities WHERE type='Attendance' AND data::jsonb->>'date' >= $1 AND data::jsonb->>'date' <= $2",
-        [startDate, endDate]
+        [lopAddDays(startDate, -1), lopAddDays(endDate, 1)]
       );
       // date-keyed map: user_id → dateStr → record (same structure as muster + salary sheet)
       const attByUser = {};
@@ -5719,11 +5721,8 @@ router.post('/:name', async (req, res) => {
           // Sunday (6-day-week shift) had that real "present" record
           // silently thrown away and decided purely by Sat/Mon presence.
           if (weekday === 'Sunday' && !_empWorkingDays.includes('Sunday') && !rec) {
-            const satDs = fmtDate(new Date(yr, mo-1, dy-1));
-            const monDs = fmtDate(new Date(yr, mo-1, dy+1));
-            const satPresent = isMusterPresent(attByDate[satDs]) || _payHolidaySet.has(satDs);
-            const monPresent = isMusterPresent(attByDate[monDs]) || _payHolidaySet.has(monDs);
-            if (!satPresent && !monPresent) { absentDays++; }  // both sides absent → Sunday LOP
+            // both sides truly absent → Sunday LOP; a neighbour in the adjacent month, or one that has not happened yet, is judged like any other
+            if (sundaySandwiched({ date: ds, get: (d) => attByDate[d], isHoliday: (d) => _payHolidaySet.has(d), today: _payTodayIST })) { absentDays++; }
             else { presentDays++; }                             // protected → count as present
             continue;
           }
@@ -6948,11 +6947,16 @@ router.post('/:name', async (req, res) => {
       // Dedups any duplicate rows for the same day, preferring a
       // regularised record — see mapAttendanceByUserDate above.
       const mAttMap = mapAttendanceByUserDate(mAttRows, { truncateDate: true });
+      // The day before the month and the day after it: the first and last Sunday are judged on their real Saturday / Monday
+      for (const a of parseEntities(await all("SELECT data FROM entities WHERE type='Attendance' AND data::jsonb->>'date' IN ($1,$2)", [lopAddDays(monthStart, -1), lopAddDays(monthEnd, 1)]))) {
+        const dt = String(a.date || '').slice(0, 10); if (!dt || !a.user_id) continue;
+        (mAttMap[a.user_id] = mAttMap[a.user_id] || {})[dt] = mAttMap[a.user_id]?.[dt] || a;
+      }
 
       const mFallbackDays = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
       const mWeekdayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
       const mHolidaySet = new Set(parseEntities(await all(
-        "SELECT data FROM entities WHERE type='Holiday' AND data::jsonb->>'date' >= $1 AND data::jsonb->>'date' <= $2", [monthStart, monthEnd]
+        "SELECT data FROM entities WHERE type='Holiday' AND data::jsonb->>'date' >= $1 AND data::jsonb->>'date' <= $2", [lopAddDays(monthStart, -1), lopAddDays(monthEnd, 1)]
       )).map(h => h.date));
       const mShiftCache = {};
       let mDefaultShift = { days: mFallbackDays };
@@ -7018,19 +7022,9 @@ router.post('/:name', async (req, res) => {
         // working day falls through to normal handling below instead.
         if (dow === 0 && isScheduledOff) {
           if (isFuture) return '';
-          const sat = new Date(dateObj.getTime() - 86400000).toISOString().slice(0,10);
-          const mon = new Date(dateObj.getTime() + 86400000).toISOString().slice(0,10);
-          // A declared holiday flanking this Sunday protects it from the
-          // sandwich rule too — "both sides skipped work to extend the
-          // weekend" doesn't apply when one side was already a company
-          // holiday nobody was expected to work.
-          // A neighboring day before the employee's own DOJ can't count
-          // against them either — otherwise a brand-new joiner's very first
-          // Sunday gets wrongly sandwiched into 'A' by a Saturday that was
-          // before they even joined.
-          const satOk = isMusterWorked(empRecs[sat]) || mHolidaySet.has(sat) || (doj && sat < doj);
-          const monOk = isMusterWorked(empRecs[mon]) || mHolidaySet.has(mon) || (doj && mon < doj) || (lwd && mon > lwd);
-          if (!satOk && !monOk) return 'A';
+          // A declared holiday flanking this Sunday, a neighbour before the employee's DOJ or after their last day, a neighbour that has not
+          // happened yet, and a worked neighbour (also in the adjacent month) all protect it: only two real absences make it 'A'.
+          if (sundaySandwiched({ date: dateStr, get: (d) => empRecs[d], isHoliday: (d) => mHolidaySet.has(d), today: mTodayIST, joined: doj || '', lastDay: lwd || '' })) return 'A';
           return 'WO';
         }
         if (!rec) {
@@ -8762,7 +8756,7 @@ router.post('/:name', async (req, res) => {
       }
 
       // Build date-keyed attendance map — same structure the muster uses for day-by-day tally
-      const attRows2 = parseEntities(await all("SELECT data FROM entities WHERE type='Attendance' AND data::jsonb->>'date' >= $1 AND data::jsonb->>'date' <= $2", [monthStart, monthEnd]));
+      const attRows2 = parseEntities(await all("SELECT data FROM entities WHERE type='Attendance' AND data::jsonb->>'date' >= $1 AND data::jsonb->>'date' <= $2", [lopAddDays(monthStart, -1), lopAddDays(monthEnd, 1)]));   // a day either side for the first / last Sunday
       const attMapSS = {};   // user_id → dateStr → record
       for (const a of attRows2) {
         if (!a.date) continue;
@@ -8786,15 +8780,16 @@ router.post('/:name', async (req, res) => {
       // A holiday flanking a Sunday protects it from the sandwich rule below
       // — see the identical comment in processAdvancedPayroll/exportAttendanceMuster.
       const ssHolidaySet = new Set(
-        (await all("SELECT data FROM entities WHERE type='Holiday' AND data::jsonb->>'date' >= $1 AND data::jsonb->>'date' <= $2", [monthStart, monthEnd]))
+        (await all("SELECT data FROM entities WHERE type='Holiday' AND data::jsonb->>'date' >= $1 AND data::jsonb->>'date' <= $2", [lopAddDays(monthStart, -1), lopAddDays(monthEnd, 1)]))
           .map(r => JSON.parse(r.data).date)
       );
+      const ssTodayIST = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
 
       const otCtx = await loadOvertimeContext();
       const dataRows = employees.map((emp, idx) => {
         const pr        = payrollMap[emp.user_id];
         const attByDate = attMapSS[emp.user_id] || {};
-        const hasAtt    = Object.keys(attByDate).length > 0;
+        const hasAtt    = Object.keys(attByDate).some(k => k >= monthStart && k <= monthEnd);
         const ss        = ssMapSS[emp.user_id] || {};
 
         // ── Attendance tally — day-by-day; sandwich policy for Sundays ─────────────
@@ -8813,11 +8808,7 @@ router.post('/:name', async (req, res) => {
             const [yr, mo, dy] = ds.split('-').map(Number);
             if (new Date(yr, mo-1, dy).getDay() === 0) {
               // Sunday: sandwich policy
-              const satDsSS = fmtDateSS(new Date(yr, mo-1, dy-1));
-              const monDsSS = fmtDateSS(new Date(yr, mo-1, dy+1));
-              const satPresent = isMusterPresentSS(attByDate[satDsSS]) || ssHolidaySet.has(satDsSS);
-              const monPresent = isMusterPresentSS(attByDate[monDsSS]) || ssHolidaySet.has(monDsSS);
-              if (!satPresent && !monPresent) { daysAbsent++; }  // both sides absent → Sunday LOP
+              if (sundaySandwiched({ date: ds, get: (d) => attByDate[d], isHoliday: (d) => ssHolidaySet.has(d), today: ssTodayIST })) { daysAbsent++; }  // both sides truly absent → Sunday LOP
               else { daysPresent++; }                            // protected → count as present
               continue;
             }

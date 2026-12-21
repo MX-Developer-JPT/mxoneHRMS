@@ -1,7 +1,7 @@
 // Database reads shared by Comp Off, the LOP alert and the dashboards, so every screen works from the same figures.
 import { v4 as uuidv4 } from 'uuid';
 import { one, all, run } from '../db.js';
-import { holidayMapFor, DEFAULT_WORKING_DAYS, lopForMonth, monthDates } from './lopRules.js';
+import { holidayMapFor, DEFAULT_WORKING_DAYS, lopForMonth, monthDates, addDays } from './lopRules.js';
 import { dayState } from './compOffRules.js';
 import { dedupeAttendance } from './attendanceHistory.js';
 import { joinedFrom, lastWorkingDay } from './leavers.js';
@@ -74,7 +74,7 @@ export async function lopFor(userId, month, today = istToday()) {
   const cal = await loadCalendar(emp);
   const dates = monthDates(month);
   const [records, leaves, regs] = await Promise.all([
-    attendanceByDate(userId, dates[0], dates[dates.length - 1]),
+    attendanceByDate(userId, addDays(dates[0], -1), addDays(dates[dates.length - 1], 1)),   // one day either side, so the first and last Sunday see their real Saturday / Monday
     all("SELECT id,user_id,data FROM entities WHERE type='Leave' AND (user_id=$1 OR data::jsonb->>'user_id'=$1)", [userId]).then(parse),
     all("SELECT id,user_id,data FROM entities WHERE type='AttendanceRegularisation' AND (user_id=$1 OR data::jsonb->>'user_id'=$1)", [userId]).then(parse),
   ]);

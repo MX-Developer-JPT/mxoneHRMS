@@ -101,6 +101,23 @@ t('a Sunday off between two absences is charged, as in payroll', () => {
   const waiting = lopForMonth({ month: '2026-11', today: '2026-11-09', records: {}, holidays: new Map() });
   assert.equal(waiting.days[7].kind, 'week_off');
 });
+t('the last Sunday of a month is judged on its real Monday in the next month, and one day of leave never triggers the sandwich', () => {
+  // 2026-11-29 is a Sunday; Saturday 28 is on approved leave (an attendance record 'leave'), Monday 30 Nov worked -> protected
+  const sunday = (records, today = '2026-12-05', extra = {}) => lopForMonth({ month: '2026-11', today, records, holidays: new Map(), ...extra }).days[28];
+  assert.equal(sunday({ '2026-11-28': { status: 'leave' }, '2026-11-30': att('2026-11-30', '09:00', '18:00') }).kind, 'week_off');
+  // the first Sunday: Saturday 31 Oct worked, Monday 2 Nov absent -> protected (the Saturday is in the previous month)
+  const first = lopForMonth({ month: '2026-11', today: '2026-11-20', records: { '2026-10-31': att('2026-10-31', '09:00', '18:00') }, holidays: new Map() }).days[0];
+  assert.equal(first.kind, 'week_off');
+  // 2026-05-31 is a Sunday: Saturday 30 May leave, Monday 1 Jun worked
+  const may31 = lopForMonth({ month: '2026-05', today: '2026-06-10', records: { '2026-05-30': { status: 'leave' }, '2026-06-01': att('2026-06-01', '09:00', '18:00') }, holidays: new Map() }).days[30];
+  assert.equal(may31.weekday, 'Sunday'); assert.equal(may31.kind, 'week_off');
+  // Saturday leave AND Monday unworked: both sides genuinely out -> still a sandwich
+  const both = lopForMonth({ month: '2026-05', today: '2026-06-10', records: { '2026-05-30': { status: 'leave' } }, holidays: new Map() }).days[30];
+  assert.equal(both.kind, 'sandwich');
+  // Monday in the next month has not happened yet: the Sunday is not charged
+  const open = lopForMonth({ month: '2026-05', today: '2026-06-01', records: { '2026-05-30': { status: 'leave' } }, holidays: new Map() }).days[30];
+  assert.equal(open.kind, 'week_off');
+});
 t('an attendance-exempt employee has no charge', () => assert.equal(lopForMonth({ month: '2026-11', today: '2026-11-30', exempt: true }).totals.lop, 0));
 t('restoring a leave backup keeps comp off credited or taken back after it was taken', () => {
   const since = Date.parse('2026-11-20T00:00:00Z');
