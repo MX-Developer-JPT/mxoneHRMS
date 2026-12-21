@@ -13182,6 +13182,42 @@ ${P(`This certificate is issued at ${possessive} request and for whatever purpos
 ${sig('Yours faithfully,', 'For Maxvolt Energy Industries Limited', 'Authorised Signatory – Human Resources Department')}
 <p style="margin-top:52px;">Employee Signature: _________________________________&nbsp;&nbsp;&nbsp;&nbsp; Date: _______________</p>`),
 
+        // The company's fixed warning letter: only the subject, the matter itself and (optionally) the stage are written by HR; nothing is made up.
+        warning: () => {
+          const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          const subject = String(extra.subject || '').trim() || 'Violation of company policy / conduct';
+          const stage = String(extra.stage || '').trim();
+          const matterParas = String(extra.details || '').split(/\n{2,}|\r\n\r\n/).map((x) => x.trim()).filter(Boolean);
+          const matter = matterParas.length ? matterParas.map((x) => P(esc(x).replace(/\r?\n/g, '<br>'))).join('') : P('[Details of the matter]');
+          const title = stage ? `WARNING LETTER &ndash; ${esc(stage).toUpperCase()}` : 'WARNING LETTER';
+          const bullet = (t) => `<li style="margin:0 0 4px;">${t}</li>`;
+          return wrap(`
+<p style="text-align:right;margin:0 0 4px;">Date: ${todayDate}</p>
+<p style="text-align:right;font-size:12px;color:#555;margin:0 0 18px;"><strong>Ref:</strong> ${ref}</p>
+<p style="margin:0 0 2px;font-weight:bold;">PRIVATE &amp; CONFIDENTIAL</p>
+<p style="margin:0 0 2px;">To,</p>
+<p style="margin:0 0 2px;font-weight:bold;">${sal} ${esc(empName)}</p>
+<p style="margin:0 0 2px;">Employee Code: ${esc(empCode)}</p>
+<p style="margin:0 0 2px;">${esc(designation)} &ndash; ${esc(department)} Department</p>
+<p style="margin:0 0 18px;">${esc(location)}</p>
+<p style="text-align:center;font-weight:bold;font-size:17px;text-decoration:underline;margin:0 0 14px;">${title}</p>
+${P(`<strong>Subject:</strong> ${esc(subject)}`)}
+${P(`Dear ${sal} ${esc(empName)},`)}
+${P('This letter is to formally bring to your notice the following matter, which has been found to be in breach of the Company&rsquo;s policies and expected standards of conduct:')}
+${matter}
+${P('As an employee of <strong>Maxvolt Energy Industries Limited</strong>, you are expected to:')}
+<ul style="margin:0 0 12px 22px;line-height:1.7;">
+${bullet('Adhere to the Company&rsquo;s attendance, leave and workplace discipline policies.')}
+${bullet('Inform your reporting manager in advance, and obtain approval, for any leave or absence.')}
+${bullet('Maintain professional conduct and respectful behaviour towards all colleagues and team members.')}
+${bullet('Follow all Company policies, rules and instructions.')}
+</ul>
+${P(`Please treat this letter as a <strong>formal written warning${stage ? ` (${esc(stage)})` : ''}</strong>. Any recurrence of such behaviour or violation of Company policies may result in further disciplinary action, as per Company rules. We expect you to take this matter seriously and show immediate improvement in your conduct.`)}
+${P('A copy of this letter will be placed in your personnel file. Please sign below to acknowledge that you have received it.')}
+${sig('Sincerely,', 'For Maxvolt Energy Industries Limited', 'Authorised Signatory')}
+<p style="margin:48px 0 6px;">Employee Signature: _________________________________&nbsp;&nbsp;&nbsp;&nbsp; Date: _______________</p>`);
+        },
+
         internship_offer: () => {
           const startDate = fmtDate(extra.start_date) || '[Start Date]';
           const endDate   = fmtDate(extra.end_date)   || '[End Date]';

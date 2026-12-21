@@ -31,7 +31,7 @@ const LETTER_TYPES = [
   { key: 'internship_experience', label: 'Internship Experience Certificate', fields: [{ k: 'start_date', label: 'Internship Start Date', type: 'date' }, { k: 'end_date', label: 'Internship End Date', type: 'date' }, { k: 'work_summary', label: 'Work Summary (optional)', type: 'textarea' }] },
   { key: 'relieving',       label: 'Relieving Cum Experience Letter', fields: [{ k: 'last_working_day', label: 'Last Working Day', type: 'date' }, { k: 'resignation_date', label: 'Resignation Date', type: 'date' }] },
   { key: 'address_proof',   label: 'Employment / Address Proof', fields: [{ k: 'addressed_to', label: 'Addressed To (e.g., Bank/Embassy)' }, { k: 'purpose', label: 'Purpose' }] },
-  { key: 'warning',         label: 'Warning Letter',          fields: [{ k: 'subject', label: 'Subject' }, { k: 'details', label: 'Issue Details', type: 'textarea' }] },
+  { key: 'warning',         label: 'Warning Letter',          fields: [{ k: 'subject', label: 'Subject' }, { k: 'stage', label: 'Stage (optional, e.g. First / Second / Final warning)' }, { k: 'details', label: 'Issue Details', type: 'textarea' }] },
 ];
 const typeMeta = (k) => LETTER_TYPES.find(t => t.key === k);
 
