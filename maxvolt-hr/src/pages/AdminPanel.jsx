@@ -21,6 +21,7 @@ import NotificationHealthTab from '@/components/admin/NotificationHealthTab';
 import ExitClearanceConfigTab from '@/components/admin/ExitClearanceConfigTab';
 import ProbationConfirmationTab from '@/components/admin/ProbationConfirmationTab';
 import AttendanceTransferTab from '@/components/admin/AttendanceTransferTab';
+import AccountMergeTab from '@/components/admin/AccountMergeTab';
 import CompOffAdminTab from '@/components/admin/CompOffAdminTab';
 import KioskManagementTab from '@/components/admin/KioskManagementTab';
 import WorkEmailTab from '@/components/admin/WorkEmailTab';
@@ -2822,6 +2823,7 @@ export default function AdminPanel() {
     { id: 'att_import', label: 'Attendance Import',  icon: Download },
     { id: 'att_manual', label: 'Manual Attendance',  icon: CalendarClock },
     { id: 'att_transfer', label: 'Attendance Transfer', icon: RotateCcw },
+    { id: 'acc_merge', label: 'Merge Accounts', icon: RotateCcw },
     { id: 'stats',      label: 'Statistics',         icon: BarChart3 },
     { id: 'notify',     label: 'Send Notification',  icon: Bell },
     { id: 'notif_health', label: 'Notification Health & MIS Mail', icon: Mail },
@@ -2884,6 +2886,7 @@ export default function AdminPanel() {
       {tab === 'att_import' && <AttendanceImportTab />}
       {tab === 'att_manual' && <ManualAttendanceTab />}
       {tab === 'att_transfer' && <AttendanceTransferTab />}
+      {tab === 'acc_merge' && <AccountMergeTab />}
       {tab === 'notify'     && <NotifyTab />}
       {tab === 'notif_health' && <NotificationHealthTab />}
       {tab === 'walkthrough' && <WalkthroughTab />}

@@ -2709,6 +2709,12 @@ router.post('/:name', async (req, res) => {
     const { handleRegularisationAdmin } = await import('./regularisationAdmin.js');
     return await handleRegularisationAdmin(name, p, cu, res);
   }
+  // Admin tool: merge two accounts of one person (routes/accountMerge.js) — every mg_* function
+  if (name.startsWith('mg_')) {
+    const { handleAccountMerge } = await import('./accountMerge.js');
+    return await handleAccountMerge(name, p, cu, res);
+  }
+
   // Admin tool: transfer attendance from an old employee code to the new one (routes/attendanceTransfer.js) — every xf_* function
   if (name.startsWith('xf_')) {
     const { handleAttendanceTransfer } = await import('./attendanceTransfer.js');
