@@ -1,7 +1,8 @@
 // Forms that follow an offer letter (see utils/joiningForms.js):
 //   • Employee Enrollment Form — e-mailed to the candidate, who fills it before joining (no login: a private link);
 //   • Pre-Joining Arrangements — e-mailed to the candidate's reporting manager. When it is submitted the whole form goes to the IT
-//     department (mail + app); visiting cards, official phone, official number and hotel booking also go to Front Desk (app).
+//     department (mail + app). Front Desk is mailed too, with their part only (visiting cards, official phone / number, hotel);
+//     they get an app notification when there is something for them to do.
 // Public pages use /api/joining-forms/:token; HR / IT / Front Desk use the jf_* functions (dispatched from functions.js).
 import { Router } from 'express';
 import express from 'express';
@@ -40,7 +41,7 @@ async function notify(userIds, { title, message, link = '/JoiningArrangements', 
 const usersWithRole = async (roles) => all(`SELECT id, email, full_name FROM users WHERE disabled_at IS NULL AND (role = ANY($1) OR custom_role = ANY($1))`, [roles]);
 const recruiterRoles = ['recruiter'];
 
-async function loadConfig() { try { const r = await one('SELECT value FROM settings WHERE key=$1', [CONFIG_KEY]); return { it_emails: [], ...(r?.value ? JSON.parse(r.value) : {}) }; } catch { return { it_emails: [] }; } }
+async function loadConfig() { try { const r = await one('SELECT value FROM settings WHERE key=$1', [CONFIG_KEY]); return { it_emails: [], front_desk_emails: [], ...(r?.value ? JSON.parse(r.value) : {}) }; } catch { return { it_emails: [], front_desk_emails: [] }; } }
 async function saveConfig(c) { await run('INSERT INTO settings(key,value) VALUES($1,$2) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value', [CONFIG_KEY, JSON.stringify(c)]); }
 
 /** People in the IT department (employee department), with their login e-mail. */
@@ -203,13 +204,28 @@ async function afterPrejoining(f) {
     } catch (e) { itMail = `failed: ${e.message}`; console.warn('[joiningForms] IT mail failed:', e.message); }
   }
   f.it_mail = itMail; await save(f);
+
+  // Front Desk: the same notice by e-mail, limited to the joiner's details and the Front Desk answers (as on their screen).
+  const deskUsers = await usersWithRole([FRONT_DESK]);
+  const deskTo = [...new Set([...deskUsers.map((u) => String(u.email || '').trim().toLowerCase()), ...(cfg.front_desk_emails || [])].filter(validEmail))];
+  let deskMail = 'no Front Desk recipient found';
+  if (deskTo.length) {
+    const needed = J.needsFrontDesk(a);
+    const deskAnswers = Object.fromEntries(J.FRONT_DESK_KEYS.filter((k) => a[k] != null).map((k) => [k, a[k]]));
+    const deskRows = [...rows.slice(0, 5), ...J.readable('prejoining', deskAnswers)];
+    try {
+      await sendEmail({ to: deskTo, subject: `${T}Front Desk – joining arrangements: ${f.candidate_name}${f.joining_date ? ` (joins ${day(f.joining_date)})` : ''}`, html: shell('Pre-joining arrangements', `<p><b>${esc(f.recipient_name || 'The reporting manager')}</b> has filled the arrangements needed for a new joiner. ${needed ? 'Please arrange the Front Desk items before the joining date.' : 'Nothing is needed from the Front Desk; this is for your information.'}</p>${table(deskRows)}${needed ? button(`${appUrl()}/JoiningArrangements`, 'Open in Maxvolt One') : ''}`, f.test), meta: { source: 'joining-arrangements-front-desk' } });
+      deskMail = 'sent';
+    } catch (e) { deskMail = `failed: ${e.message}`; console.warn('[joiningForms] Front Desk mail failed:', e.message); }
+  }
+  f.front_desk_mail = deskMail; await save(f);
   const body = J.needsIt(a) ? 'System / e-mail ID needed.' : 'No system or e-mail ID needed.';
   await notify(itUsers.map((u) => u.id), { title: `${T}Joining arrangements: ${f.candidate_name}`, message: `${body} Joins ${day(f.joining_date) || 'soon'}.`, type: 'info' });
   if (J.needsFrontDesk(a)) {
     const asks = [a.visiting_cards === 'Yes' && 'visiting cards', a.official_phone === 'Yes' && 'official phone', a.official_number === 'Yes' && 'official number', a.hotel_booking === 'Yes' && 'hotel booking'].filter(Boolean);
-    await notify((await usersWithRole([FRONT_DESK])).map((u) => u.id), { title: `${T}Front desk: ${f.candidate_name} joining`, message: `Needed: ${asks.join(', ')}. Joins ${day(f.joining_date) || 'soon'}.`, type: 'info' });
+    await notify(deskUsers.map((u) => u.id), { title: `${T}Front desk: ${f.candidate_name} joining`, message: `Needed: ${asks.join(', ')}. Joins ${day(f.joining_date) || 'soon'}.`, type: 'info' });
   }
-  if (f.test) return notify(f.created_by, { title: '[TEST] Pre-joining arrangements submitted', message: `IT mail: ${f.it_mail}. Front desk ${J.needsFrontDesk(a) ? 'was notified' : 'had nothing to do'}.`, type: 'success' });
+  if (f.test) return notify(f.created_by, { title: '[TEST] Pre-joining arrangements submitted', message: `IT mail: ${f.it_mail}. Front Desk mail: ${f.front_desk_mail}.`, type: 'success' });
   await notify([...(await usersWithRole(HR)), ...(await usersWithRole(recruiterRoles))].map((u) => u.id), { title: 'Pre-joining arrangements submitted', message: `${f.recipient_name || 'The manager'} filled the arrangements for ${f.candidate_name}.`, type: 'success' });
 }
 
@@ -265,7 +281,7 @@ async function viewerOf(cu) {
   return { id: cu.id, admin: roles.includes('admin'), roles, hr: roles.some((r) => HR.includes(r)), recruiter: roles.includes('recruiter'), frontDesk: roles.includes(FRONT_DESK), it: J.isItDept(dept) };
 }
 
-const summary = (f) => ({ id: f.id, kind: f.kind, label: J.KIND_LABEL[f.kind], candidate_id: f.candidate_id, candidate_name: f.candidate_name, designation: f.designation, department: f.department, joining_date: f.joining_date, recipient_name: f.recipient_name, recipient_email: f.recipient_email, test: !!f.test, status: f.status, created_at: f.created_at, submitted_at: f.submitted_at || null, mails: (f.mails || []).slice(-3), it_mail: f.it_mail || null, cc_user_ids: f.cc_user_ids || [], cc_extra: f.cc_extra || [], cc_emails: f.cc_emails || [] });
+const summary = (f) => ({ id: f.id, kind: f.kind, label: J.KIND_LABEL[f.kind], candidate_id: f.candidate_id, candidate_name: f.candidate_name, designation: f.designation, department: f.department, joining_date: f.joining_date, recipient_name: f.recipient_name, recipient_email: f.recipient_email, test: !!f.test, status: f.status, created_at: f.created_at, submitted_at: f.submitted_at || null, mails: (f.mails || []).slice(-3), it_mail: f.it_mail || null, front_desk_mail: f.front_desk_mail || null, cc_user_ids: f.cc_user_ids || [], cc_extra: f.cc_extra || [], cc_emails: f.cc_emails || [] });
 
 /** What this viewer may see of one form. */
 function shape(f, v) {
@@ -415,14 +431,19 @@ export async function handleJoiningForms(name, p, cu, res) {
       if (cand.offer_status !== 'accepted') return fail(res, 'Joining forms can be sent only after the candidate has accepted the offer letter.');
       return res.json({ success: true, ...(await issueForms(cand, { id: cu.id })) });
     }
-    if (name === 'jf_config_get') return res.json({ success: true, config: await loadConfig(), it_people: (await itPeople()).map((u) => ({ name: u.full_name, email: u.email })) });
+    if (name === 'jf_config_get') return res.json({ success: true, config: await loadConfig(), it_people: (await itPeople()).map((u) => ({ name: u.full_name, email: u.email })), front_desk_people: (await usersWithRole([FRONT_DESK])).map((u) => ({ name: u.full_name, email: u.email })) });
     if (name === 'jf_config_save') {
       if (!v.hr) return fail(res, 'Only HR or admin can change this.', 403);
-      const emails = [...new Set(String(Array.isArray(p.it_emails) ? p.it_emails.join(',') : p.it_emails || '').split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))];
-      const bad = emails.find((e) => !validEmail(e));
-      if (bad) return fail(res, `"${bad}" is not a valid e-mail address.`);
-      if (emails.length > 10) return fail(res, 'At most 10 addresses.');
-      await saveConfig({ it_emails: emails });
+      const next = await loadConfig();
+      for (const key of ['it_emails', 'front_desk_emails']) {
+        if (p[key] === undefined) continue;      // a list that was not sent stays as it is
+        const emails = [...new Set(String(Array.isArray(p[key]) ? p[key].join(',') : p[key] || '').split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))];
+        const bad = emails.find((e) => !validEmail(e));
+        if (bad) return fail(res, `"${bad}" is not a valid e-mail address.`);
+        if (emails.length > 10) return fail(res, 'At most 10 addresses in each list.');
+        next[key] = emails;
+      }
+      await saveConfig(next);
       return res.json({ success: true, config: await loadConfig() });
     }
     return fail(res, `Unknown function ${name}`, 404);

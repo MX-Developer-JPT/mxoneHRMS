@@ -48,7 +48,7 @@ export default function JoiningFormsTestTab() {
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><FlaskConical className="w-5 h-5 text-amber-700" />Joining Forms — test environment</CardTitle></CardHeader>
         <CardContent className="space-y-4 text-sm">
-          <p className="text-gray-600">Sends the real e-mails for a made-up joiner so you can fill the forms yourself. When the Pre-Joining form is submitted, IT gets the real e-mail and app notification and Front Desk gets theirs if a card, phone, number or hotel is needed. Everything is marked <b>TEST</b>; no candidate or employee record is created or changed, and HR and recruiters are not notified.</p>
+          <p className="text-gray-600">Sends the real e-mails for a made-up joiner so you can fill the forms yourself. When the Pre-Joining form is submitted, IT and Front Desk get the real e-mails; IT gets an app notification, and Front Desk gets one if a card, phone, number or hotel is needed. Everything is marked <b>TEST</b>; no candidate or employee record is created or changed, and HR and recruiters are not notified.</p>
           <div className="grid sm:grid-cols-2 gap-3">
             <label className="space-y-1"><span className="text-xs text-gray-500">Test candidate name</span><Input value={f.candidate_name} onChange={(e) => set('candidate_name', e.target.value)} placeholder="Test Candidate" /></label>
             <label className="space-y-1"><span className="text-xs text-gray-500">Candidate e-mail (receives the Enrollment form)</span><Input value={f.candidate_email} onChange={(e) => set('candidate_email', e.target.value)} placeholder="your own address" /></label>
@@ -76,7 +76,7 @@ export default function JoiningFormsTestTab() {
           {!forms.length && <p className="text-sm text-gray-500">None yet.</p>}
           {forms.map((x) => (
             <div key={x.id} className="flex items-center gap-3 rounded-lg border p-2.5 text-sm">
-              <div className="flex-1 min-w-0"><div className="font-medium truncate">{x.label} — {x.candidate_name}</div><div className="text-xs text-gray-500 truncate">Sent to {x.recipient_email} · {when(x.created_at)}{x.it_mail ? ` · IT mail: ${x.it_mail}` : ''}</div></div>
+              <div className="flex-1 min-w-0"><div className="font-medium truncate">{x.label} — {x.candidate_name}</div><div className="text-xs text-gray-500 truncate">Sent to {x.recipient_email} · {when(x.created_at)}{x.it_mail ? ` · IT mail: ${x.it_mail}` : ''}{x.front_desk_mail ? ` · Front Desk mail: ${x.front_desk_mail}` : ''}</div></div>
               <Badge className={x.status === 'submitted' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'}>{x.status === 'submitted' ? `Submitted ${when(x.submitted_at)}` : 'Waiting'}</Badge>
             </div>
           ))}
