@@ -20,6 +20,8 @@ export default function WhatsAppGatePassTab() {
   const [visitors, setVisitors] = useState(true);
   const [rows, setRows] = useState([]);          // [{ user_id, phone }]
   const [find, setFind] = useState('');
+  const [hosts, setHosts] = useState([]);        // visitor requests on another number: [{ user_id, phone }]
+  const [findHost, setFindHost] = useState('');
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -27,7 +29,7 @@ export default function WhatsAppGatePassTab() {
   const load = useCallback(async () => {
     try {
       const d = await call('mt_config_get', {});
-      setData(d); setEnabled(d.config.enabled); setVisitors(d.config.visitors !== false); setRows(d.config.approvers); setDirty(false); setError('');
+      setData(d); setEnabled(d.config.enabled); setVisitors(d.config.visitors !== false); setRows(d.config.approvers); setHosts(d.config.visitor_numbers || []); setDirty(false); setError('');
       call('mt_status', {}).then(setStatus).catch(() => {});
     } catch (e) { setError(e.message); }
   }, []);
@@ -38,10 +40,14 @@ export default function WhatsAppGatePassTab() {
   const q = find.trim().toLowerCase();
   const matches = q ? (data?.employees || []).filter((e) => !chosen.has(e.user_id) && `${e.name} ${e.code} ${e.department} ${e.designation}`.toLowerCase().includes(q)).slice(0, 8) : [];
   const edit = (fn) => { setRows(fn); setDirty(true); };
+  const editHosts = (fn) => { setHosts(fn); setDirty(true); };
+  const hq = findHost.trim().toLowerCase();
+  const hostChosen = new Set(hosts.map((h) => h.user_id));
+  const hostMatches = hq ? (data?.employees || []).filter((e) => !hostChosen.has(e.user_id) && `${e.name} ${e.code} ${e.department} ${e.designation}`.toLowerCase().includes(hq)).slice(0, 8) : [];
   const addManagement = () => edit((r) => [...r, ...(data.employees || []).filter((e) => e.management && !chosen.has(e.user_id)).map((e) => ({ user_id: e.user_id, phone: '' }))]);
   const save = async () => {
     setBusy(true);
-    try { const d = await call('mt_config_save', { enabled, visitors, approvers: rows }); setRows(d.config.approvers); setEnabled(d.config.enabled); setDirty(false); toast.success('Saved'); load(); }
+    try { const d = await call('mt_config_save', { enabled, visitors, approvers: rows, visitor_numbers: hosts }); setRows(d.config.approvers); setHosts(d.config.visitor_numbers || []); setEnabled(d.config.enabled); setDirty(false); toast.success('Saved'); load(); }
     catch (e) { toast.error(e.message); }
     setBusy(false);
   };
@@ -64,7 +70,7 @@ export default function WhatsAppGatePassTab() {
 
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead><tr className="text-left bg-gray-100">{['Approver', 'Department', 'Direct reports', 'WhatsApp number', 'Number used', ''].map((h) => <th key={h} className="px-2 py-2 whitespace-nowrap">{h}</th>)}</tr></thead>
+              <thead><tr className="text-left bg-gray-100">{['Approver', 'Department', 'Direct reports', 'Gate pass number', 'Number used', ''].map((h) => <th key={h} className="px-2 py-2 whitespace-nowrap">{h}</th>)}</tr></thead>
               <tbody>
                 {rows.map((r) => {
                   const e = byId[r.user_id] || {};
@@ -102,6 +108,47 @@ export default function WhatsAppGatePassTab() {
             <Button type="button" size="sm" disabled={!dirty || busy} onClick={save}>{busy ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Save className="w-4 h-4 mr-1" />}Save</Button>
           </div>
           {data.config.updated_at && <p className="text-xs text-gray-400">Last saved {when(data.config.updated_at)}{data.config.updated_by_name ? ` by ${data.config.updated_by_name}` : ''}</p>}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-2"><CardTitle className="text-base">Visitor approval numbers</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-gray-600">Add only the employees who should get visitor approval requests on a <b>different</b> number. Everyone else gets them on the mobile number in the employee master.</p>
+          {!visitors && <p className="text-sm text-amber-800 bg-amber-50 rounded-md px-3 py-2">Visitor requests on WhatsApp are switched off above, so nothing is sent to anyone.</p>}
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead><tr className="text-left bg-gray-100">{['Employee', 'Department', 'Number in employee master', 'Send visitor requests to', ''].map((h) => <th key={h} className="px-2 py-2 whitespace-nowrap">{h}</th>)}</tr></thead>
+              <tbody>
+                {hosts.map((h) => {
+                  const e = byId[h.user_id] || {};
+                  return (
+                    <tr key={h.user_id} className="border-b align-middle">
+                      <td className="px-2 py-2"><p className="font-medium">{e.name || 'Unknown employee'}</p><p className="text-gray-400">{[e.code, e.designation].filter(Boolean).join(' · ')}</p></td>
+                      <td className="px-2 py-2">{e.department}</td>
+                      <td className="px-2 py-2">{e.phone || <span className="text-gray-400">None</span>}</td>
+                      <td className="px-2 py-2"><Input className="h-8 w-44" inputMode="tel" placeholder="10-digit mobile number" aria-label={`Visitor request number for ${e.name || 'employee'}`} value={h.phone} onChange={(ev) => editHosts((x) => x.map((y) => (y.user_id === h.user_id ? { ...y, phone: ev.target.value } : y)))} /></td>
+                      <td className="px-2 py-2"><button type="button" aria-label="Remove" className="text-gray-400 hover:text-red-600" onClick={() => editHosts((x) => x.filter((y) => y.user_id !== h.user_id))}><X className="w-4 h-4" /></button></td>
+                    </tr>
+                  );
+                })}
+                {!hosts.length && <tr><td colSpan={5} className="py-8 text-center text-gray-400">No one added — every host gets visitor requests on their employee master number.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <div className="relative max-w-md">
+            <Input placeholder="Add an employee: type a name, code or department" value={findHost} onChange={(e) => setFindHost(e.target.value)} />
+            {!!hostMatches.length && (
+              <div className="absolute z-10 mt-1 w-full bg-white border rounded-md shadow-lg">
+                {hostMatches.map((e) => (
+                  <button key={e.user_id} type="button" className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 flex items-center justify-between" onClick={() => { editHosts((x) => [...x, { user_id: e.user_id, phone: '' }]); setFindHost(''); }}>
+                    <span>{e.name} <span className="text-gray-400">{[e.code, e.department].filter(Boolean).join(' · ')}</span></span><Plus className="w-4 h-4" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <Button type="button" size="sm" disabled={!dirty || busy} onClick={save}>{busy ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Save className="w-4 h-4 mr-1" />}Save</Button>
         </CardContent>
       </Card>
 

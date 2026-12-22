@@ -42,14 +42,19 @@ async function directoryOf(userId) {
 }
 
 // The admin's choice of whose gate pass requests go to WhatsApp: the approvers (managers) picked in Admin Panel, each with
-// an optional WhatsApp number that replaces the one on their employee record. One private MaxtickConfig row.
+// an optional WhatsApp number that replaces the one on their employee record. visitor_numbers is a separate list for visitor
+// approval: only the employees on it get those requests on another number, everyone else on their employee record's number.
+// One private MaxtickConfig row.
 export async function getConfig() {
   const r = await one("SELECT id, data FROM entities WHERE type='MaxtickConfig' ORDER BY created_at LIMIT 1");
   const d = r ? parse(r.data) : {};
-  return { id: r?.id || '', enabled: d.enabled === true, visitors: d.visitors !== false, visitor_template: d.visitor_template || '', approvers: Array.isArray(d.approvers) ? d.approvers.filter((a) => a?.user_id).map((a) => ({ user_id: String(a.user_id), phone: String(a.phone || '') })) : [], updated_by_name: d.updated_by_name || '', updated_at: d.updated_at || '' };
+  const list = (v) => (Array.isArray(v) ? v.filter((a) => a?.user_id).map((a) => ({ user_id: String(a.user_id), phone: String(a.phone || '') })) : []);
+  // never saved yet: the numbers already set for gate pass approvers were used for their visitors too, so they start the list
+  const visitor_numbers = Array.isArray(d.visitor_numbers) ? list(d.visitor_numbers) : list(d.approvers).filter((a) => a.phone);
+  return { visitor_numbers, id: r?.id || '', enabled: d.enabled === true, visitors: d.visitors !== false, visitor_template: d.visitor_template || '', approvers: list(d.approvers), updated_by_name: d.updated_by_name || '', updated_at: d.updated_at || '' };
 }
 async function saveConfig(c, by) {
-  const data = { enabled: !!c.enabled, visitors: c.visitors !== false, approvers: c.approvers, updated_by_name: by, updated_at: new Date().toISOString() };
+  const data = { enabled: !!c.enabled, visitors: c.visitors !== false, approvers: c.approvers, visitor_numbers: c.visitor_numbers, updated_by_name: by, updated_at: new Date().toISOString() };
   const cur = await getConfig();
   if (cur.id) await run('UPDATE entities SET data=$1, updated_at=NOW()::TEXT WHERE id=$2', [JSON.stringify({ ...data, id: cur.id }), cur.id]);
   else { const id = uuidv4(); await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'MaxtickConfig',NULL,'active',$2)", [id, JSON.stringify({ ...data, id })]); }
@@ -176,8 +181,8 @@ export async function requestVisitorApprovalViaMaxtick(visitId, { force = false 
     const existing = await visitLog(visit.id);
     if (existing && !force && ['sent', 'answered'].includes(existing.state)) return existing;
     const host = await directoryOf(visit.host_user_id);
-    const chosen = conf.approvers.find((a) => a.user_id === host.id);
-    if (chosen?.phone) host.phone = chosen.phone;
+    const other = conf.visitor_numbers.find((a) => a.user_id === host.id);
+    if (other?.phone) host.phone = other.phone;
     const base = { pass_id: visit.id, pass_no: V.visitRef(visit.id), kind: 'visitor', employee_name: visit.visitor_name || '', manager_user_id: host.id, manager_name: host.name, to: M.e164(host.phone), requested_at: new Date().toISOString() };
     const log = existing ? { ...existing, ...base, error: '' } : { ...base };
     const fail = async (error) => { const l = { ...log, state: 'failed', error: String(error).slice(0, 300) }; return l.id ? (await saveVisitLog(l), l) : newVisitLog(l); };
@@ -317,7 +322,17 @@ export async function handleMaxtick(name, p, cu, res) {
       if (phone && !M.e164(phone)) return res.status(400).json({ success: false, error: `"${phone}" is not a valid mobile number` });
       approvers.push({ user_id: id, phone });
     }
-    return res.json({ success: true, config: await saveConfig({ enabled: p.enabled, visitors: p.visitors, approvers }, u?.full_name || '') });
+    let visitor_numbers = (await getConfig()).visitor_numbers;
+    if (Array.isArray(p.visitor_numbers)) {
+      const hosts = new Set(); visitor_numbers = [];
+      for (const a of p.visitor_numbers) {
+        const id = String(a?.user_id || ''); if (!id || hosts.has(id)) continue; hosts.add(id);
+        const phone = String(a.phone || '').trim();
+        if (!M.e164(phone)) return res.status(400).json({ success: false, error: phone ? `"${phone}" is not a valid mobile number` : 'Enter the visitor request number for every employee on the list, or remove them' });
+        visitor_numbers.push({ user_id: id, phone });
+      }
+    }
+    return res.json({ success: true, config: await saveConfig({ enabled: p.enabled, visitors: p.visitors, approvers, visitor_numbers }, u?.full_name || '') });
   }
   if (name === 'mt_status') {
     let connection = { ok: false, error: 'Not set up: add MAXTICK_URL and MAXTICK_API_KEY in Railway.' };
