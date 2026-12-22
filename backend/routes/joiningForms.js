@@ -318,7 +318,7 @@ export async function handleJoiningForms(name, p, cu, res) {
     if (name === 'jf_list') {
       const rows = (await everyone()).map((f) => shape(f, v)).filter(Boolean);
       rows.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
-      return res.json({ success: true, forms: rows.map(({ answers, definition, ...s }) => s), can_manage: v.hr || v.recruiter, can_configure: v.hr, can_send: v.hr || v.recruiter, audience: v.hr ? 'hr' : v.recruiter ? 'recruiter' : v.it ? 'it' : 'front_desk' });
+      return res.json({ success: true, forms: rows.map(({ answers, definition, ...s }) => s), can_manage: v.hr || v.recruiter, can_send: v.hr || v.recruiter, audience: v.hr ? 'hr' : v.recruiter ? 'recruiter' : v.it ? 'it' : 'front_desk' });
     }
     if (name === 'jf_get') {
       const f = await load(String(p.id || ''));
@@ -353,6 +353,21 @@ export async function handleJoiningForms(name, p, cu, res) {
         return res.json({ success: true, results: out });
       }
       return fail(res, `Unknown function ${name}`, 404);
+    }
+    if (name.startsWith('jf_config_') && !v.admin) return fail(res, 'Only an administrator can see or change these e-mail settings.', 403);
+    if (name === 'jf_config_get') return res.json({ success: true, config: await loadConfig(), it_people: (await itPeople()).map((u) => ({ name: u.full_name, email: u.email })), front_desk_people: (await usersWithRole([FRONT_DESK])).map((u) => ({ name: u.full_name, email: u.email })) });
+    if (name === 'jf_config_save') {
+      const next = await loadConfig();
+      for (const key of ['it_emails', 'front_desk_emails']) {
+        if (p[key] === undefined) continue;      // a list that was not sent stays as it is
+        const emails = [...new Set(String(Array.isArray(p[key]) ? p[key].join(',') : p[key] || '').split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))];
+        const bad = emails.find((e) => !validEmail(e));
+        if (bad) return fail(res, `"${bad}" is not a valid e-mail address.`);
+        if (emails.length > 10) return fail(res, 'At most 10 addresses in each list.');
+        next[key] = emails;
+      }
+      await saveConfig(next);
+      return res.json({ success: true, config: await loadConfig() });
     }
     if (!(v.hr || v.recruiter)) return fail(res, 'Only HR, admin or recruiters can do this.', 403);
     if (name === 'jf_resend') {
@@ -430,21 +445,6 @@ export async function handleJoiningForms(name, p, cu, res) {
       const cand = { ...JSON.parse(c.data), id: c.id };
       if (cand.offer_status !== 'accepted') return fail(res, 'Joining forms can be sent only after the candidate has accepted the offer letter.');
       return res.json({ success: true, ...(await issueForms(cand, { id: cu.id })) });
-    }
-    if (name === 'jf_config_get') return res.json({ success: true, config: await loadConfig(), it_people: (await itPeople()).map((u) => ({ name: u.full_name, email: u.email })), front_desk_people: (await usersWithRole([FRONT_DESK])).map((u) => ({ name: u.full_name, email: u.email })) });
-    if (name === 'jf_config_save') {
-      if (!v.hr) return fail(res, 'Only HR or admin can change this.', 403);
-      const next = await loadConfig();
-      for (const key of ['it_emails', 'front_desk_emails']) {
-        if (p[key] === undefined) continue;      // a list that was not sent stays as it is
-        const emails = [...new Set(String(Array.isArray(p[key]) ? p[key].join(',') : p[key] || '').split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))];
-        const bad = emails.find((e) => !validEmail(e));
-        if (bad) return fail(res, `"${bad}" is not a valid e-mail address.`);
-        if (emails.length > 10) return fail(res, 'At most 10 addresses in each list.');
-        next[key] = emails;
-      }
-      await saveConfig(next);
-      return res.json({ success: true, config: await loadConfig() });
     }
     return fail(res, `Unknown function ${name}`, 404);
   } catch (e) { console.error(`[joiningForms/${name}]`, e); if (!res.headersSent) return fail(res, e.message || 'Something went wrong', 500); }

@@ -182,11 +182,6 @@ export default function JoiningArrangements() {
   const [meta, setMeta] = useState({});
   const [tab, setTab] = useState('prejoining');
   const [open, setOpen] = useState(null);
-  const [cfg, setCfg] = useState(null);
-  const [itPeople, setItPeople] = useState([]);
-  const [emails, setEmails] = useState('');
-  const [deskPeople, setDeskPeople] = useState([]);
-  const [deskEmails, setDeskEmails] = useState('');
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -194,7 +189,6 @@ export default function JoiningArrangements() {
   const load = useCallback(async () => {
     try {
       const d = await call('jf_list'); setForms(d.forms); setMeta(d);
-      if (d.can_configure) { const c = await call('jf_config_get'); setCfg(c.config); setItPeople(c.it_people || []); setEmails((c.config.it_emails || []).join(', ')); setDeskPeople(c.front_desk_people || []); setDeskEmails((c.config.front_desk_emails || []).join(', ')); }
     } catch (e) { setError(e.message); }
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -205,10 +199,6 @@ export default function JoiningArrangements() {
     catch (e) { toast.error(e.message); }
     setExporting(false);
   };
-  const saveCfg = async () => {
-    try { const d = await call('jf_config_save', { it_emails: emails, front_desk_emails: deskEmails }); setCfg(d.config); toast.success('Saved'); } catch (e) { toast.error(e.message); }
-  };
-
   if (error) return <div className="p-6 text-red-700">{error}</div>;
   if (!forms) return <div className="p-10 flex justify-center"><Loader2 className="animate-spin" /></div>;
   const audience = meta.audience;
@@ -259,17 +249,6 @@ export default function JoiningArrangements() {
           </button>
         ))}
       </div>
-
-      {meta.can_configure && cfg && (
-        <div className="rounded-xl border bg-white p-4 space-y-2">
-          <div className="font-semibold">Who in IT receives the arrangements e-mail</div>
-          <p className="text-xs text-gray-500">Everyone in the IT department{itPeople.length ? ` (${itPeople.map((u) => u.name).filter(Boolean).join(', ')})` : ' (none found — add an address below)'} gets it, in the app and by e-mail. Add any other mailbox here, separated by commas.</p>
-          <div className="flex gap-2"><Input value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="it-team@maxvoltenergy.com" /><Button onClick={saveCfg}>Save</Button></div>
-          <div className="font-semibold pt-3">Who at the Front Desk receives the arrangements e-mail</div>
-          <p className="text-xs text-gray-500">Everyone with the Front Desk Admin role{deskPeople.length ? ` (${deskPeople.map((u) => u.name || u.email).join(', ')})` : ' (none found — add an address below)'} gets it by e-mail, with the visiting card, phone, number and hotel answers only. Add any other mailbox here, separated by commas.</p>
-          <div className="flex gap-2"><Input value={deskEmails} onChange={(e) => setDeskEmails(e.target.value)} placeholder="frontdesk@maxvoltenergy.com" /><Button onClick={saveCfg}>Save</Button></div>
-        </div>
-      )}
 
       {sending && <SendDialog onClose={() => setSending(false)} reload={load} />}
       {open && <Detail id={open} onClose={() => setOpen(null)} canManage={meta.can_manage} canSend={meta.can_send} reload={load} />}
