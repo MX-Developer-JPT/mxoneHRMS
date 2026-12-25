@@ -6,7 +6,7 @@ import { one, all, run, q } from '../db.js';
 import { JWT_SECRET } from './auth.js';
 import { callAI, callAIMessages } from '../utils/ai.js';
 import { sendEmail, emailTemplates, appDownloadBlock } from '../utils/email.js';
-import { rosterFor, afterExit, isLeaver, lastWorkingDay, joinedFrom } from '../utils/leavers.js';
+import { rosterFor, isLoginOnly, afterExit, isLeaver, lastWorkingDay, joinedFrom } from '../utils/leavers.js';
 import { PROTECTED_FIELDS } from '../utils/confirmationRules.js';
 import { isRuledOd } from '../utils/odRules.js';
 import { scaleContent, renderOnOnePage, compact, fitLevel } from '../utils/pdfFit.js';
@@ -976,6 +976,11 @@ const getGeoDeviceUser = (req) => {
 // Always prefers a regularised record — it represents the latest,
 // deliberate HR/manager decision on that day — then real check-in data,
 // mirroring getAllAttendance's own dedup scoring.
+async function withoutLoginOnly(emps) {
+  const roles = new Map((await all('SELECT id, role, custom_role FROM users')).map((u) => [u.id, u.custom_role || u.role]));
+  return emps.filter((e) => !isLoginOnly(e, roles.get(e.user_id), emps));
+}
+
 function mapAttendanceByUserDate(rows, { truncateDate = false } = {}) {
   const map = {};
   const score = (r) => (r.regularised ? 8 : 0) + (r.biometric_synced ? 4 : 0) + (r.check_in_time ? 2 : 0) + (r.status && r.status !== 'absent' ? 1 : 0);
@@ -6594,7 +6599,8 @@ router.post('/:name', async (req, res) => {
       if (!ymd.test(from) || !ymd.test(to) || to < from) return res.json({ success: false, error: 'Choose a valid date range' });
       if ((new Date(to) - new Date(from)) / 86400000 > 92) return res.json({ success: false, error: 'Please export at most 3 months at a time' });
       const rows = parseEntities(await all("SELECT data FROM entities WHERE type='Attendance' AND data::jsonb->>'date' >= $1 AND data::jsonb->>'date' <= $2", [from, to]));
-      const emps = rosterFor(parseEntities(await all("SELECT data FROM entities WHERE type='Employee'")), from, new Set(rows.map(r => r.user_id)));
+      let emps = rosterFor(parseEntities(await all("SELECT data FROM entities WHERE type='Employee'")), from, new Set(rows.map(r => r.user_id)));
+      emps = await withoutLoginOnly(emps);
       const byUser = Object.fromEntries(emps.map(e => [e.user_id, e]));
       // The app stores IST wall-clock digits with a 'Z' suffix (the display layer drops the Z), so read the digits as-is: UTC formatting, NOT Asia/Kolkata (that would add 5h30).
       const fmtT = (iso) => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('en-IN', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: true }); };
@@ -6647,6 +6653,7 @@ router.post('/:name', async (req, res) => {
       const attRows   = parseEntities(await all("SELECT data FROM entities WHERE type='Attendance' AND data::jsonb->>'date' >= $1 AND data::jsonb->>'date' <= $2", [monthStart, monthEnd]));
       // active employees, plus anyone whose last working day falls in or after this month
       let employees = rosterFor(parseEntities(await all("SELECT data FROM entities WHERE type='Employee'")), monthStart, new Set(attRows.map(a => a.user_id)));
+      employees = await withoutLoginOnly(employees);
       if (arTeam) employees = employees.filter(e => arTeam.has(e.user_id));
 
       // Build attendance map: user_id → date → record (dedups any duplicate
@@ -6962,6 +6969,7 @@ router.post('/:name', async (req, res) => {
 
       const mAttRows = parseEntities(await all("SELECT data FROM entities WHERE type='Attendance' AND data::jsonb->>'date' >= $1 AND data::jsonb->>'date' <= $2", [monthStart, monthEnd]));
       let mEmps = rosterFor(parseEntities(await all("SELECT data FROM entities WHERE type='Employee'")), monthStart, new Set(mAttRows.map(a => a.user_id)));
+      mEmps = await withoutLoginOnly(mEmps);
       if (mTeamIds) mEmps = mEmps.filter(e => mTeamIds.has(e.user_id));
 
       // Dedups any duplicate rows for the same day, preferring a
@@ -7870,6 +7878,7 @@ router.post('/:name', async (req, res) => {
 
       const swAttRows = parseEntities(await all("SELECT data FROM entities WHERE type='Attendance' AND data::jsonb->>'date' >= $1 AND data::jsonb->>'date' <= $2", [swMonthStart, swMonthEnd]));
       let swEmps = rosterFor(parseEntities(await all("SELECT data FROM entities WHERE type='Employee'")), swMonthStart, new Set(swAttRows.map(a => a.user_id)));
+      swEmps = await withoutLoginOnly(swEmps);
       if (swTeam) swEmps = swEmps.filter(e => swTeam.has(e.user_id));
       if (swdDept && swdDept !== 'all') swEmps = swEmps.filter(e => e.department === swdDept);
       swEmps.sort((a, b) => (a.department||'').localeCompare(b.department||'') || (a.display_name||'').localeCompare(b.display_name||''));

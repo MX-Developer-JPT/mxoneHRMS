@@ -25,3 +25,12 @@ export function rosterFor(employees, from, withRecords = new Set()) {
     return l ? l >= from : withRecords.has(e.user_id);
   });
 }
+
+// Some people have a second, login-only account (e.g. a recruiter login beside their own employee account). Its record
+// has no employee code, so it must not appear as another person on attendance reports.
+const OPERATOR_ROLES = ['admin', 'hr', 'recruiter', 'gate_admin', 'front_desk_admin', 'ld_trainer'];
+export function isLoginOnly(e, role, everyone = []) {
+  if (String(e?.employee_code || '').trim()) return false;
+  const name = norm(e?.display_name);
+  return OPERATOR_ROLES.includes(role) || (!!name && everyone.some((o) => o.user_id !== e.user_id && String(o.employee_code || '').trim() && norm(o.display_name) === name));
+}

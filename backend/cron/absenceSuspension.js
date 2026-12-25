@@ -4,7 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { one, all, run } from '../db.js';
 import { sendEmail } from '../utils/email.js';
 import { hrRecipients, validEmail } from '../utils/hrMail.js';
-import { isLeaver } from '../utils/leavers.js';
+import { isLeaver, isLoginOnly } from '../utils/leavers.js';
 import { refreshDisabled } from '../utils/accountAccess.js';
 import { trailingAbsent, accountedFor, stillOpen, spans, dayAfter, DAYS_NEEDED } from '../utils/absenceRules.js';
 import { getDefaultShift, getShiftForEmployee } from './attendanceAutomation.js';
@@ -49,7 +49,7 @@ export async function findAbsentees(today = istToday()) {
   const norm = (v) => String(v || '').trim().toLowerCase();
   const twin = (e) => everyRecord.some((o) => o.user_id !== e.user_id && !isLeaver(o) && (norm(e.employee_code) ? norm(o.employee_code) === norm(e.employee_code) : norm(e.display_name) && norm(o.display_name) === norm(e.display_name)));
   const emps = everyRecord
-    .filter((e) => { const u = users.get(e.user_id); return u && !u.suspended_at && !['admin', 'hr'].includes(u.custom_role || u.role) && (e.status || 'active') === 'active' && !isLeaver(e) && !e.is_attendance_exempt && !cfg.exempt_user_ids.includes(e.user_id); });
+    .filter((e) => { const u = users.get(e.user_id); return u && !u.suspended_at && !['admin', 'hr'].includes(u.custom_role || u.role) && (e.status || 'active') === 'active' && !isLeaver(e) && !e.is_attendance_exempt && !cfg.exempt_user_ids.includes(e.user_id) && !isLoginOnly(e, u.custom_role || u.role, everyRecord); });
 
   const byUser = (rows) => { const m = new Map(); for (const r of rows) { const d = parse(r.data); const id = d.user_id || d.employee_user_id || r.user_id; if (!m.has(id)) m.set(id, []); m.get(id).push({ ...d, status: d.status || r.status }); } return m; };
   const attendance = byUser(await all("SELECT user_id, status, data FROM entities WHERE type='Attendance' AND data::jsonb->>'date' >= $1", [since]));

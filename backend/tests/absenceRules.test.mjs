@@ -21,3 +21,12 @@ test('working on the Sunday in between breaks the run; days before the start are
   assert.equal(run({ today: '2026-12-08', rec: { '2026-12-06': [{ check_in_time: 'x' }] } }), null);
   assert.equal(run({ from: '2026-12-08' }), null);
 });
+
+const { isLoginOnly } = await import('../utils/leavers.js');
+test('a login-only second account is not a separate person on reports', () => {
+  const emp = { user_id: 'a', employee_code: 'E1', display_name: 'Prerna Tyagi' }, rec = { user_id: 'b', display_name: 'prerna tyagi' };
+  assert.equal(isLoginOnly(rec, 'recruiter', [emp, rec]), true);
+  assert.equal(isLoginOnly(rec, 'employee', [emp, rec]), true);
+  assert.equal(isLoginOnly(emp, 'recruiter', [emp, rec]), false);
+  assert.equal(isLoginOnly({ user_id: 'c', display_name: 'New Person' }, 'employee', [emp]), false);
+});
