@@ -80,7 +80,7 @@ export async function findAbsentees(today = istToday()) {
     // the lock happens on a day the person is due at work
     const due = counted.length >= DAYS_NEEDED && isWorkingDay(today) && !duplicate;
     atRisk.push({ ...person, days: run_, counted: counted.length, duplicate, due });
-    if (due) found.push({ ...person, email: users.get(e.user_id).email, personal_email: e.personal_email || '', days: counted.slice(-DAYS_NEEDED) });
+    if (due) found.push({ ...person, manager_id: e.reporting_manager_id || '', email: users.get(e.user_id).email, personal_email: e.personal_email || '', days: counted.slice(-DAYS_NEEDED) });
   }
   atRisk.sort((a, b) => b.counted - a.counted || b.days.length - a.days.length || a.name.localeCompare(b.name));
 
@@ -104,6 +104,27 @@ async function lockOne(f, today) {
   return true;
 }
 
+// Each reporting manager gets one mail about their own people only.
+async function tellManagers(locked, table) {
+  const teams = new Map();
+  for (const f of locked) {
+    const id = String(f.manager_id || '');
+    if (id && id !== 'none' && !id.startsWith('__') && id !== f.user_id) teams.set(id, [...(teams.get(id) || []), f]);
+  }
+  for (const [id, team] of teams) {
+    try {
+      const u = await one('SELECT id, email, full_name FROM users WHERE id=$1 AND disabled_at IS NULL', [id]);
+      if (!u) continue;
+      const e = await one("SELECT data FROM entities WHERE type='Employee' AND user_id=$1", [id]);
+      const d = e ? parse(e.data) : {};
+      const email = d.work_email || u.email;
+      await notify([u.id], 'Team member absent: account deactivated', team.map((f) => f.name).join(', '), '/Notifications');
+      // `direct`: meant for this person as manager, whatever their role
+      if (validEmail(email)) await sendEmail({ to: email, subject: `Absent ${DAYS_NEEDED} days without leave: ${team.map((f) => f.name).join(', ')}`, meta: { source: 'absence-manager', direct: true }, html: shell('Team member absent without leave', `<p>Dear ${esc(d.display_name || u.full_name || 'Manager')},</p><p>The following member(s) of your team had ${DAYS_NEEDED} consecutive working days absent with no leave or regularisation applied. Their accounts were deactivated today; HR can reactivate them.</p>${table(team)}`) });
+    } catch (err) { console.warn('[absence-lock] manager mail failed:', err.message); }
+  }
+}
+
 /** The daily run. Returns { locked, held, skipped }. */
 export async function runAbsenceSuspension(today = istToday()) {
   if (!(await loadConfig()).enabled) return { locked: 0, skipped: 'switched off' };
@@ -125,6 +146,7 @@ export async function runAbsenceSuspension(today = istToday()) {
     await notify(hr.ids, `${locked.length} account(s) deactivated for absence`, locked.map((f) => f.name).join(', '));
     await mailHr(`Absent ${DAYS_NEEDED} days without leave: ${locked.length === 1 ? locked[0].name : `${locked.length} employees`} – account deactivated`, 'Accounts deactivated for absence',
       `<p>The following had ${DAYS_NEEDED} consecutive working days absent with no leave or regularisation applied. Their accounts were deactivated today.</p>${table(locked)}<p><a href="${appUrl()}/AccountReactivation">Open Account Reactivation</a></p>`);
+    await tellManagers(locked, table);
   }
   return { locked: locked.length };
 }
