@@ -1,3 +1,4 @@
+import { SUSPENDED_MESSAGE } from '../utils/accountAccess.js';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -78,6 +79,7 @@ router.post('/login', async (req, res) => {
   if (!user || !bcrypt.compareSync(password, user.password)) {
     return res.status(401).json({ error: 'Invalid email or password' });
   }
+  if (user.suspended_at) return res.status(403).json({ error: SUSPENDED_MESSAGE, code: 'account_suspended' });
   const token = signToken(user);
   res.json({ token, user: formatUser(user) });
 

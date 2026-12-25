@@ -12,7 +12,7 @@ export const CONFIG_KEY = 'HR_EMAIL_CONFIG';
 export const WORK_DOMAIN = 'maxvoltenergy.com';
 export const isWorkEmail = (e) => String(e || '').trim().toLowerCase().endsWith(`@${WORK_DOMAIN}`);
 // Mails that must reach the account they were addressed to, whatever its role: sign-in codes and self-tests.
-export const SECURITY_SOURCES = ['otp', 'test', 'self-test'];
+export const SECURITY_SOURCES = ['otp', 'test', 'self-test', 'account-suspended'];
 // Mails addressed to one named person in their own capacity (an approver, a decision link): an admin or HR login may receive them.
 export const DIRECT_SOURCES = ['jd-approval', 'offer-approval', 'offer-approval-result', 'cv-review'];
 // 'left-without-gatepass' goes only to the recipients configured for it in the Admin Panel

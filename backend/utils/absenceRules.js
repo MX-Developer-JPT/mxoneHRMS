@@ -1,0 +1,33 @@
+// Which days count as "absent with nothing said", for the 3-day account lock (pure; cron/absenceSuspension.js applies it).
+export const DAYS_NEEDED = 3;
+const day = (s) => String(s || '').slice(0, 10);
+const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+
+/** Did the person show up, or does the day already say something (week off, holiday, on duty, WFH, leave …)? */
+export function accountedFor(records) {
+  return (records || []).some((r) => r.check_in_time || r.check_out_time || r.raw_punches?.length || r.sessions?.length || r.biometric_punches?.length
+    || r.regularised || r.leave_id || !['', 'absent', 'auto_marked'].includes(String(r.status || '')));
+}
+
+/**
+ * The person's last DAYS_NEEDED working days before `today` if every one of them is absent with no leave or
+ * regularisation applied; otherwise null. Non-working days are stepped over: they neither count nor break the run.
+ *   isWorkingDay(date), recordsOf(date) -> attendance rows, covered(date) -> leave / regularisation / travel on that day
+ *   from: the first day that may be counted (feature start, joining, or the day after the last reactivation)
+ */
+export function absentStreak({ today, from, isWorkingDay, recordsOf, covered }) {
+  const days = [];
+  for (let d = addDays(today, -1), n = 0; n < 45 && d >= from; d = addDays(d, -1), n++) {
+    if (covered(d)) return null;
+    if (accountedFor(recordsOf(d).filter((r) => isWorkingDay(d) || r.check_in_time))) return null;
+    if (!isWorkingDay(d)) continue;
+    days.unshift(d);
+    if (days.length === DAYS_NEEDED) return days;
+  }
+  return null;
+}
+
+/** Leave or regularisation that has been applied and not refused. */
+export const stillOpen = (status) => !['rejected', 'cancelled', 'canceled', 'withdrawn'].includes(String(status || '').toLowerCase());
+export const spans = (rec, date) => { const a = day(rec.start_date || rec.attendance_date || rec.date), b = day(rec.end_date) || a; return !!a && a <= date && date <= b; };
+export const dayAfter = (d) => addDays(day(d), 1);

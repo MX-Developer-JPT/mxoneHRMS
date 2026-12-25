@@ -17,17 +17,25 @@ const istToday = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().sl
 
 // ids of disabled accounts, kept in memory so the request guard costs nothing; refreshed from the DB every minute
 let disabled = new Set();
+// locked for absence (suspended_at): refused like a disabled account until HR / admin unlock it
+let suspended = new Set();
 export async function refreshDisabled() {
-  try { disabled = new Set((await all('SELECT id FROM users WHERE disabled_at IS NOT NULL')).map(r => r.id)); }
+  try {
+    disabled = new Set((await all('SELECT id FROM users WHERE disabled_at IS NOT NULL')).map(r => r.id));
+    suspended = new Set((await all('SELECT id FROM users WHERE suspended_at IS NOT NULL')).map(r => r.id));
+  }
   catch (e) { console.error('[account-access] refresh failed:', e.message); }
 }
 export function startDisabledRefresh() { refreshDisabled(); setInterval(refreshDisabled, 60 * 1000).unref?.(); }
 
+export const SUSPENDED_MESSAGE = 'Your account has been deactivated due to 3 consecutive absent days with no information provided. Please report to the HR department to reactivate it.';
+
 /** Express guard: a token that belongs to a disabled account is refused everywhere. */
 export function blockDisabledTokens(req, res, next) {
   const h = req.headers.authorization;
-  if (h && disabled.size) {
+  if (h && (disabled.size || suspended.size) && !req.path.startsWith('/auth/login')) {
     const d = jwt.decode(h.replace('Bearer ', ''));
+    if (d?.id && suspended.has(d.id)) return res.status(401).json({ error: SUSPENDED_MESSAGE, code: 'account_suspended' });
     if (d?.id && disabled.has(d.id)) return res.status(401).json({ error: 'Your account has been disabled. Please contact HR.', code: 'account_disabled' });
   }
   next();

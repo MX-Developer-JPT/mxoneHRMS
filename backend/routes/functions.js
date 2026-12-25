@@ -2709,6 +2709,12 @@ router.post('/:name', async (req, res) => {
     const { handleRegularisationAdmin } = await import('./regularisationAdmin.js');
     return await handleRegularisationAdmin(name, p, cu, res);
   }
+  // Account Reactivation page: accounts locked for absence (routes/accountSuspension.js) — every ab_* function
+  if (name.startsWith('ab_')) {
+    const { handleAccountSuspension } = await import('./accountSuspension.js');
+    return await handleAccountSuspension(name, p, cu, res);
+  }
+
   // Admin tool: merge two accounts of one person (routes/accountMerge.js) — every mg_* function
   if (name.startsWith('mg_')) {
     const { handleAccountMerge } = await import('./accountMerge.js');

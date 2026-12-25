@@ -165,6 +165,9 @@ async function initSchema() {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS disabled_at     TEXT;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS disabled_reason TEXT;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS former_email    TEXT;
+    -- Locked for absence without leave (cron/absenceSuspension.js): HR / admin unlock it; the account keeps its e-mail.
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS suspended_at     TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS suspended_reason TEXT;
   `);
 
   // files: support R2-backed rows (key reference instead of inline bytes)

@@ -440,6 +440,14 @@ cron.schedule('50 9 * * *', async () => {
   catch (err) { console.error('[joining-reminders] failed:', err.message); }
 }, { timezone: 'Asia/Kolkata' });
 
+// ── 3 working days absent without leave: lock the account on the 4th day — 10:30 AM IST, after late punches have synced ──
+cron.schedule('30 10 * * *', async () => {
+  try { const { runAbsenceSuspension } = await import('./cron/absenceSuspension.js'); const r = await runAbsenceSuspension(); if (r.locked || r.held) console.log('[absence-lock]', JSON.stringify(r)); }
+  catch (err) { console.error('[absence-lock] failed:', err.message); }
+}, { timezone: 'Asia/Kolkata' });
+// records the start day of the rule on the first boot after it is deployed
+setTimeout(() => { import('./cron/absenceSuspension.js').then((m) => m.loadConfig()).catch((e) => console.error('[absence-lock] setup failed:', e.message)); }, 60 * 1000);
+
 // ── Left employees: disable their login once the exit date arrives — 12:10 AM IST, plus once shortly after boot. ──
 startDisabledRefresh();
 cron.schedule('10 0 * * *', () => { runAccountDisable().catch(err => console.error('[account-access] failed:', err.message)); }, { timezone: 'Asia/Kolkata' });

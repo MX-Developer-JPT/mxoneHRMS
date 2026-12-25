@@ -109,6 +109,7 @@ const PublicBusinessCard = lazy(() => import('./pages/PublicBusinessCard'));
 const AttendanceLogDashboard = lazy(() => import('./pages/AttendanceLogDashboard'));
 const CompanyPolicies = lazy(() => import('./pages/CompanyPolicies'));
 const PolicyCenter = lazy(() => import('./pages/PolicyCenter'));
+const AccountReactivation = lazy(() => import('./pages/AccountReactivation'));
 const AppSettings = lazy(() => import('./pages/AppSettings'));
 const AdminPanel = lazy(() => import('./pages/AdminPanel'));
 const LeaveDashboard = lazy(() => import('./pages/LeaveDashboard'));
@@ -638,6 +639,11 @@ const AuthenticatedApp = () => {
       <Route path="/AttendanceLogDashboard" element={
         <LayoutWrapper currentPageName="AttendanceLogDashboard">
           <AttendanceLogDashboard />
+        </LayoutWrapper>
+      } />
+      <Route path="/AccountReactivation" element={
+        <LayoutWrapper currentPageName="AccountReactivation">
+          <AccountReactivation />
         </LayoutWrapper>
       } />
       <Route path="/PolicyCenter" element={

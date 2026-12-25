@@ -35,7 +35,7 @@ function stillWithinOvernightShift(dateStr, shift) {
   return nowIST < expectedEnd + OVERNIGHT_CLOSE_GRACE_MS;
 }
 
-async function getDefaultShift() {
+export async function getDefaultShift() {
   const row = await one("SELECT data FROM entities WHERE type='Shift' AND (data::jsonb->>'is_default'='true' OR data::jsonb->>'is_default'='1') LIMIT 1");
   return row ? JSON.parse(row.data) : {
     days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
@@ -43,7 +43,7 @@ async function getDefaultShift() {
   };
 }
 
-async function getShiftForEmployee(emp, defaultShift) {
+export async function getShiftForEmployee(emp, defaultShift) {
   if (emp.shift_id) {
     const row = await one("SELECT data FROM entities WHERE type='Shift' AND id=$1", [emp.shift_id]);
     if (row) return JSON.parse(row.data);

@@ -944,7 +944,10 @@ function LayoutInner({ children, currentPageName }) {
   // includes admin, so this one condition covers both; the rest of
   // Administration (Workflow Builder, Admin Panel, etc.) stays admin-only.
   if (isHR) {
-    const adminItems = [{ name: 'User Roles', icon: UserCog, page: 'UserRoleManagement' }];
+    const adminItems = [
+      { name: 'User Roles', icon: UserCog, page: 'UserRoleManagement' },
+      { name: 'Account Reactivation', icon: UserCheck, page: 'AccountReactivation' },
+    ];
     if (isAdmin) {
       adminItems.push(
         { name: 'Workflow Builder',  icon: GitBranch,         page: 'WorkflowBuilder' },
