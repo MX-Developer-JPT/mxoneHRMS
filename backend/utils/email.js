@@ -218,10 +218,18 @@ export async function sendEmail({ to, cc, subject, html, text, attachments, meta
   return result;
 }
 
+// Addresses that must never receive mail from this system.
+const BLOCKED_ADDRESSES = new Set(['frontdesk@e82.com']);
+const isBlocked = (a) => BLOCKED_ADDRESSES.has(String(parseAddress(a)?.email || '').trim().toLowerCase());
+
 async function deliver({ to, cc, subject, html, text, attachments, meta, scheduledAt, replyTo }) {
   const from = await getFromAddress();
-  const recipients = cleanList(to);
-  const ccList = cleanList(cc).filter((c) => !recipients.includes(c)).map(parseAddress);
+  // every mail leaves through here, so a blocked address is dropped from both To and Cc
+  let recipients = cleanList(to).filter((a) => !isBlocked(a));
+  let copies = cleanList(cc).filter((a) => !isBlocked(a) && !recipients.includes(a));
+  if (!recipients.length) { recipients = copies; copies = []; }
+  if (!recipients.length) { console.warn(`[email] "${String(subject).slice(0, 60)}" not sent: every recipient is blocked`); return { success: true, skipped: true }; }
+  const ccList = copies.map(parseAddress);
 
   if (gatewayOn() && !scheduledAt) {                                 // scheduled sending exists only at Brevo
     try {
