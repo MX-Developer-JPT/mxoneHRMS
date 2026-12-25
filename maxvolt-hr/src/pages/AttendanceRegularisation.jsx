@@ -18,6 +18,7 @@ import { safeDate } from '@/lib/dateUtils';
 import { deriveDayStatus, DAY_STATUS_CONFIG } from '@/lib/attendanceDayStatus';
 import MonthRequestFilter from '@/components/requests/MonthRequestFilter';
 import RequestMiniCalendar from '@/components/requests/RequestMiniCalendar';
+import { DOCUMENT_ACCEPT } from '@/lib/documentFiles';
 
 const REASON_OPTIONS = [
   { value: 'missed_punch', label: 'Missed Punch' },
@@ -574,7 +575,7 @@ export default function AttendanceRegularisation() {
                     <label className="flex items-center gap-2 cursor-pointer border-2 border-dashed border-gray-300 rounded-lg p-3 hover:border-primary hover:bg-blue-50 transition-colors">
                       <Upload className="w-4 h-4 text-gray-400" />
                       <span className="text-sm text-gray-500">{uploading ? 'Uploading...' : 'Click to upload'}</span>
-                      <input type="file" className="hidden" onChange={handleFileUpload} disabled={uploading} accept="image/*,.pdf,.doc,.docx" />
+                      <input type="file" className="hidden" onChange={handleFileUpload} disabled={uploading} accept={DOCUMENT_ACCEPT} />
                     </label>
                   </div>
                 )}

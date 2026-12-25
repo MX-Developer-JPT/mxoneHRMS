@@ -20,6 +20,7 @@ import { toast } from 'sonner';
 import MonthRequestFilter from '@/components/requests/MonthRequestFilter';
 import RequestMiniCalendar from '@/components/requests/RequestMiniCalendar';
 import { isSameMonth } from 'date-fns';
+import { DOCUMENT_ACCEPT } from '@/lib/documentFiles';
 
 const STATUS_COLORS = {
   pending: 'bg-yellow-100 text-yellow-800',
@@ -569,7 +570,7 @@ export default function Leave() {
               <div>
                 <Label>Medical Certificate <span className="text-red-500">*</span></Label>
                 <p className="text-xs text-gray-500 mb-1">Required for Sick Leave exceeding 2 days</p>
-                <Input type="file" accept=".pdf,.jpg,.jpeg,.png"
+                <Input type="file" accept={DOCUMENT_ACCEPT}
                   onChange={(e) => setDocumentFile(e.target.files[0])} />
               </div>
             )}

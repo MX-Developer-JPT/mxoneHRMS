@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Search, Shield, AlertTriangle, CheckCircle, Edit, Upload, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
+import { DOCUMENT_ACCEPT } from '@/lib/documentFiles';
 
 const INSURANCE_TYPES = ['Group Health', 'Term Life', 'Personal Accident', 'Other'];
 
@@ -273,7 +274,7 @@ export default function InsuranceManagement() {
                   </a>
                 )}
                 <label className="cursor-pointer">
-                  <input type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png"
+                  <input type="file" className="hidden" accept={DOCUMENT_ACCEPT}
                     onChange={e => { if (e.target.files[0]) setCardFile(e.target.files[0]); }} />
                   <Button variant="outline" size="sm" asChild>
                     <span><Upload className="w-3 h-3 mr-1" />{cardFile ? cardFile.name : (form.card_url ? 'Replace' : 'Upload')}</span>

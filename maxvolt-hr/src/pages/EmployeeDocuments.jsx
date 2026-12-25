@@ -14,6 +14,7 @@ import { ob } from '@/lib/onboarding';
 import DocViewerModal from '@/components/DocViewerModal';
 import { toast } from 'sonner';
 import { safeDate } from '@/lib/dateUtils';
+import { DOCUMENT_ACCEPT } from '@/lib/documentFiles';
 
 const documentTypes = [
   { value: 'aadhar',           label: 'Aadhar Card' },
@@ -424,7 +425,7 @@ export default function EmployeeDocuments() {
             </div>
             <div>
               <Label>Select File *</Label>
-              <Input type="file" onChange={e => setSelectedFile(e.target.files[0])} accept=".pdf,.jpg,.jpeg,.png" required />
+              <Input type="file" onChange={e => setSelectedFile(e.target.files[0])} accept={DOCUMENT_ACCEPT} required />
               <p className="text-xs text-gray-500 mt-1">Accepted: PDF, JPG, PNG</p>
             </div>
             <div className="flex gap-3 justify-end">

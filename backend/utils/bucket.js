@@ -48,7 +48,7 @@ export async function putToBucket(key, buffer, mime) {
     Key: key,
     Body: buffer,
     ContentType: mime || 'application/octet-stream',
-  }));
+  }), { abortSignal: AbortSignal.timeout(25000) });
   return key;
 }
 

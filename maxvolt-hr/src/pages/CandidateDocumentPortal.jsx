@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import {
   CheckCircle2, Loader2, FileText, AlertCircle, Upload, Clock, XCircle, ShieldCheck, RotateCcw,
 } from 'lucide-react';
+import { DOCUMENT_ACCEPT, DOCUMENT_TYPES_TEXT, MAX_UPLOAD_MB, tooLarge } from '@/lib/documentFiles';
 
 // every item takes several files; the list for this candidate (intern or regular) comes from the server
 const FALLBACK_TYPES = [
@@ -34,6 +35,7 @@ export default function CandidateDocumentPortal() {
   const [uploading, setUploading] = useState({});
   const [pending, setPending] = useState({}); // newly selected/uploaded files, not yet submitted
   const [expectedDoj, setExpectedDoj] = useState('');
+  const [failed, setFailed] = useState({});   // shown under the item: a pop-up message is easy to miss on a phone
   const [hasOtherOffer, setHasOtherOffer] = useState(false);
   const [otherOffer, setOtherOffer] = useState({ company_name: '', offered_ctc: '', joining_date: '' });
 
@@ -59,15 +61,18 @@ export default function CandidateDocumentPortal() {
     const room = MAX_FILES - (pending[docKey]?.files?.length || 0) - (d?.status === 'rejected' ? 0 : filesOf(d).length);
     if (files.length > room) { toast.error(`At most ${MAX_FILES} files for one item.`); files = files.slice(0, Math.max(0, room)); }
     setUploading(u => ({ ...u, [docKey]: true }));
+    setFailed(f => ({ ...f, [docKey]: '' }));
     let done = 0;
+    const problem = (m) => { toast.error(m); setFailed(f => ({ ...f, [docKey]: m })); };
     // each file is kept as soon as it is up, so one failure does not lose the others
     for (const file of files) {
+      if (tooLarge(file)) { problem(`${file.name} is larger than ${MAX_UPLOAD_MB} MB.`); continue; }
       try {
         const { file_url } = await base44.integrations.Core.UploadFile({ file });
         setPending(p => ({ ...p, [docKey]: { files: [...(p[docKey]?.files || []), { file_url, filename: file.name }] } }));
         done += 1;
       } catch (e) {
-        toast.error(`${file.name} could not be uploaded: ${e.message}`);
+        problem(`${file.name} could not be uploaded: ${e.message}`);
       }
     }
     if (done) toast.success(`${done} file${done > 1 ? 's' : ''} added. Press "Submit Documents" to send.`);
@@ -160,7 +165,7 @@ export default function CandidateDocumentPortal() {
             Before we can proceed with your offer for <strong>{candidate?.position_applied || 'the role'}</strong>, please submit the documents below.
           </p>
           <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-            <strong>You can upload more than one file under each item</strong> — for example a separate PDF for each month, and the front and back of your Aadhaar card. PDF, JPG and PNG files are accepted. Add all your files, then press <strong>Submit Documents</strong>.
+            <strong>You can upload more than one file under each item</strong> — for example a separate PDF for each month, and the front and back of your Aadhaar card. {DOCUMENT_TYPES_TEXT} are accepted. Add all your files, then press <strong>Submit Documents</strong>.
           </p>
         </div>
 
@@ -199,10 +204,11 @@ export default function CandidateDocumentPortal() {
                   ))}
                 </ul>
               )}
+              {failed[t.key] && <p role="alert" className="text-xs text-red-600 mb-2 break-words">{failed[t.key]}</p>}
               {canUpload && (
                 <label className="cursor-pointer inline-block">
                   <input
-                    type="file" className="hidden" multiple accept=".pdf,.jpg,.jpeg,.png" disabled={uploading[t.key]}
+                    type="file" className="hidden" multiple accept={DOCUMENT_ACCEPT} disabled={uploading[t.key]}
                     onChange={e => { const picked = Array.from(e.target.files || []); e.target.value = ''; handleFileSelect(t.key, picked); }}
                   />
                   <Button type="button" variant="outline" size="sm" disabled={uploading[t.key]} asChild>

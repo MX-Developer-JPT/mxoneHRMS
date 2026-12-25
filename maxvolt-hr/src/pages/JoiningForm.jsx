@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Loader2, AlertCircle, CheckCircle2, Upload, FileText, X } from 'lucide-react';
+import { DOCUMENT_ACCEPT, MAX_UPLOAD_MB, tooLarge } from '@/lib/documentFiles';
 
 // Opened from the e-mail that follows an offer letter. No login: the link itself is the key.
 //   enrollment → the candidate's details and documents;  prejoining → what the reporting manager arranges before day one.
@@ -20,11 +22,8 @@ function FileField({ field, value, onChange, error }) {
     try {
       const out = [];
       for (const file of Array.from(files).slice(0, multiple ? 6 - list.length : 1)) {
-        if (file.size > 10 * 1024 * 1024) { setErr(`${file.name} is larger than 10 MB.`); continue; }
-        const fd = new FormData(); fd.append('file', file);
-        const r = await fetch('/api/upload', { method: 'POST', body: fd });
-        const d = await r.json().catch(() => ({}));
-        if (!r.ok || !d.file_url) throw new Error(d.error || 'Upload failed');
+        if (tooLarge(file)) { setErr(`${file.name} is larger than ${MAX_UPLOAD_MB} MB.`); continue; }
+        const d = await base44.integrations.Core.UploadFile({ file });   // shrinks photos, retries once on a dropped connection
         out.push({ url: d.file_url, name: file.name });
       }
       if (out.length) onChange(multiple ? [...list, ...out] : out[0]);
@@ -33,7 +32,7 @@ function FileField({ field, value, onChange, error }) {
   };
   return (
     <div>
-      <input ref={ref} type="file" className="hidden" accept="image/*,.pdf" multiple={multiple} onChange={(e) => e.target.files?.length && upload(e.target.files)} />
+      <input ref={ref} type="file" className="hidden" accept={DOCUMENT_ACCEPT} multiple={multiple} onChange={(e) => e.target.files?.length && upload(e.target.files)} />
       {list.map((f, i) => (
         <div key={i} className="flex items-center gap-2 rounded-lg border bg-green-50 border-green-200 px-3 py-2 text-sm mb-1.5">
           <FileText className="w-4 h-4 text-green-700 shrink-0" /><span className="truncate flex-1">{f.name}</span>
@@ -42,7 +41,7 @@ function FileField({ field, value, onChange, error }) {
       ))}
       {(multiple ? list.length < 6 : !list.length) && (
         <button type="button" disabled={busy} onClick={() => ref.current?.click()} className={`w-full flex items-center justify-center gap-2 rounded-lg border-2 border-dashed px-3 py-3 text-sm font-medium ${error || err ? 'border-red-300 text-red-700' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>
-          {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}{busy ? 'Uploading…' : multiple ? 'Upload photos or PDFs' : 'Take a photo or upload a file'}
+          {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}{busy ? 'Uploading…' : multiple ? 'Upload photos or documents' : 'Take a photo or upload a file'}
         </button>
       )}
       {err && <div className="text-xs text-red-600 mt-1">{err}</div>}

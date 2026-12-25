@@ -9,6 +9,7 @@ import { Progress } from '@/components/ui/progress';
 import { toast } from 'sonner';
 import { Loader2, Upload, CheckCircle2, FileText, Plus, Trash2, ArrowLeft, ArrowRight, AlertCircle, ExternalLink, ShieldCheck, Lock, Printer, ClipboardList } from 'lucide-react';
 import { ob, BLOOD_GROUPS, RELATIONS, PAN_RE, IFSC_RE, digits, employmentLabel } from '@/lib/onboarding';
+import { DOCUMENT_ACCEPT } from '@/lib/documentFiles';
 
 const STEPS = ['Your details', 'About you', 'Education', 'Experience', 'Documents', 'Review & submit'];
 const MAX_MB = 40;
@@ -386,7 +387,7 @@ export default function OnboardingPortal({ data }) {
           <Card><CardContent className="p-5 space-y-3">
             <div><h2 className="font-semibold text-gray-900">Documents</h2><p className="text-xs text-gray-500">Clear photos or PDFs, each under {MAX_MB} MB. They upload as soon as you pick them.</p></div>
             {data.doc_slots.map(s => (
-              <FileBox key={s.key} label={s.label} hint={s.note} required={s.required} accept={s.key === 'photo' ? 'image/*' : undefined} url={form.documents[s.key]} name={nameOf(form.documents[s.key])} uploader={uploader} onPicked={(u, n) => setDoc(s.key, u, n)} />
+              <FileBox key={s.key} label={s.label} hint={s.note} required={s.required} accept={s.key === 'photo' ? 'image/*' : DOCUMENT_ACCEPT} url={form.documents[s.key]} name={nameOf(form.documents[s.key])} uploader={uploader} onPicked={(u, n) => setDoc(s.key, u, n)} />
             ))}
           </CardContent></Card>
         )}

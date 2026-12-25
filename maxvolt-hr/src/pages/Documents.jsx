@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { safeDate } from '@/lib/dateUtils';
 import { ob } from '@/lib/onboarding';
+import { DOCUMENT_ACCEPT } from '@/lib/documentFiles';
 
 export default function Documents() {
   const [user, setUser] = useState(null);
@@ -183,7 +184,7 @@ export default function Documents() {
                   <Input
                     type="file"
                     onChange={(e) => setSelectedFile(e.target.files[0])}
-                    accept=".pdf,.jpg,.jpeg,.png"
+                    accept={DOCUMENT_ACCEPT}
                     required
                   />
                   <p className="text-xs text-gray-500 mt-1">Accepted: PDF, JPG, PNG (Max 10MB)</p>
@@ -249,7 +250,7 @@ export default function Documents() {
                   </Button>
                   {doc.status === 'rejected' && (
                     <label className="block">
-                      <input type="file" accept="image/*,application/pdf" className="hidden" disabled={replacingId === doc.id} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; reupload(doc, f); }} />
+                      <input type="file" accept={DOCUMENT_ACCEPT} className="hidden" disabled={replacingId === doc.id} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; reupload(doc, f); }} />
                       <span className={`flex items-center justify-center gap-2 w-full rounded-md bg-primary text-primary-foreground text-sm font-medium h-9 cursor-pointer hover:bg-primary/90 ${replacingId === doc.id ? 'opacity-60 pointer-events-none' : ''}`}>
                         <Upload className="w-4 h-4" />{replacingId === doc.id ? 'Uploading…' : 'Re-upload this document'}
                       </span>

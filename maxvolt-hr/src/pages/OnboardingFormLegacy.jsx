@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { CheckCircle, Upload, FileText, User, Phone, AlertCircle, Shield, Camera, Loader2 } from 'lucide-react';
 import MobileSelect from '@/components/MobileSelect';
 import { toast } from 'sonner';
+import { DOCUMENT_ACCEPT } from '@/lib/documentFiles';
 
 const MANDATORY_DOCS = [
   { key: 'aadhar', label: 'Aadhaar Card', type: 'aadhar' },
@@ -896,7 +897,7 @@ export default function OnboardingForm() {
                         )}
                       </div>
                       <label className="cursor-pointer">
-                        <input type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png"
+                        <input type="file" className="hidden" accept={DOCUMENT_ACCEPT}
                           onChange={e => { if (e.target.files[0]) snap(e.target.files[0]).then(f => f && updatePolicyFile(i, f)); }} />
                         <Button variant="outline" size="sm" asChild>
                           <span><Upload className="w-4 h-4 mr-1" />{policyFiles[i] || pol.card_url ? 'Change' : 'Upload'}</span>
@@ -940,7 +941,7 @@ export default function OnboardingForm() {
                         ) : null}
                       </div>
                       <label className="cursor-pointer">
-                        <input type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png"
+                        <input type="file" className="hidden" accept={DOCUMENT_ACCEPT}
                           onChange={e => { if (e.target.files[0]) snap(e.target.files[0]).then(f => f && setMandatoryFiles(p => ({ ...p, [doc.key]: f }))); }} />
                         <Button variant="outline" size="sm" asChild>
                           <span><Upload className="w-4 h-4 mr-1" />{mandatoryFiles[doc.key] ? 'Change' : carriedOverDocs[doc.key] ? 'Replace' : 'Upload'}</span>
@@ -964,7 +965,7 @@ export default function OnboardingForm() {
                     )}
                   </div>
                   <label className="cursor-pointer">
-                    <input type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png"
+                    <input type="file" className="hidden" accept={DOCUMENT_ACCEPT}
                       onChange={e => { if (e.target.files[0]) snap(e.target.files[0]).then(f => f && setHealthReportFile(f)); }} />
                     <Button variant="outline" size="sm" asChild>
                       <span><Upload className="w-4 h-4 mr-1" />{healthReportFile ? 'Change' : 'Upload'}</span>
@@ -988,7 +989,7 @@ export default function OnboardingForm() {
                         {doc.file && <p className="text-xs text-green-600 mt-1">✓ {doc.file.name}</p>}
                       </div>
                       <label className="cursor-pointer">
-                        <input type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png"
+                        <input type="file" className="hidden" accept={DOCUMENT_ACCEPT}
                           onChange={e => { if (e.target.files[0]) snap(e.target.files[0]).then(f => f && doc.setFile(f)); }} />
                         <Button variant="outline" size="sm" asChild>
                           <span><Upload className="w-4 h-4 mr-1" />{doc.file ? 'Change' : 'Upload'}</span>
@@ -1013,7 +1014,7 @@ export default function OnboardingForm() {
                         ) : null}
                       </div>
                       <label className="cursor-pointer">
-                        <input type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png"
+                        <input type="file" className="hidden" accept={DOCUMENT_ACCEPT}
                           onChange={e => { if (e.target.files[0]) snap(e.target.files[0]).then(f => f && setOptionalFiles(p => ({ ...p, [doc.key]: f }))); }} />
                         <Button variant="outline" size="sm" asChild>
                           <span><Upload className="w-4 h-4 mr-1" />{optionalFiles[doc.key] ? 'Change' : carriedOverDocs[doc.key] ? 'Replace' : 'Upload'}</span>

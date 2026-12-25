@@ -65,7 +65,13 @@ function optionalUser(req) {
 }
 
 // ── POST /api/upload ──────────────────────────────────────────────────────
-router.post('/', memUpload.single('file'), async (req, res) => {
+const receive = (req, res, next) => memUpload.single('file')(req, res, (err) => {
+  if (!err) return next();
+  if (err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'This file is larger than 40 MB. Please upload a smaller one.' });
+  return res.status(400).json({ error: 'The file did not arrive completely. Please try again.' });
+});
+
+router.post('/', receive, async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'No file provided' });
 
   const id = uuidv4();
