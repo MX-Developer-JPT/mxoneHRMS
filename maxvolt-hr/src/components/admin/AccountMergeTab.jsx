@@ -12,7 +12,7 @@ const call = async (name, params = {}) => {
   if (d && d.success === false) throw new Error(d.error || 'Request failed');
   return d;
 };
-const label = (a) => `${a.name}${a.code ? ` · ${a.code}` : ''} · ${a.email}`;
+const label = (a) => `${a.name}${a.code ? ` · ${a.code}` : ''} · ${a.login ? a.email : 'no working login'}`;
 
 function Picker({ title, accounts, value, onChange }) {
   const [q, setQ] = useState('');
@@ -59,7 +59,7 @@ export default function AccountMergeTab() {
   const byId = Object.fromEntries(data.accounts.map((a) => [a.user_id, a]));
 
   const doMerge = () => {
-    if (!window.confirm(`Merge ${byId[remove].email} into ${byId[keep].email}?\n\n${byId[remove].email} will no longer be able to sign in.`)) return;
+    if (!window.confirm(`Merge ${label(byId[remove])}\ninto ${label(byId[keep])}?\n\nOnly the kept account can sign in afterwards.`)) return;
     run(async () => { await call('mg_merge', { keep_user_id: keep, remove_user_id: remove }); toast.success('Accounts merged'); pick('', ''); await load(); });
   };
   const doUndo = (h) => {
@@ -111,7 +111,7 @@ export default function AccountMergeTab() {
           <div className="font-semibold">Merges done</div>
           {data.history.map((h) => (
             <div key={h.id} className="flex items-center gap-3 text-sm border-b last:border-0 py-2">
-              <div className="flex-1 min-w-0 truncate">{h.remove.email} → <b>{h.keep.email}</b><span className="text-xs text-gray-500"> · {new Date(h.created_at).toLocaleDateString('en-IN')} · {h.by_name}</span></div>
+              <div className="flex-1 min-w-0 truncate">{h.remove.email || h.remove.name} → <b>{h.keep.email}</b><span className="text-xs text-gray-500"> · {new Date(h.created_at).toLocaleDateString('en-IN')} · {h.by_name}</span></div>
               {h.status === 'done' ? <Button size="sm" variant="outline" onClick={() => doUndo(h)} disabled={busy}>Undo</Button> : <Badge className="bg-gray-200 text-gray-800">undone</Badge>}
             </div>
           ))}

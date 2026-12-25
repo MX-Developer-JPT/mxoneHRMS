@@ -14,20 +14,30 @@ const HISTORY = ['AccountMerge', 'AttendanceTransfer', 'AuditLog'];   // records
 const SKIP_TABLES = ['kra_audit_logs', 'kra_notify_log'];
 
 async function accountsList() {
-  const users = await all('SELECT id, email, full_name, role, custom_role FROM users WHERE disabled_at IS NULL');
+  const every = await all('SELECT id, email, full_name, role, custom_role, disabled_at FROM users');
   const emps = new Map((await all("SELECT user_id, data FROM entities WHERE type='Employee'")).map((r) => { const d = parse(r.data); return [d.user_id || r.user_id, d]; }));
   const count = new Map((await all('SELECT user_id, COUNT(*) AS n FROM entities WHERE user_id IS NOT NULL GROUP BY 1')).map((r) => [r.user_id, Number(r.n)]));
-  return users.map((u) => ({ user_id: u.id, email: u.email, name: u.full_name || '', role: u.custom_role || u.role, emp: emps.get(u.id) || null, records: count.get(u.id) || 0 }));
+  const byId = new Map(every.map((u) => [u.id, u]));
+  const account = (u) => ({ user_id: u.id, email: u.email, name: u.full_name || '', role: u.custom_role || u.role, emp: emps.get(u.id) || null, records: count.get(u.id) || 0, login: !u.disabled_at });
+  // an employee record without a working login still shows as a row on the muster, so it must be offered for merging
+  const loose = [...emps].filter(([id, d]) => id && !isLeaver(d) && (!byId.has(id) || byId.get(id).disabled_at))
+    .map(([id]) => account(byId.get(id) || { id, email: '', full_name: '', role: '', custom_role: '', disabled_at: 'missing' }));
+  return [...every.filter((u) => !u.disabled_at).map(account), ...loose];
 }
-const view = (a) => ({ user_id: a.user_id, email: a.email, role: a.role, records: a.records, name: a.emp?.display_name || a.name || a.email, code: a.emp?.employee_code || '', department: a.emp?.department || '', has_employee: !!a.emp, left: !!a.emp && isLeaver(a.emp) });
+const view = (a) => ({ user_id: a.user_id, email: a.email, login: a.login, role: a.role, records: a.records, name: a.emp?.display_name || a.name || a.email, code: a.emp?.employee_code || '', department: a.emp?.department || '', has_employee: !!a.emp, left: !!a.emp && isLeaver(a.emp) });
 
 async function pairOf(db, p, actor) {
   if (!p.keep_user_id || !p.remove_user_id) return { error: 'Choose both accounts' };
   if (p.keep_user_id === p.remove_user_id) return { error: 'Choose two different accounts' };
   const users = (await db.query('SELECT id, email, full_name, role, custom_role, disabled_at FROM users WHERE id = ANY($1) FOR UPDATE', [[p.keep_user_id, p.remove_user_id]])).rows;
-  const keep = users.find((u) => u.id === p.keep_user_id), remove = users.find((u) => u.id === p.remove_user_id);
+  const keep = users.find((u) => u.id === p.keep_user_id);
+  let remove = users.find((u) => u.id === p.remove_user_id);
+  if (!remove) {      // an employee record whose login no longer exists
+    const orphan = (await db.query("SELECT 1 FROM entities WHERE type='Employee' AND (user_id=$1 OR data::jsonb->>'user_id'=$1)", [p.remove_user_id])).rows.length;
+    if (orphan) remove = { id: p.remove_user_id, email: '', full_name: '', role: '', custom_role: '', missing: true };
+  }
   if (!keep || !remove) return { error: 'Account not found' };
-  if (keep.disabled_at || remove.disabled_at) return { error: 'One of these accounts is already disabled' };
+  if (keep.disabled_at) return { error: 'The account you are keeping is disabled. Keep the one the person signs in with.' };
   if (remove.id === actor.id) return { error: 'You cannot remove the account you are signed in with' };
   if ([remove.role, remove.custom_role].includes('admin')) return { error: 'An admin account cannot be removed by a merge. Keep it, or change its role first.' };
   if (String(remove.id).length < 4) return { error: 'This account id cannot be merged safely' };
@@ -51,7 +61,7 @@ async function plan(db, keep, remove) {
   for (const r of moving) if (!dropMoving.has(r.id)) counts[r.type] = (counts[r.type] || 0) + 1;
   const warnings = [];
   const role = (u) => u.custom_role || u.role;
-  if (role(keep) !== role(remove)) warnings.push(`Roles differ: the kept account stays "${role(keep)}" (the removed one is "${role(remove)}").`);
+  if (!remove.missing && role(keep) !== role(remove)) warnings.push(`Roles differ: the kept account stays "${role(keep)}" (the removed one is "${role(remove)}").`);
   if (empOld && empKeep && isLeaver(empKeep.data) && !isLeaver(empOld.data)) warnings.push('The account you are keeping is marked as left, and the one you are removing is not. Check you chose the right way round.');
   if (empKeep && empOld && empOld.data.employee_code && empKeep.data.employee_code !== empOld.data.employee_code) warnings.push(`The kept employee code is ${empKeep.data.employee_code || '(none)'}; ${empOld.data.employee_code} is dropped.`);
   return { moving, dropMoving, dropKept, kept, empOld, empKeep, merged, counts, clashes, warnings };
@@ -130,15 +140,16 @@ async function merge(p, actor) {
       await db.query('UPDATE settings SET value=$1 WHERE key=$2', [replaceId(s.value, remove.id, keep.id), s.key]);
     }
 
-    const user = (await db.query('SELECT email, password, former_email, disabled_at, disabled_reason FROM users WHERE id=$1', [remove.id])).rows[0];
-    await db.query("UPDATE users SET former_email=$1, email=$2, password=$3, disabled_at=$4, disabled_reason=$5, updated_at=NOW()::TEXT WHERE id=$6",
+    // a record with no login, or one already disabled, has no sign-in to switch off
+    const user = remove.missing || remove.disabled_at ? null : (await db.query('SELECT email, password, former_email, disabled_at, disabled_reason FROM users WHERE id=$1', [remove.id])).rows[0];
+    if (user) await db.query("UPDATE users SET former_email=$1, email=$2, password=$3, disabled_at=$4, disabled_reason=$5, updated_at=NOW()::TEXT WHERE id=$6",
       [user.email, `${user.email}.merged-${String(remove.id).slice(0, 8)}`, `merged-${uuidv4()}`, now(), `merged into ${keep.email}`, remove.id]);
     snap.user = user;
 
     const person = (u, emp) => ({ user_id: u.id, email: u.email, name: emp?.data.display_name || u.full_name || u.email, code: emp?.data.employee_code || '' });
     const record = { id: batchId, keep: person(keep, pl.empKeep), remove: person(remove, pl.empOld), ...summary(pl), by: actor.id, by_name: actor.name, created_at: now(), status: 'done', snapshot: snap };
     await db.query("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'AccountMerge',NULL,'done',$2)", [batchId, JSON.stringify(record)]);
-    await db.query("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'AuditLog',$2,'active',$3)", [uuidv4(), actor.id, JSON.stringify({ entity_type: 'AccountMerge', entity_id: batchId, change_type: 'accounts_merged', kept: keep.email, removed: remove.email, actor_name: actor.name, timestamp: now() })]);
+    await db.query("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'AuditLog',$2,'active',$3)", [uuidv4(), actor.id, JSON.stringify({ entity_type: 'AccountMerge', entity_id: batchId, change_type: 'accounts_merged', kept: keep.email, removed: remove.email || remove.id, actor_name: actor.name, timestamp: now() })]);
     return { batch_id: batchId, ...summary(pl) };
   });
 }
@@ -154,7 +165,7 @@ async function undo(batchId, actor) {
       .find((x) => x.created_at > b.created_at && [x.keep.user_id, x.remove.user_id].some((u) => [b.keep.user_id, b.remove.user_id].includes(u)));
     if (later) return { error: `Undo the later merge (${later.remove.email} into ${later.keep.email}) first` };
     const s = b.snapshot;
-    const taken = (await db.query('SELECT 1 FROM users WHERE LOWER(email)=LOWER($1) AND id<>$2', [s.user.email, b.remove.user_id])).rows.length;
+    const taken = s.user && (await db.query('SELECT 1 FROM users WHERE LOWER(email)=LOWER($1) AND id<>$2', [s.user.email, b.remove.user_id])).rows.length;
     if (taken) return { error: `${s.user.email} now belongs to another account, so this merge cannot be undone` };
     let edited = 0;
     for (const r of s.rows) {
@@ -168,7 +179,7 @@ async function undo(batchId, actor) {
     for (const x of s.settings) await db.query('UPDATE settings SET value=$1 WHERE key=$2', [x.value, x.key]);
     if (s.mapping_id) await db.query("DELETE FROM entities WHERE type='BiometricCodeMapping' AND id=$1", [s.mapping_id]);
     const u = s.user;
-    await db.query('UPDATE users SET email=$1, password=$2, former_email=$3, disabled_at=$4, disabled_reason=$5, updated_at=NOW()::TEXT WHERE id=$6', [u.email, u.password, u.former_email, u.disabled_at, u.disabled_reason, b.remove.user_id]);
+    if (u) await db.query('UPDATE users SET email=$1, password=$2, former_email=$3, disabled_at=$4, disabled_reason=$5, updated_at=NOW()::TEXT WHERE id=$6', [u.email, u.password, u.former_email, u.disabled_at, u.disabled_reason, b.remove.user_id]);
     await db.query("UPDATE entities SET status='undone', data=$1, updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify({ ...b, status: 'undone', undone_by_name: actor.name, undone_at: now() }), batchId]);
     await db.query("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'AuditLog',$2,'active',$3)", [uuidv4(), actor.id, JSON.stringify({ entity_type: 'AccountMerge', entity_id: batchId, change_type: 'account_merge_undone', actor_name: actor.name, timestamp: now() })]);
     return { edited };

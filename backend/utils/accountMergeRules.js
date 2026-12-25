@@ -64,10 +64,10 @@ export function suggestDuplicates(accounts) {
   const out = [];
   for (let i = 0; i < accounts.length; i++) for (let j = i + 1; j < accounts.length; j++) {
     const same = checks.filter(([, v]) => v[i] && v[i] === v[j]).map(([label]) => label);
-    const strong = same.some((s) => ['PAN', 'Aadhaar', 'Bank account'].includes(s)) || (same.includes('Name') && same.length > 1);
+    const strong = same.some((s) => ['PAN', 'Aadhaar', 'Bank account', 'Employee code'].includes(s)) || (same.includes('Name') && same.length > 1);
     if (!strong && !same.includes('Name')) continue;      // a shared mobile or e-mail alone can be a relative's
     const [a, b] = [accounts[i], accounts[j]];
-    const score = (x) => (x.emp ? 4 : 0) + (x.emp && !isLeaver(x.emp) ? 2 : 0) + (x.records > (x === a ? b : a).records ? 1 : 0);
+    const score = (x) => (x.login === false ? -10 : 0) + (x.emp ? 4 : 0) + (x.emp && !isLeaver(x.emp) ? 2 : 0) + (x.records > (x === a ? b : a).records ? 1 : 0);
     const [keep, remove] = score(b) > score(a) ? [b, a] : [a, b];
     out.push({ keep_user_id: keep.user_id, remove_user_id: remove.user_id, matched_on: same, strong });
   }

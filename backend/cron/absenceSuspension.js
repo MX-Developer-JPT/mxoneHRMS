@@ -6,7 +6,7 @@ import { sendEmail } from '../utils/email.js';
 import { hrRecipients, validEmail } from '../utils/hrMail.js';
 import { isLeaver } from '../utils/leavers.js';
 import { refreshDisabled } from '../utils/accountAccess.js';
-import { absentStreak, accountedFor, stillOpen, spans, dayAfter, DAYS_NEEDED } from '../utils/absenceRules.js';
+import { trailingAbsent, accountedFor, stillOpen, spans, dayAfter, DAYS_NEEDED } from '../utils/absenceRules.js';
 import { getDefaultShift, getShiftForEmployee } from './attendanceAutomation.js';
 
 export const CONFIG_KEY = 'ABSENCE_LOCK';
@@ -39,12 +39,16 @@ async function notify(ids, title, message, link = '/AccountReactivation') {
 }
 const shell = (title, body) => `<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;color:#111827;font-size:14px"><h2 style="font-size:18px">${esc(title)}</h2>${body}<p style="font-size:12px;color:#6b7280;margin-top:20px">Sent automatically by Maxvolt One.</p></div>`;
 
-/** Who would be locked today. Reads only. */
+/** Who would be locked today (`found`), and everyone eligible who is absent at present (`atRisk`). Reads only. */
 export async function findAbsentees(today = istToday()) {
   const cfg = await loadConfig();
   const since = new Date(Date.parse(today) - 46 * 86400000).toISOString().slice(0, 10);
   const users = new Map((await all('SELECT id, email, role, custom_role, suspended_at FROM users WHERE disabled_at IS NULL')).map((u) => [u.id, u]));
-  const emps = (await all("SELECT user_id, data FROM entities WHERE type='Employee'")).map((r) => { const d = parse(r.data); return { ...d, user_id: d.user_id || r.user_id }; })
+  const everyRecord = (await all("SELECT user_id, data FROM entities WHERE type='Employee'")).map((r) => { const d = parse(r.data); return { ...d, user_id: d.user_id || r.user_id }; });
+  // one person with two records: the unused one looks absent, so neither is locked until they are merged
+  const norm = (v) => String(v || '').trim().toLowerCase();
+  const twin = (e) => everyRecord.some((o) => o.user_id !== e.user_id && !isLeaver(o) && (norm(e.employee_code) ? norm(o.employee_code) === norm(e.employee_code) : norm(e.display_name) && norm(o.display_name) === norm(e.display_name)));
+  const emps = everyRecord
     .filter((e) => { const u = users.get(e.user_id); return u && !u.suspended_at && !['admin', 'hr'].includes(u.custom_role || u.role) && (e.status || 'active') === 'active' && !isLeaver(e) && !e.is_attendance_exempt && !cfg.exempt_user_ids.includes(e.user_id); });
 
   const byUser = (rows) => { const m = new Map(); for (const r of rows) { const d = parse(r.data); const id = d.user_id || d.employee_user_id || r.user_id; if (!m.has(id)) m.set(id, []); m.get(id).push({ ...d, status: d.status || r.status }); } return m; };
@@ -57,25 +61,34 @@ export async function findAbsentees(today = istToday()) {
   const holidays = new Set((await all("SELECT data FROM entities WHERE type='Holiday' AND data::jsonb->>'is_half_day' IS DISTINCT FROM 'true'")).map((r) => String(parse(r.data).date || '').slice(0, 10)));
 
   const fallback = await getDefaultShift();
-  const found = [];
+  const found = [], atRisk = [];
   for (const e of emps) {
     const shift = await getShiftForEmployee(e, fallback);
     const workDays = Array.isArray(shift.days) && shift.days.length ? shift.days : fallback.days;
     const isWorkingDay = (d) => !holidays.has(d) && workDays.includes(WEEKDAYS[new Date(`${d}T00:00:00Z`).getUTCDay()]);
-    if (!isWorkingDay(today)) continue;                    // the lock happens on a day the person is due at work
     const att = new Map(); for (const a of attendance.get(e.user_id) || []) { const d = String(a.date).slice(0, 10); att.set(d, [...(att.get(d) || []), a]); }
     const applied = [...(leaves.get(e.user_id) || []), ...(regs.get(e.user_id) || [])].filter((x) => stillOpen(x.status));
     const travelled = (d) => (trips.get(e.user_id) || []).some((t) => { const dep = String(t.departure_time || '').slice(0, 10); return stillOpen(t.status) && dep && (dep === d || dayAfter(dep) === d); });
     const from = [cfg.start_date, String(e.date_of_joining || '').slice(0, 10), lastBack.has(e.user_id) ? dayAfter(lastBack.get(e.user_id)) : ''].filter(Boolean).sort().pop();
-    const days = absentStreak({ today, from, isWorkingDay, recordsOf: (d) => att.get(d) || [], covered: (d) => travelled(d) || applied.some((x) => spans(x, d)) });
-    if (days) found.push({ user_id: e.user_id, name: e.display_name || users.get(e.user_id).email, code: e.employee_code || '', department: e.department || '', email: users.get(e.user_id).email, personal_email: e.personal_email || '', days });
+    // the run of absent days as it stands, and the part of it that counts towards the rule
+    const since_ = [String(e.date_of_joining || '').slice(0, 10), lastBack.has(e.user_id) ? dayAfter(lastBack.get(e.user_id)) : '', since].filter(Boolean).sort().pop();
+    const run_ = trailingAbsent({ today, from: since_, isWorkingDay, recordsOf: (d) => att.get(d) || [], covered: (d) => travelled(d) || applied.some((x) => spans(x, d)) });
+    if (!run_.length) continue;
+    const counted = run_.filter((d) => d >= from);
+    const person = { user_id: e.user_id, name: e.display_name || users.get(e.user_id).email, code: e.employee_code || '', department: e.department || '' };
+    const duplicate = twin(e);
+    // the lock happens on a day the person is due at work
+    const due = counted.length >= DAYS_NEEDED && isWorkingDay(today) && !duplicate;
+    atRisk.push({ ...person, days: run_, counted: counted.length, duplicate, due });
+    if (due) found.push({ ...person, email: users.get(e.user_id).email, personal_email: e.personal_email || '', days: counted.slice(-DAYS_NEEDED) });
   }
+  atRisk.sort((a, b) => b.counted - a.counted || b.days.length - a.days.length || a.name.localeCompare(b.name));
 
   // if hardly anyone has attendance on one of those days, the machines did not report: that is not absence
   const total = emps.length;
   const silent = [...new Set(found.flatMap((f) => f.days))].filter((d) => total >= 10 && emps.filter((e) => accountedFor((attendance.get(e.user_id) || []).filter((a) => String(a.date).slice(0, 10) === d))).length < total * 0.2);
   const tooMany = found.length > Math.max(10, Math.ceil(total * 0.15));
-  return { cfg, found, total, hold: silent.length ? `Attendance is missing for most employees on ${silent.map(longDay).join(', ')} (biometric data may not have arrived).` : tooMany ? `${found.length} of ${total} employees appear absent, which is too many to be genuine.` : '' };
+  return { cfg, found, atRisk, total, hold: silent.length ? `Attendance is missing for most employees on ${silent.map(longDay).join(', ')} (biometric data may not have arrived).` : tooMany ? `${found.length} of ${total} employees appear absent, which is too many to be genuine.` : '' };
 }
 
 async function lockOne(f, today) {

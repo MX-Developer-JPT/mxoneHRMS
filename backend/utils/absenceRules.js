@@ -15,16 +15,20 @@ export function accountedFor(records) {
  *   isWorkingDay(date), recordsOf(date) -> attendance rows, covered(date) -> leave / regularisation / travel on that day
  *   from: the first day that may be counted (feature start, joining, or the day after the last reactivation)
  */
-export function absentStreak({ today, from, isWorkingDay, recordsOf, covered }) {
+export function absentStreak(args) {
+  const days = trailingAbsent(args, DAYS_NEEDED);
+  return days.length === DAYS_NEEDED ? days : null;
+}
+
+/** The unbroken run of absent working days that ends yesterday (oldest first, at most `max`). */
+export function trailingAbsent({ today, from, isWorkingDay, recordsOf, covered }, max = 30) {
   const days = [];
-  for (let d = addDays(today, -1), n = 0; n < 45 && d >= from; d = addDays(d, -1), n++) {
-    if (covered(d)) return null;
-    if (accountedFor(recordsOf(d).filter((r) => isWorkingDay(d) || r.check_in_time))) return null;
-    if (!isWorkingDay(d)) continue;
-    days.unshift(d);
-    if (days.length === DAYS_NEEDED) return days;
+  for (let d = addDays(today, -1), n = 0; n < 45 && d >= from && days.length < max; d = addDays(d, -1), n++) {
+    if (covered(d)) break;
+    if (accountedFor(recordsOf(d).filter((r) => isWorkingDay(d) || r.check_in_time))) break;
+    if (isWorkingDay(d)) days.unshift(d);
   }
-  return null;
+  return days;
 }
 
 /** Leave or regularisation that has been applied and not refused. */

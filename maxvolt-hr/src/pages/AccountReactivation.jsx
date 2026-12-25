@@ -21,8 +21,9 @@ export default function AccountReactivation() {
   const [remarks, setRemarks] = useState({});
   const [busy, setBusy] = useState('');
   const [q, setQ] = useState('');
+  const [risk, setRisk] = useState(null);
 
-  const load = useCallback(() => call('ab_list').then(setData).catch((e) => setError(e.message)), []);
+  const load = useCallback(() => Promise.all([call('ab_list').then(setData), call('ab_check').then(setRisk)]).catch((e) => setError(e.message)), []);
   useEffect(() => { load(); }, [load]);
   const run = async (key, fn, done) => { setBusy(key); try { await fn(); if (done) toast.success(done); await load(); } catch (e) { toast.error(e.message); } setBusy(''); };
 
@@ -58,6 +59,25 @@ export default function AccountReactivation() {
         ))}
       </div>
 
+      <div className="rounded-xl border bg-white p-4 space-y-2">
+        <div className="font-semibold">At risk ({risk ? risk.atRisk.length : '…'})</div>
+        <p className="text-xs text-gray-500">Employees absent up to yesterday with no leave or regularisation applied. Those exempted from attendance are never listed or deactivated.</p>
+        {risk?.hold && <p className="text-sm text-amber-800">The next run would deactivate nobody: {risk.hold}</p>}
+        {risk && risk.atRisk.length === 0 && <p className="text-sm text-gray-500">Nobody is absent at present.</p>}
+        <div className="max-h-[28rem] overflow-y-auto">
+          {risk?.atRisk.map((r) => (
+            <div key={r.user_id} className="flex items-center gap-3 border-b last:border-0 py-2">
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-medium">{r.name} <span className="text-xs font-normal text-gray-500">{who(r)}</span></div>
+                <div className="text-xs text-gray-500">{r.days.length} working day{r.days.length > 1 ? 's' : ''} absent, since {day(r.days[0])}</div>
+              </div>
+              <Badge className={r.due ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-700'}>{r.duplicate ? 'Duplicate record: not deactivated' : r.due ? 'Deactivates at next run' : `${Math.min(r.counted, 3)} of 3 days counted`}</Badge>
+              <Button size="sm" variant="outline" disabled={!!busy} onClick={() => saveExempt([...exempt, r.user_id])}>Never deactivate</Button>
+            </div>
+          ))}
+        </div>
+      </div>
+
       <div className="rounded-xl border bg-white p-4 space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -68,7 +88,7 @@ export default function AccountReactivation() {
         </div>
         <div>
           <div className="text-sm font-medium">Never deactivate these people</div>
-          <p className="text-xs text-gray-500 mb-1">For staff who do not mark attendance, such as those always in the field.</p>
+          <p className="text-xs text-gray-500 mb-1">Employees exempted from attendance are already covered. Add others here, such as staff always in the field.</p>
           <div className="flex flex-wrap gap-1.5 mb-1.5">{exempt.map((id) => <span key={id} className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-900 text-xs px-2 py-1">{people.find((p) => p.user_id === id)?.name || id}<button type="button" aria-label="Remove" onClick={() => saveExempt(exempt.filter((x) => x !== id))}>×</button></span>)}</div>
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Add by name or employee code…" />
           {hits.length > 0 && <div className="rounded-lg border bg-white shadow-sm">{hits.map((p) => <button key={p.user_id} type="button" className="block w-full text-left px-3 py-1.5 text-sm hover:bg-amber-50" onClick={() => { setQ(''); saveExempt([...exempt, p.user_id]); }}>{p.name}<span className="text-xs text-gray-500"> · {who(p)}</span></button>)}</div>}

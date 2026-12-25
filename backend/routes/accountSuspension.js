@@ -18,8 +18,8 @@ export async function handleAccountSuspension(name, p, cu, res) {
     return res.json({ success: true, suspended: rows.filter((r) => r.status === 'suspended'), history: rows.filter((r) => r.status !== 'suspended'), config: await loadConfig(), people });
   }
   if (name === 'ab_check') {      // what today's run would do, without doing it
-    const { found, hold } = await findAbsentees();
-    return res.json({ success: true, found, hold });
+    const { atRisk, hold } = await findAbsentees();
+    return res.json({ success: true, atRisk, hold });
   }
   if (name === 'ab_reactivate') {
     const row = await one("SELECT id, user_id, data FROM entities WHERE type='AccountSuspension' AND id=$1 AND status='suspended'", [String(p.id || '')]);
