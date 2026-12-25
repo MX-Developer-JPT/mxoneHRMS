@@ -222,8 +222,8 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
   };
 
   const handleChangeLwd = async () => {
-    const ok = await callExit('ex_update_lwd', { last_working_date: lwdEdit, reason: lwdReason }, 'Last working day updated');
-    if (ok) setLwdReason('');
+    const ok = await callExit('ex_update_lwd', { last_working_date: lwdEdit, reason: lwdReason, ...(waivedDays === '' ? {} : { waived_days: Number(waivedDays) || 0 }) }, 'Last working day updated');
+    if (ok) { setLwdReason(''); setWaivedDays(''); }
   };
 
   const handleStartClearance = async () => {
@@ -545,8 +545,9 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
                 {isHR && ['in_notice', 'clearance_pending', 'clearance_done'].includes(exit.status) && (
                   <div className="col-span-full flex flex-wrap items-end gap-2 border-t pt-3">
                     <div><Label className="text-xs">Change last working day</Label><Input type="date" value={lwdEdit} onChange={e => setLwdEdit(e.target.value)} /></div>
+                    {exit.notice_shortfall_days > 0 && <div><Label className="text-xs">Waive notice days</Label><Input type="number" min="0" value={waivedDays} onChange={e => setWaivedDays(e.target.value)} placeholder={String(exit.notice_waived_days || 0)} /></div>}
                     <div className="flex-1 min-w-[180px]"><Label className="text-xs">Reason (required)</Label><Input value={lwdReason} onChange={e => setLwdReason(e.target.value)} placeholder="e.g. early release agreed" /></div>
-                    <Button size="sm" variant="outline" disabled={saving || !lwdReason.trim() || lwdEdit === exit.last_working_date} onClick={handleChangeLwd}>Update</Button>
+                    <Button size="sm" variant="outline" disabled={saving || !lwdReason.trim() || (lwdEdit === exit.last_working_date && waivedDays === '')} onClick={handleChangeLwd}>Update</Button>
                   </div>
                 )}
               </div>
@@ -882,10 +883,23 @@ function ClearanceDeptActions({ dept, data, onUpdate }) {
 /* ── F&F Settlement tab — Actual/Earned statement matching the reference
    document, with the full Prepare → Verify → Approve → Process Finance →
    Employee Accept stage pipeline. ── */
-function FnFTab({ onRefresh, exit, isHR, currentUser, saving, generating, fnfData, setFnfData, loadingSalary, setLoadingSalary, onSave, onVerify, onApprove, onProcessFinance, paymentRef, setPaymentRef, acceptName, setAcceptName, onAccept, downloadPdf }) {
+// The amounts as they stand while HR types; the server works them out again, the same way, when the settlement is prepared.
+function liveFnF(f) {
+  const n = (v) => Number(v) || 0;
+  const ratio = (n(f.paid_days)) / (n(f.total_days_in_month) || 30);
+  const earnings = Object.fromEntries(FNF_EARN_ROWS.map(([, k]) => [k, { actual: n(f.earnings?.[k]?.actual), earned: Math.round(n(f.earnings?.[k]?.actual) * ratio) }]));
+  const sum = (key) => Object.values(earnings).reduce((t, e) => t + e[key], 0);
+  const total_deductions = FNF_DED_ROWS.reduce((t, [, k]) => t + n(f.deductions?.[k]), 0);
+  const o = f.other_earnings || {};
+  const extra = n(o.bonus?.amount) + n(o.gratuity?.amount) + n(o.leave_encashment?.amount) + n(o.ot) + n(o.others);
+  return { ...f, earnings, total_earnings_actual: sum('actual'), total_earnings_earned: sum('earned'), total_deductions, net_payable: sum('earned') - total_deductions + extra };
+}
+
+function FnFTab({ onRefresh, exit, isHR, currentUser, saving, generating, fnfData: fnfTyped, setFnfData, loadingSalary, setLoadingSalary, onSave, onVerify, onApprove, onProcessFinance, paymentRef, setPaymentRef, acceptName, setAcceptName, onAccept, downloadPdf }) {
   const setEarn = (key, actual) => setFnfData(p => ({ ...p, earnings: { ...p.earnings, [key]: { ...p.earnings?.[key], actual: Number(actual) || 0 } } }));
   const setDed = (key, val) => setFnfData(p => ({ ...p, deductions: { ...p.deductions, [key]: Number(val) || 0 } }));
   const canEdit = isHR && exit.status === 'clearance_done' && exit.no_dues_generated;
+  const fnfData = canEdit ? liveFnF(fnfTyped) : fnfTyped;
   const canSendBack = currentUser?.id !== exit.user_id && (isHR || (currentUser?.custom_role || currentUser?.role) === 'management') && ['fnf_prepared', 'fnf_verified', 'fnf_hr_approved'].includes(exit.status);
   const sendBack = async () => {
     const reason = window.prompt('What needs to be corrected? The settlement goes back to HR to edit and prepare again.');

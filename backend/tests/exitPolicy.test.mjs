@@ -59,8 +59,8 @@ test('settlement: preparer cannot verify, preparer / verifier cannot approve', (
 
 test('closing the case: every blocker is reported', () => {
   const base = { last_working_date: '2026-12-10', no_dues_generated: true, exit_interview_completed: true, declaration_signed_at: 'x', fnf_data: { employee_accepted: true, finance_processed_by_id: 'f', deductions: { advance: 5000 } } };
-  assert.deepEqual(closeBlockers({ exit: base, wf: { require_employee_declaration: true }, today: '2026-12-11', allCleared: true, loanOutstanding: 5000 }), []);
-  const bad = closeBlockers({ exit: { ...base, exit_interview_completed: false, last_working_date: '2026-12-20' }, wf: { require_employee_declaration: true }, today: '2026-12-11', allCleared: false, loanOutstanding: 9000 });
+  assert.deepEqual(closeBlockers({ exit: base, wf: { require_employee_declaration: true }, cfg: mergeCfg({ require_exit_interview: true }), today: '2026-12-11', allCleared: true, loanOutstanding: 5000 }), []);
+  const bad = closeBlockers({ exit: { ...base, exit_interview_completed: false, last_working_date: '2026-12-20' }, wf: { require_employee_declaration: true }, cfg: mergeCfg({ require_exit_interview: true }), today: '2026-12-11', allCleared: false, loanOutstanding: 9000 });
   assert.equal(bad.length, 4);
   assert.ok(bad.some(b => /last working day/.test(b)) && bad.some(b => /loan/.test(b)) && bad.some(b => /clearances/.test(b)) && bad.some(b => /interview/.test(b)));
 });
@@ -79,14 +79,16 @@ test('left status follows the exit type; hand edits are limited and the audit lo
 
 import { buildApprovalChain, needsManagement, displayStatus, nextExitRef, lastDayFor, exitAnalytics, fnfStatusLabel } from '../utils/exitPolicy.js';
 test('approval chain: HOD and management steps are conditional', () => {
-  assert.deepEqual(buildApprovalChain({ emp: {}, managerOk: true, hodOk: true }), ['manager', 'hod', 'hr']);
+  assert.deepEqual(buildApprovalChain({ emp: {}, managerOk: true, hodOk: true }), ['manager']);      // default: the reporting manager decides
+  const multi = mergeCfg({ approval_flow: 'multi' });
+  assert.deepEqual(buildApprovalChain({ emp: {}, managerOk: true, hodOk: true, cfg: multi }), ['manager', 'hod', 'hr']);
   assert.deepEqual(buildApprovalChain({ emp: {}, managerOk: false, hodOk: false }), ['hr']);
-  const cfg = mergeCfg({ management_designations: 'head, director', management_grades: 'G7' });
+  const cfg = mergeCfg({ approval_flow: 'multi', management_designations: 'head, director', management_grades: 'G7' });
   assert.equal(needsManagement({ designation: 'Plant Head' }, cfg), true);
   assert.equal(needsManagement({ employee_grade: 'g7' }, cfg), true);
   assert.equal(needsManagement({ designation: 'Operator', employee_grade: 'G2' }, cfg), false);
   assert.deepEqual(buildApprovalChain({ emp: { designation: 'Director' }, managerOk: true, hodOk: false, cfg }), ['manager', 'hr', 'management']);
-  assert.deepEqual(buildApprovalChain({ emp: {}, managerOk: true, hodOk: true, cfg: mergeCfg({ approval_hod_enabled: false }) }), ['manager', 'hr']);
+  assert.deepEqual(buildApprovalChain({ emp: {}, managerOk: true, hodOk: true, cfg: mergeCfg({ approval_flow: 'multi', approval_hod_enabled: false }) }), ['manager', 'hr']);
 });
 test('status labels, reference numbers and working-day notice', () => {
   const stages = [{ stage: 'manager', status: 'approved' }, { stage: 'hod', status: 'pending' }, { stage: 'hr', status: 'pending' }];

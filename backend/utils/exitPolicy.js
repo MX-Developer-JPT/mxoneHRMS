@@ -21,9 +21,10 @@ export const EXIT_DEFAULTS = {
   gratuity_cap: 2000000,
   leave_encashment_enabled: true,
   enforce_fnf_segregation: true, // the person who prepares the settlement cannot also verify / approve it
-  require_exit_interview: true,
+  require_exit_interview: false, // the exit interview is optional unless switched on
   notice_day_mode: 'calendar',   // calendar | working (working days skip weekly offs and holidays)
-  approval_hod_enabled: true,    // reporting manager -> HOD -> HR (the HOD step is left out when there is no separate HOD)
+  approval_flow: 'manager_only', // 'manager_only': the reporting manager decides (HR when there is none). 'multi': manager -> HOD -> HR
+  approval_hod_enabled: true,    // in the 'multi' flow only; the HOD step is left out when there is no separate HOD
   management_grades: '',         // comma separated; a resignation from these grades also needs management approval
   management_departments: '',
   management_designations: '',   // matches if the designation contains any of these words
@@ -210,8 +211,10 @@ export function needsManagement(emp = {}, cfg = EXIT_DEFAULTS) {
 export function buildApprovalChain({ emp, managerOk, hodOk, cfg = EXIT_DEFAULTS }) {
   const chain = [];
   if (managerOk) chain.push('manager');
-  if (cfg.approval_hod_enabled && hodOk) chain.push('hod');
-  chain.push('hr');
+  if (cfg.approval_flow === 'multi') {
+    if (cfg.approval_hod_enabled && hodOk) chain.push('hod');
+    chain.push('hr');
+  } else if (!managerOk) chain.push('hr');      // nobody to decide: HR does, so a resignation never waits for no one
   if (needsManagement(emp, cfg)) chain.push('management');
   return chain;
 }

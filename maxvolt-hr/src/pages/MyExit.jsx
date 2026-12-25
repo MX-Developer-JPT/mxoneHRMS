@@ -242,7 +242,7 @@ export default function MyExit() {
             <CardContent className="py-16 text-center">
               <LogOut className="w-16 h-16 mx-auto text-red-300 mb-4" />
               <h3 className="text-xl font-semibold text-gray-700">No Active Exit Request</h3>
-              <p className="text-gray-500 mt-2 mb-6">If you wish to resign, please submit your resignation below.<br/>Your request will be routed to your manager and HR for approval.</p>
+              <p className="text-gray-500 mt-2 mb-6">If you wish to resign, please submit your resignation below.<br/>Your request goes to your reporting manager for approval; HR and management are informed.</p>
               <Button className="bg-red-600 hover:bg-red-600 hover:brightness-95" onClick={() => setShowResignForm(true)}>Submit Resignation</Button>
             </CardContent>
           </Card>
@@ -402,7 +402,7 @@ export default function MyExit() {
             {activeTab === 'clearance' && (
               <div className="space-y-3">
                 {Object.keys(exitRecord.clearance_checklist || {}).length === 0 ? (
-                  <p className="text-sm text-gray-400 text-center py-8">Clearance hasn't started yet — it begins automatically once your manager and HR approve your resignation.</p>
+                  <p className="text-sm text-gray-400 text-center py-8">Clearance hasn't started yet — it begins automatically once your resignation is approved.</p>
                 ) : (
                   <>
                     <p className="text-sm text-gray-500">Clearance is required from all mandatory departments before your F&F can be processed.</p>

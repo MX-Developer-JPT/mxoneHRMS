@@ -32,7 +32,7 @@ import { properCase } from '../utils/properCase.js';
 import { buildAppointmentLetterDoc, appointmentContent, appointmentData } from '../utils/appointmentLetterDoc.js';
 import { CANDIDATE_DOC_TYPES, blankCandidateDocs, deriveDocCollectionStatus, mergeSubmission, submissionMail, docKindFor, docTypesFor } from '../utils/candidateDocs.js';
 import { letterStructure, breakup, annexureRows, comparisonRows, ceilingsFrom } from '../utils/letterSalary.js';
-import { validEmail } from '../utils/hrMail.js';
+import { validEmail, hrRecipients } from '../utils/hrMail.js';
 import { loadOvertimeContext, decorateOvertime } from '../utils/overtimeData.js';
 import { buildSessions, punchesOnlyAdded, applyDeclaredStatus, applyHalfDayLeaveStatus, computeStatusFromSessions, closeTrailingOpenSession, getHalfDayOverrideHours, getHalfDayHolidayMap, resolveHalfDayHours, isOvernightShift, shiftEndDateTime, EARLY_MORNING_CUTOFF_HOUR } from './attendancelog.js';
 import { cacheInvalidate, getAnnouncementAudienceUserIds } from './entities.js';
@@ -1384,6 +1384,9 @@ const EXIT_CLEARANCE_SEED_DEPTS = [
   { key: 'admin', label: 'Admin/Facilities', default_items: [
     'ID card/access card', 'Keys', 'Company property', 'Other assigned assets',
   ] },
+  { key: 'store', label: 'Store', default_items: [
+    'Material / tools issued to the employee', 'Uniform / jacket and safety gear', 'Returnable store items', 'Any pending store recovery',
+  ] },
 ];
 // working_department is never a configurable/ownable department — it's
 // always the employee's actual live reporting manager (canActOnExitClearance
@@ -1579,6 +1582,62 @@ const DEFAULT_EXIT_ASSETS = [
 // exit case requires (buildNoDuesCertificatePdf and every "are all
 // mandatory clearances done" check below read these snapshotted fields
 // straight off the checklist, never the live config).
+// ── exit e-mails ──
+const EX_MANAGEMENT_EMAIL = 'management@maxvoltenergy.com';
+const exAppUrl = () => process.env.APP_URL || 'https://maxone.maxvoltenergy.com';
+async function exHrAddresses() {
+  const fallback = (await all("SELECT email FROM users WHERE COALESCE(NULLIF(custom_role,''), role)='hr' AND disabled_at IS NULL")).map((r) => r.email);
+  const chosen = await hrRecipients(null);
+  return (chosen.length ? chosen : fallback).filter(validEmail);
+}
+const exMailBody = (title, lines, link = '/ExitManagement') => `<div style="font-family:Arial,sans-serif;font-size:14px;color:#0f172a"><h3>${exEsc(title)}</h3>${lines.map((l) => `<p>${l}</p>`).join('')}<p><a href="${exAppUrl()}${link}">Open in Maxvolt One</a></p></div>`;
+// `direct`: these people are addressed on purpose, whatever role their login has
+async function exMail(to, subject, html, source) {
+  const list = [...new Set([].concat(to).filter(validEmail).map((e) => e.toLowerCase()))];
+  if (!list.length) return;
+  try { await sendEmail({ to: list, subject, html, meta: { source, direct: true } }); }
+  catch (e) { console.warn(`[exit] "${subject}" not sent: ${e.message}`); }
+}
+const exDetails = (ex) => { const s = ex.employee_snapshot || {}; return `<b>Employee:</b> ${exEsc(s.name)} ${s.code ? `(${exEsc(s.code)})` : ''}<br><b>Department:</b> ${exEsc(s.department || '-')}<br><b>Designation:</b> ${exEsc(s.designation || '-')}<br><b>Reference:</b> ${exEsc(ex.reference_no || '')}<br><b>Resignation date:</b> ${exEsc(ex.resignation_date)}<br><b>Last working day:</b> ${exEsc(ex.last_working_date)}`; };
+const exLoginEmail = async (id) => (id ? (await one('SELECT email FROM users WHERE id=$1 AND disabled_at IS NULL', [id]))?.email : '') || '';
+
+/** One mail to all HR and management on a new resignation, and one to the manager who has to decide. */
+async function exMailSubmitted(ex, managerId, managerName) {
+  const name = ex.employee_snapshot?.name || 'An employee';
+  await exMail([...(await exHrAddresses()), EX_MANAGEMENT_EMAIL], `Resignation submitted: ${name} (${ex.reference_no})`,
+    exMailBody('New resignation', [exDetails(ex), `<b>Reason:</b> ${exEsc(ex.reason_for_leaving || ex.reason_category || '-')}`, managerId ? `Waiting for the reporting manager${managerName ? `, ${exEsc(managerName)},` : ''} to approve or reject.` : 'No active reporting manager is recorded, so HR has to decide.']), 'exit-resignation');
+  if (managerId) await exMail(await exLoginEmail(managerId), `Approval needed: resignation of ${name}`,
+    exMailBody('A resignation is waiting for your decision', [exDetails(ex), `<b>Reason:</b> ${exEsc(ex.reason_for_leaving || ex.reason_category || '-')}`, 'Please approve or reject it in Exit Management.']), 'exit-approval');
+}
+
+/** Tell each clearance owner which departments they have to clear for this person; the reporting manager clears the working department. */
+async function exNotifyClearance(ex) {
+  try {
+    const emp = (await exLoadEmployee(ex.user_id)) || {};
+    const per = new Map();
+    for (const [key, d] of Object.entries(ex.clearance_checklist || {})) {
+      const owners = key === 'working_department' ? [emp.reporting_manager_id] : (await getExitClearanceConfig(key))?.owner_user_ids || [];
+      for (const id of owners) if (id && id !== ex.user_id) per.set(id, [...(per.get(id) || []), d.label || key]);
+    }
+    const name = ex.employee_snapshot?.name || emp.display_name || 'An employee';
+    for (const [id, labels] of per) {
+      await notify(id, { title: 'Exit clearance needed', message: `${name}: ${labels.join(', ')}`, type: 'warning', link: '/ExitManagement' });
+      await exMail(await exLoginEmail(id), `Exit clearance needed: ${name}`, exMailBody('Please give your exit clearance', [exDetails(ex), `<b>Your clearance:</b> ${exEsc(labels.join(', '))}`]), 'exit-clearance');
+    }
+  } catch (e) { console.warn('[exit] clearance owners not told:', e.message); }
+}
+
+/** Employee and HR learn the decision; on approval the clearance owners are told as well. */
+async function exMailDecision(ex, approved, by, comment) {
+  const name = ex.employee_snapshot?.name || 'An employee';
+  const lines = [exDetails(ex), `<b>Decided by:</b> ${exEsc(by)}`, ...(comment ? [`<b>Comment:</b> ${exEsc(comment)}`] : [])];
+  await exMail(await exLoginEmail(ex.user_id), `Your resignation has been ${approved ? 'approved' : 'rejected'}`,
+    exMailBody(`Resignation ${approved ? 'approved' : 'rejected'}`, [...lines, approved ? 'Please fill in the exit interview (optional) and complete your handover and department clearances.' : 'Please contact HR if you want to discuss this.'], '/MyExit'), 'exit-decision');
+  await exMail(await exHrAddresses(), `Resignation ${approved ? 'approved' : 'rejected'}: ${name}`,
+    exMailBody(`Resignation ${approved ? 'approved' : 'rejected'}`, [...lines, ...(approved ? ['The exit interview (optional) can now be held and department clearances are open.'] : [])]), 'exit-decision');
+  if (approved) await exNotifyClearance(ex);
+}
+
 async function makeDefaultClearanceChecklist() {
   const depts = await getClearanceDepts();
   const out = {};
@@ -1929,7 +1988,7 @@ async function runNotifyExitStatusChange(action, employeeId, employeeName, manag
     } else if (action === 'manager_rejected') {
       await notify(employeeId, { title: 'Resignation Rejected', message: `Your resignation has been rejected by your manager. Please contact HR for assistance.`, type: 'error', link: '/my-exit' });
     } else if (action === 'hr_approved') {
-      await notify(employeeId, { title: 'Resignation Accepted — Notice Period Started', message: `Your resignation has been accepted by HR. Your notice period is now in progress.`, type: 'success', link: '/my-exit' });
+      await notify(employeeId, { title: 'Resignation Accepted — Notice Period Started', message: `Your resignation has been accepted. Your notice period is now in progress.`, type: 'success', link: '/my-exit' });
     } else if (action === 'hr_rejected') {
       await notify(employeeId, { title: 'Resignation Rejected by HR', message: `Your resignation has been rejected by HR. Please contact HR for further details.`, type: 'error', link: '/my-exit' });
     } else if (action === 'clearance_started') {
@@ -16457,6 +16516,7 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
       };
       await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'Exit',$2,$3,$4)", [exId, cu.id, exStatus, JSON.stringify(exData)]);
       await run("DELETE FROM entities WHERE type='ExitDraft' AND user_id=$1", [cu.id]);
+      exMailSubmitted(exData, exChain[0] === 'manager' ? exMgr.id : null, exMgr.name).catch(e => console.warn('[exit] resignation mail:', e.message));
       await runNotifyExitStatusChange(exMgr.ok ? 'submitted' : 'manager_approved', cu.id, cu.full_name || '', exMgr.ok ? exMgr.id : null);
       if (!exMgr.ok && exHod.ok) await notify(exHod.id, { title: 'Resignation needs your decision', message: `${cu.full_name} has submitted a resignation (${exRef}).`, type: 'warning', link: '/exit-management' });
       try {
@@ -16914,6 +16974,7 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
       await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'Exit',$2,'in_notice',$3)", [ieId, ieUserId, JSON.stringify(ieData)]);
       await exSetEmployeeExitDate(ieUserId, String(ieLwd).slice(0, 10));
       await notify(ieUserId, { title: 'Exit Process Initiated', message: 'HR has initiated an exit process for your account. Please log in to review the details and complete required steps.', type: 'warning', link: '/my-exit' });
+      exNotifyClearance(ieData);
       const ieWarnings = await exAcceptanceFollowUp(ieUserId, String(ieLwd).slice(0, 10), ieNow);
       return res.json({ success: true, exit_id: ieId, warnings: ieWarnings });
     }
@@ -16981,7 +17042,7 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
       } else {
         aeaNewStatus = 'in_notice';
         aeaUpd = {
-          ...aeaExit, status: aeaNewStatus, approval_stages: aeaStages, current_stage: '', current_owner_id: null, hr_action: aeaStage === 'hr' ? 'approved' : aeaExit.hr_action, hr_actioned_by: cu.id, hr_actioned_at: aeaNow, [`${aeaStage}_comment`]: aeaCommentTxt, audit_log: aeaAudit,
+          ...aeaExit, status: aeaNewStatus, approval_stages: aeaStages, current_stage: '', current_owner_id: null, ...(aeaStage === 'hr' ? { hr_action: 'approved', hr_actioned_by: cu.id, hr_actioned_at: aeaNow } : {}), [`${aeaStage}_comment`]: aeaCommentTxt, audit_log: aeaAudit,
           last_working_date: aeaFinalLwd, notice_shortfall_days: aeaRec.shortfall, notice_waived_days: aeaRec.waived,
           // Clearance is built the moment the case reaches notice — never at submission, and only after every approval stage.
           clearance_checklist: await makeDefaultClearanceChecklist(),
@@ -17010,6 +17071,7 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
       }
       const aeaNotifyAction = aeaAction === 'rejected' ? (aeaStage === 'manager' ? 'manager_rejected' : 'hr_rejected') : (aeaFinalize ? 'hr_approved' : (aeaStage === 'manager' ? 'manager_approved' : null));
       if (aeaNotifyAction) await runNotifyExitStatusChange(aeaNotifyAction, aeaExit.user_id, aeaName);
+      if (aeaAction === 'rejected' || aeaFinalize) exMailDecision(aeaUpd, aeaFinalize, cu.full_name, aeaCommentTxt).catch(e => console.warn('[exit] decision mail:', e.message));
       return res.json({ success: true, status: aeaNewStatus, next_stage: aeaNext?.stage || '', warnings: aeaWarnings, shortfall_days: aeaRec.shortfall, recoverable_days: aeaRec.recoverable });
     }
 
@@ -17434,7 +17496,10 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
       // Every user eligible to be picked as a department clearance owner —
       // not just already-assigned ones, or a fresh config would have no one
       // to choose from.
-      const gecUsers = await all("SELECT id, full_name, email FROM users WHERE role IN ('hr','admin','management','manager','recruiter','employee') ORDER BY full_name");
+      const gecEmps = new Map((await all("SELECT user_id, data FROM entities WHERE type='Employee'")).map(r => [r.user_id, JSON.parse(r.data)]));
+      const gecUsers = (await all('SELECT id, full_name, email FROM users WHERE disabled_at IS NULL ORDER BY full_name'))
+        .filter(u => !gecEmps.has(u.id) || !isLeaver(gecEmps.get(u.id)))
+        .map(u => ({ ...u, code: gecEmps.get(u.id)?.employee_code || '', department: gecEmps.get(u.id)?.department || '' }));
       // Seed the 4 original departments with their defaults if HR hasn't
       // customized them yet; any additional department HR has added is
       // already a real row in gecByKey and just passes through.

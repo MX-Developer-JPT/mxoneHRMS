@@ -53,6 +53,7 @@ export default function ExitConfigPanel() {
         <div><Label className="text-xs">Count notice in</Label><select className="h-9 w-full rounded-md border border-gray-300 bg-white px-2 text-sm" value={c.notice_day_mode} onChange={e => set('notice_day_mode', e.target.value)}><option value="calendar">Calendar days</option><option value="working">Working days (skip weekly off + holidays)</option></select></div>
       </CardContent></Card>
       <Card><CardHeader className="pb-2"><CardTitle className="text-base">Approval path & escalation</CardTitle></CardHeader><CardContent className="space-y-3">
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={c.approval_flow === 'multi'} onChange={e => set('approval_flow', e.target.checked ? 'multi' : 'manager_only')} />Also require HOD and HR approval after the reporting manager</label>
         <div className="flex flex-wrap gap-6"><Tog label="Include the HOD (department head) step" k="approval_hod_enabled" c={c} set={set} /><Tog label="Allow retention discussions" k="retention_enabled" c={c} set={set} /></div>
         <p className="text-xs text-gray-500">Management approval is added only when one of these matches (comma separated; leave empty for none):</p>
         <div className="grid md:grid-cols-3 gap-3">

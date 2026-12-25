@@ -272,7 +272,7 @@ export default function ResignationForm({ user, employee, onClose, onSubmitted }
 
             <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-sm text-yellow-800">
               <AlertCircle className="w-4 h-4 inline mr-1" />
-              {policy?.manager ? `Once submitted, your resignation goes to ${policy.manager.name} (your reporting manager) and then to HR.` : 'Once submitted, your resignation goes to HR (no active reporting manager is recorded for you).'} You can withdraw it directly until HR accepts it; after that HR decides on a withdrawal request.
+              {policy?.manager ? `Once submitted, your resignation goes to ${policy.manager.name} (your reporting manager) for approval. HR and management are informed.` : 'Once submitted, your resignation goes to HR (no active reporting manager is recorded for you).'} You can withdraw it directly until HR accepts it; after that HR decides on a withdrawal request.
             </div>
 
             <div className="flex gap-3">

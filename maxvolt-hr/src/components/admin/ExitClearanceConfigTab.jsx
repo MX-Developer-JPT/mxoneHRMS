@@ -9,6 +9,33 @@ const WORKFLOW_TOGGLES = [
   { key: 'require_kra_handover', label: 'Require KRA/Responsibility Handover', desc: 'Employee is not considered fully cleared until mandatory KRA handovers are completed.' },
 ];
 
+function OwnerPicker({ users, value, onChange }) {
+  const [q, setQ] = useState('');
+  const label = (u) => [u.full_name, u.code, u.department].filter(Boolean).join(' · ');
+  const byId = Object.fromEntries(users.map(u => [u.id, u]));
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = words.length ? users.filter(u => !value.includes(u.id) && words.every(w => `${label(u)} ${u.email}`.toLowerCase().includes(w))).slice(0, 8) : [];
+  return (
+    <div>
+      <div className="flex flex-wrap gap-1.5 mb-2">
+        {value.map(id => (
+          <span key={id} className="text-xs px-2.5 py-1 rounded-full bg-primary text-primary-foreground flex items-center gap-1">
+            {byId[id] ? label(byId[id]) : 'Inactive account'}
+            <button type="button" aria-label="Remove" onClick={() => onChange(value.filter(x => x !== id))}><X className="w-3 h-3" /></button>
+          </span>
+        ))}
+        {!value.length && <span className="text-xs text-muted-foreground italic">Nobody chosen: only HR and admin can give this clearance.</span>}
+      </div>
+      <input className="w-full text-sm border rounded px-2 py-1 bg-background" placeholder="Search by name, employee code or department to add..." value={q} onChange={e => setQ(e.target.value)} />
+      {matches.length > 0 && (
+        <div className="border rounded mt-1 divide-y">
+          {matches.map(u => <button type="button" key={u.id} className="block w-full text-left text-sm px-2 py-1.5 hover:bg-muted" onClick={() => { onChange([...value, u.id]); setQ(''); }}>{label(u)}</button>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ExitClearanceConfigTab() {
   const [configs, setConfigs] = useState([]);
   const [users, setUsers] = useState([]);
@@ -137,21 +164,7 @@ export default function ExitClearanceConfigTab() {
 
             <div>
               <p className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1"><Users className="w-3.5 h-3.5" /> Clearance Owners</p>
-              <div className="flex flex-wrap gap-1.5">
-                {users.map(u => {
-                  const selected = (cfg.owner_user_ids || []).includes(u.id);
-                  return (
-                    <button
-                      key={u.id}
-                      onClick={() => update(cfg.dept_key, { owner_user_ids: selected ? cfg.owner_user_ids.filter(id => id !== u.id) : [...(cfg.owner_user_ids || []), u.id] })}
-                      className={`text-xs px-2.5 py-1 rounded-full border ${selected ? 'bg-primary text-primary-foreground border-primary' : 'bg-card hover:bg-muted'}`}
-                    >
-                      {u.full_name}
-                    </button>
-                  );
-                })}
-                {!users.length && <p className="text-xs text-muted-foreground italic">No users assigned yet to any department — pick from all employees below.</p>}
-              </div>
+              <OwnerPicker users={users} value={cfg.owner_user_ids || []} onChange={(ids) => update(cfg.dept_key, { owner_user_ids: ids })} />
             </div>
 
             <div>
