@@ -17,7 +17,7 @@ import { applyGatePassHalfDay, clearGatePassHalfDay, applyGatePassOuting } from 
 import { TRAVEL, ACTIVE_TRAVEL, isTravel, istNow, passNo, historyEntry, withHistory, guardPatch, stampTimes, officeGateAdmins, SYSTEM_FIELDS } from '../utils/gatePassRules.js';
 import { isRoasterPolicy, roasterErrors } from '../utils/roaster.js';
 import { loadRoasterConfig } from '../utils/roasterConfig.js';
-import { elBlockedByProbation } from '../cron/leaveGrantAutomation.js';
+import { elBlockedByProbation, sickLeaveEligible, SICK_LEAVE_MESSAGE } from '../cron/leaveGrantAutomation.js';
 import { decorateOvertime, clearOvertimeCache } from '../utils/overtimeData.js';
 import { changedProtected } from '../utils/confirmationRules.js';
 
@@ -686,13 +686,19 @@ async function checkRoasterRules(res, type, data, client, selfId) {
   return true;
 }
 
-// Earned Leave can be applied for only after probation is confirmed (Admin Panel → Probation & Confirmation).
+// Earned Leave only after probation is confirmed (Admin Panel → Probation & Confirmation); Sick Leave only for Manager and above.
 async function checkElEligibility(res, type, data, client) {
   if (type !== 'Leave' || data.is_wfh || !data.user_id || !data.leave_policy_id) return true;
   const q = async (sql, params) => (client ? (await client.query(sql, params)).rows : await all(sql, params));
   const polRows = await q("SELECT data FROM entities WHERE type='LeavePolicy' AND id=$1", [data.leave_policy_id]);
-  if (!polRows.length || JSON.parse(polRows[0].data).code !== 'EL') return true;
+  const code = polRows.length ? JSON.parse(polRows[0].data).code : '';
+  if (code !== 'EL' && code !== 'SL') return true;
   const empRows = await q("SELECT data FROM entities WHERE type='Employee' AND user_id=$1", [data.user_id]);
+  if (code === 'SL') {
+    if (empRows.length && sickLeaveEligible(JSON.parse(empRows[0].data))) return true;
+    res.status(400).json({ error: SICK_LEAVE_MESSAGE });
+    return false;
+  }
   const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
   if (empRows.length && elBlockedByProbation(JSON.parse(empRows[0].data), today)) {
     res.status(400).json({ error: 'Earned Leave (EL) can be applied for only after your probation is confirmed.' });

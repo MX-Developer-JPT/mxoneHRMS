@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
+import { sickLeaveEligible } from '@/lib/sickLeave';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -238,7 +239,7 @@ export default function HRApplyOnBehalf({ employees, leavePolicies, loadData, us
                 <Select value={form.leave_policy_id} onValueChange={v => setForm({...form, leave_policy_id: v})}>
                   <SelectTrigger><SelectValue placeholder="Select leave type" /></SelectTrigger>
                   <SelectContent>
-                    {leavePolicies.filter(p => p.is_active !== false).map(p => (
+                    {leavePolicies.filter(p => p.is_active !== false && (p.code !== 'SL' || sickLeaveEligible(employees.find(e => e.user_id === selectedEmp)))).map(p => (
                       <SelectItem key={p.id} value={p.id}>{p.code} — {p.name}</SelectItem>
                     ))}
                   </SelectContent>

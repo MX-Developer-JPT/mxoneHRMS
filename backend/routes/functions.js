@@ -58,7 +58,7 @@ import { buildIdCardsPdf, prepareCard, cardCompany } from '../utils/idCard.js';
 import { loadOffRole, buildOffRoleWorkbook } from '../utils/offRoleAttendance.js';
 import { isRoasterPolicy, roasterErrors, departmentAllowed, isDuhai, ROASTER_EXCLUDED_DEPARTMENTS } from '../utils/roaster.js';
 import { loadRoasterConfig, saveRoasterConfig } from '../utils/roasterConfig.js';
-import { elBlockedByProbation } from '../cron/leaveGrantAutomation.js';
+import { elBlockedByProbation, sickLeaveEligible, SICK_LEAVE_MESSAGE } from '../cron/leaveGrantAutomation.js';
 import { isTravel, passNo, travelLabel, passesForDate, arrivalUnconfirmed, stillTravelling } from '../utils/gatePassRules.js';
 import { COMPETENCIES, SCALE, OPEN_QUESTIONS, MIN_RATERS, LEGACY_PERIOD, currentPeriod, normalizePeriod, periodLabel, validateSubmission, summarize, periodsOf } from '../utils/feedback360.js';
 // Statutory EPF wage ceiling (monthly basic). Employee PF = 12%, employer 13% on min(basic, this). Was 15,000; now 25,000.
@@ -3286,6 +3286,7 @@ router.post('/:name', async (req, res) => {
       if (vlaPolRow && JSON.parse(vlaPolRow.data).code === 'EL' && elBlockedByProbation(vlaEmp, new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10))) {
         errors.push('Earned Leave (EL) can be applied for only after your probation is confirmed.');
       }
+      if (vlaPolRow && JSON.parse(vlaPolRow.data).code === 'SL' && !sickLeaveEligible(vlaEmp)) errors.push(SICK_LEAVE_MESSAGE);
       if (adjusted_days > available_balance) errors.push(`Insufficient balance. Available: ${available_balance}, Requested: ${adjusted_days}`);
       if (adjusted_days > 30) errors.push('Cannot exceed 30 days at once');
       return res.json({ valid:errors.length===0, adjusted_days, available_balance, errors, warnings });

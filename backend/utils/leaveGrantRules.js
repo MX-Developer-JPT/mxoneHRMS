@@ -1,7 +1,7 @@
 // Automatic CL, SL and EL credits (these three are not part of the monthly total/12 accrual).
 //   • CL: +1 day for every 20 working days, at most 7 a year — confirmed employees, not interns
 //   • CL for interns: 1 day for every calendar month (no working-day condition)
-//   • SL: +1 day for every 20 working days, at most 7 a year — Manager tier and above (Territory Managers included)
+//   • SL: +1 day for every 20 working days, at most 7 a year — Manager, Senior Manager and above, by job title (sickLeaveEligible)
 //   • EL: +1 day for every 20 working days — only after probation is completed
 // Counting starts on 1 October 2026 (or the joining date if later). A "working day" is any day the
 // employee was on paid status: present / on duty / WFH / leave / holiday / weekly off count; absent,
@@ -12,10 +12,21 @@
 // The rules themselves (pure, no database); cron/leaveGrantAutomation.js applies them.
 export const GRANT_START_DATE = '2026-10-01';
 export const RULES_VERSION = 2;
-export const SL_TIERS = ['manager', 'territory_manager', 'general_manager', 'director'];
+// Sick leave is for Manager, Senior Manager and above only. The job title decides: an Assistant or Deputy Manager and anyone
+// below (Senior Executive, Executive, engineers, interns …) is not eligible. The tier is used only when no title is recorded.
+export function sickLeaveEligible(emp) {
+  const title = String(emp?.designation || '').toLowerCase().replace(/[._-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (emp?.employment_type === 'intern' || emp?.designation_tier === 'intern' || /\bintern\b|\btrainee\b/.test(title)) return false;
+  if (!title) return ['manager', 'territory_manager', 'general_manager', 'director'].includes(emp?.designation_tier);
+  if (/\b(assistant|secretary|ea|pa) to\b|executive assistant/.test(title)) return false;       // "… to the Director" is not a director
+  if (/general manager|\b(agm|dgm|gm)\b|director|vice president|\bvp\b|\bhead\b|\bhod\b|\bchief\b|\bc[etfom]o\b|founder|president/.test(title)) return true;
+  if (/\b(assistant|asst|deputy|dy)\b( \w+){0,3} manager|manager trainee/.test(title)) return false;
+  return /\bmanager\b|\b(asm|rsm|zsm|tsm)\b/.test(title);
+}
+export const SICK_LEAVE_MESSAGE = 'Sick Leave is available only to Manager, Senior Manager and above.';
 export const GRANT_RULES = {
   CL: { every: 20, grant: 1, needsConfirmation: true, noInterns: true, yearCap: 7 },
-  SL: { every: 20, grant: 1, tiers: SL_TIERS, yearCap: 7 },
+  SL: { every: 20, grant: 1, onlyIf: sickLeaveEligible, yearCap: 7 },
   EL: { every: 20, grant: 1, needsConfirmation: true },
 };
 export const isIntern = (emp) => emp?.employment_type === 'intern' || emp?.designation_tier === 'intern' || /\bintern\b/i.test(emp?.designation || '');
@@ -57,7 +68,7 @@ export function accrue({ emp, byDate, state, from, to, codes, policies }) {
       const rule = GRANT_RULES[code];
       if (!policies[code]) continue;
       if (rule.noInterns && isIntern(emp)) continue;
-      if (rule.tiers && !rule.tiers.includes(emp.designation_tier)) continue;
+      if (rule.onlyIf && !rule.onlyIf(emp)) continue;
       if (rule.needsConfirmation && isOnProbation(emp, ds)) continue;
       state.counters[code] = (state.counters[code] || 0) + credit;
       while (state.counters[code] >= rule.every) {

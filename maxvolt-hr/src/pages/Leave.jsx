@@ -4,6 +4,7 @@ import { leaveStage, leaveStageLabel } from '@/lib/requestStatus';
 import { useSearchParams } from 'react-router-dom';
 import LeaveTimeline, { fmtIst } from '@/components/leave/LeaveTimeline';
 import { base44 } from '@/api/base44Client';
+import { sickLeaveEligible } from '@/lib/sickLeave';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -123,7 +124,8 @@ export default function Leave() {
 
   // Roaster holiday is credited only to Duhai employees — everyone else never sees it.
   const isRoaster = (p) => p?.code === 'ROASTER';
-  const visiblePolicies = leavePolicies.filter(p => !isRoaster(p) || leaveBalances.some(b => b.leave_policy_id === p.id));
+  const visiblePolicies = leavePolicies.filter(p => (!isRoaster(p) || leaveBalances.some(b => b.leave_policy_id === p.id))
+    && (p.code !== 'SL' || sickLeaveEligible(employee)));   // Sick Leave: Manager and above only
 
   // Only show policies where the employee has a balance record with > 0 available days
   const availablePolicies = visiblePolicies.filter(p => {
@@ -367,7 +369,7 @@ export default function Leave() {
                       <>
                         {policy.code === 'CL' && <p className="text-xs text-gray-400 mt-2 italic">Cannot carry forward • Max 3 days consecutive</p>}
                         {policy.code === 'EL' && <p className="text-xs text-gray-400 mt-2 italic">Fully carry forward • Post-confirmation only</p>}
-                        {policy.code === 'SL' && <p className="text-xs text-gray-400 mt-2 italic">Max 7 days carry forward • Manager+ only</p>}
+                        {policy.code === 'SL' && <p className="text-xs text-gray-400 mt-2 italic">Max 7 days carry forward • Manager and above only</p>}
                       </>
                     )}
                   </CardContent>
