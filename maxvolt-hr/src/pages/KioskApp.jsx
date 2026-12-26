@@ -239,7 +239,7 @@ function KioskLogin({ onDone, notice }) {
     <div className="min-h-screen flex items-center justify-center p-6 bg-slate-100">
       <form onSubmit={submit} className="w-full max-w-lg bg-white rounded-3xl shadow-xl p-10 space-y-6">
         <img src="/maxvolt-logo-letterhead.png" alt="MaxVolt Energy" className="h-28 w-28 object-contain mx-auto -my-3" />
-        <div className="text-center"><h1 className="text-3xl font-bold text-slate-900">Visitor Kiosk set-up</h1><p className="text-slate-500 text-lg mt-1">Sign in with the kiosk account created by your administrator.</p></div>
+        <div className="text-center"><h1 className="text-3xl font-bold text-slate-900">Visitor Kiosk set-up</h1><p className="text-slate-500 text-lg mt-1">Sign in with the kiosk account created by Jai Tyagi.</p></div>
         {(notice || err) && <Banner>{err || notice}</Banner>}
         <Field label="Kiosk username"><input className={inputCls} value={u} onChange={e => setU(e.target.value)} autoCapitalize="none" autoCorrect="off" autoComplete="off" /></Field>
         <Field label="Password"><input className={inputCls} type="password" value={p} onChange={e => setP(e.target.value)} autoComplete="off" /></Field>
