@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
 import {
-  QrCode, UserPlus, ArrowLeft, Home, CheckCircle2, XCircle, Camera, Search, Loader2, LogOut, Clock, ShieldCheck, Keyboard, MapPin, RotateCcw, AlertCircle, Smartphone,
+  QrCode, UserPlus, ArrowLeft, Home, CheckCircle2, XCircle, Camera, Search, Loader2, LogOut, Clock, ShieldCheck, Keyboard, MapPin, RotateCcw, AlertCircle, Smartphone, BatteryCharging, BatteryLow, BatteryMedium, BatteryFull,
 } from 'lucide-react';
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -82,6 +82,29 @@ const inputCls = 'w-full h-16 px-5 rounded-2xl border-2 border-slate-300 bg-whit
 function Banner({ tone = 'red', children }) {
   const c = tone === 'red' ? 'bg-red-50 border-red-200 text-red-800' : tone === 'green' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-900';
   return <div className={`flex items-start gap-3 rounded-2xl border-2 px-5 py-4 text-lg ${c}`}><AlertCircle className="w-6 h-6 shrink-0 mt-0.5" /><div>{children}</div></div>;
+}
+
+// The tablet's own battery, so staff can see when it needs charging. Browsers without the Battery API show nothing.
+function BatteryBadge() {
+  const [bat, setBat] = useState(null);
+  useEffect(() => {
+    let battery, gone = false;
+    const read = () => !gone && setBat({ pct: Math.round(battery.level * 100), charging: battery.charging });
+    navigator.getBattery?.().then((b) => {
+      if (gone) return;
+      battery = b; read();
+      b.addEventListener('levelchange', read); b.addEventListener('chargingchange', read);
+    }).catch(() => {});
+    return () => { gone = true; battery?.removeEventListener('levelchange', read); battery?.removeEventListener('chargingchange', read); };
+  }, []);
+  if (!bat) return null;
+  const low = bat.pct <= 20 && !bat.charging;
+  const Icon = bat.charging ? BatteryCharging : low ? BatteryLow : bat.pct > 70 ? BatteryFull : BatteryMedium;
+  return (
+    <div className={`fixed bottom-3 right-3 z-40 flex items-center gap-2 rounded-full border px-3 py-1.5 text-lg font-semibold tabular-nums pointer-events-none ${low ? 'bg-red-600 border-red-600 text-white' : 'bg-white/90 border-slate-300 text-slate-700'}`} role="status" aria-label={`Tablet battery ${bat.pct}%${bat.charging ? ', charging' : ''}`}>
+      <Icon className="w-6 h-6" />{bat.pct}%{low && <span className="text-sm font-medium">Please charge</span>}
+    </div>
+  );
 }
 
 function TopBar({ title, onBack, onHome, step, steps }) {
@@ -657,6 +680,7 @@ export default function KioskApp() {
       {screen === 'confirm_out' && flow.visit && <ConfirmOutScreen {...props} />}
       {screen === 'walkin' && <WalkInScreen {...props} />}
       {screen === 'done' && <DoneScreen {...props} />}
+      <BatteryBadge />
       {warn && (
         <div className="fixed inset-0 bg-slate-900/45 flex items-center justify-center z-50 p-8" onClick={() => { lastTouch.current = Date.now(); }}>
           <div className="bg-white rounded-3xl p-10 max-w-lg text-center space-y-5">
