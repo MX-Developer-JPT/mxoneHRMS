@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Sparkles, PartyPopper } from 'lucide-react';
 
-// New Year 2027 theme: a gold ribbon, a countdown chip and a fireworks greeting. It switches itself on and off by date
+// New Year 2027 theme: lights and confetti on every page, a countdown chip and a fireworks greeting. It switches itself on and off by date
 // (Indian time). Add ?newyear=preview to any address to see it outside those dates.
 const SEASON = { from: '2026-12-26', to: '2027-01-07' };
 const MIDNIGHT = Date.parse('2027-01-01T00:00:00+05:30');
@@ -76,6 +76,60 @@ function Countdown({ now }) {
   );
 }
 
+// A string of lights and flags along the top of every page. It never takes clicks.
+function Garland() {
+  return (
+    <div aria-hidden="true" className="fixed inset-x-0 top-0 h-5 z-[45] pointer-events-none overflow-hidden print:hidden">
+      <style>{'@keyframes ny-glow{0%,100%{opacity:1}50%{opacity:.45}}@media (prefers-reduced-motion:reduce){.ny-bulb{animation:none!important}}'}</style>
+      <svg className="w-full h-full" width="100%" height="20">
+        <defs>
+          <pattern id="ny-string" width="120" height="20" patternUnits="userSpaceOnUse">
+            <path d="M0 1 Q30 9 60 1 T120 1" fill="none" stroke="#b8860b" strokeWidth="1.2" />
+            {[[12, 4], [30, 5], [48, 4], [72, 1], [90, 0], [108, 1]].map(([x, y], i) => (
+              i % 3 === 1
+                ? <path key={x} d={`M${x - 5} ${y} L${x + 5} ${y} L${x} ${y + 11} Z`} fill={COLOURS[i % COLOURS.length]} />
+                : <circle key={x} className="ny-bulb" cx={x} cy={y + 5} r="3.2" fill={COLOURS[(i + 1) % COLOURS.length]} style={{ animation: `ny-glow 1.8s ${i * 0.3}s ease-in-out infinite` }} />
+            ))}
+          </pattern>
+        </defs>
+        <rect width="100%" height="20" fill="url(#ny-string)" />
+      </svg>
+    </div>
+  );
+}
+
+// Light confetti drifting down behind everything the person does.
+function Confetti() {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const cv = ref.current, ctx = cv.getContext('2d');
+    let raf = 0, last = 0;
+    const size = () => { cv.width = window.innerWidth; cv.height = window.innerHeight; };
+    size(); window.addEventListener('resize', size);
+    const piece = (y) => ({ x: Math.random(), y, v: 0.35 + Math.random() * 0.55, w: 4 + Math.random() * 4, a: Math.random() * 6, colour: COLOURS[Math.floor(Math.random() * COLOURS.length)] });
+    const parts = Array.from({ length: 34 }, () => piece(Math.random() * window.innerHeight));
+    const tick = (t) => {
+      raf = requestAnimationFrame(tick);
+      if (t - last < 33) return;                 // 30 frames a second is plenty, and easy on tablets
+      last = t;
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.globalAlpha = 0.55;
+      parts.forEach((p, i) => {
+        p.y += p.v; p.a += 0.035;
+        if (p.y > cv.height + 10) parts[i] = piece(-10);
+        ctx.save();
+        ctx.translate(p.x * cv.width + Math.sin(p.a) * 14, p.y); ctx.rotate(p.a);
+        ctx.fillStyle = p.colour; ctx.fillRect(-p.w / 2, -p.w / 4, p.w, p.w / 2);
+        ctx.restore();
+      });
+    };
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', size); };
+  }, []);
+  return <canvas ref={ref} aria-hidden="true" className="fixed inset-0 z-[45] pointer-events-none print:hidden" />;
+}
+
 /** A festive card for the sign-in page. */
 export function NewYearCard({ className = '' }) {
   const now = useNow();
@@ -113,10 +167,11 @@ export default function NewYearTheme() {
 
   return (
     <>
-      <div aria-hidden="true" className="fixed inset-x-0 top-0 h-1 z-[90] pointer-events-none" style={{ background: `linear-gradient(90deg, ${COLOURS.join(', ')}, ${COLOURS[0]})` }} />
+      <Garland />
+      <Confetti />
 
       {chip && !open && !path.startsWith('/login') && (      // the sign-in page already has its own card
-        <div className={`fixed left-3 z-[60] flex items-center rounded-full border border-amber-300 bg-white/95 dark:bg-zinc-900/95 shadow-lg ${kiosk ? 'bottom-3' : 'bottom-20 lg:bottom-4'}`}>
+        <div className={`fixed left-3 z-[45] flex items-center rounded-full border border-amber-300 bg-white/95 dark:bg-zinc-900/95 shadow-lg ${kiosk ? 'bottom-3' : 'bottom-20 lg:bottom-4'}`}>
           <button type="button" onClick={() => !quiet && setOpen(true)} className="flex items-center gap-1.5 pl-3 pr-2 py-1.5 text-xs font-semibold text-amber-800 dark:text-amber-200">
             <Sparkles className="w-4 h-4" />
             {over ? 'Happy New Year 2027!' : `Welcome 2027 in ${c.d > 0 ? `${c.d}d ${c.h}h` : `${c.h}h ${c.m}m`}`}
