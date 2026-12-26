@@ -1,4 +1,5 @@
 import { Suspense, lazy, useState, useEffect } from 'react'
+import NewYearTheme from '@/components/NewYearTheme';
 import ErrorBoundary from '@/components/ErrorBoundary'
 import { Toaster } from "@/components/ui/toaster"
 import { Toaster as SonnerToaster } from 'sonner'
@@ -773,6 +774,7 @@ function App() {
         </Routes>
       </Router>
       <Toaster />
+      <NewYearTheme />
       <SonnerToaster richColors position="top-right" />
       <AiStatusBanner />
       <UpdateGate />   {/* Android app only: blocks while a mandatory update is pending, sign-in screen included */}

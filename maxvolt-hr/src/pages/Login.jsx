@@ -1,3 +1,4 @@
+import { NewYearCard } from '@/components/NewYearTheme';
 import { TAGLINE } from '@/lib/brand';
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
@@ -66,6 +67,7 @@ export default function Login() {
 
       <main className="flex-1 flex flex-col items-center justify-center px-5 pb-8 lg:py-12">
       <div className="w-full max-w-md relative z-10 -mt-8 lg:mt-0">
+        <NewYearCard className="mb-4" />
         {/* Card */}
         <div className="bg-card rounded-3xl border border-border/70 shadow-xl p-7 sm:p-9">
           <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">Welcome back</h1>
