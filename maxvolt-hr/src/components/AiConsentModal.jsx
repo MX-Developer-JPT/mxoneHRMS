@@ -16,6 +16,19 @@ const NOT_NOW_KEY = 'ai_consent_prompted_v1';
 export default function AiConsentModal() {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [asked, setAsked] = useState(false);      // the user just used an AI feature, so ask at once
+  const [blocked, setBlocked] = useState(false);  // another pop-up (e.g. "Profile Photo Required") is up
+
+  // A modal dialog switches off pointer events on the rest of the page. Shown over one, none of these buttons could be
+  // clicked, so the automatic ask waits until the other pop-up has been dealt with.
+  useEffect(() => {
+    if (!open) return undefined;
+    const look = () => setBlocked(!!document.querySelector('[role="dialog"], [role="alertdialog"]'));
+    look();
+    const watcher = new MutationObserver(look);
+    watcher.observe(document.body, { childList: true, subtree: true });
+    return () => watcher.disconnect();
+  }, [open]);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,7 +52,7 @@ export default function AiConsentModal() {
     // Fired by base44Client.js the moment ANY AI-powered call gets rejected
     // for missing consent — reopens the ask right in the moment it matters,
     // regardless of the "don't auto-nag" flag above.
-    const onRequired = () => setOpen(true);
+    const onRequired = () => { setAsked(true); setOpen(true); };
     window.addEventListener('ai-consent-required', onRequired);
     return () => { cancelled = true; window.removeEventListener('ai-consent-required', onRequired); };
   }, []);
@@ -68,10 +81,10 @@ export default function AiConsentModal() {
     setOpen(false);
   };
 
-  if (!open) return null;
+  if (!open || (blocked && !asked)) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
+    <div className="pointer-events-auto fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
       {/* max-h + flex-col with only the middle section scrolling — on a
           short mobile screen (especially landscape, or with the on-screen
           keyboard eating vertical space) the disclosure text + bullet list
@@ -82,14 +95,14 @@ export default function AiConsentModal() {
         <div className="bg-gradient-to-r from-gold-200 to-blue-100 px-6 py-5 flex items-start justify-between gap-3 flex-shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0">
-              <Sparkles className="w-5 h-5 text-white" />
+              <Sparkles className="w-5 h-5 text-gray-800" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-white">Enable AI Features?</h2>
-              <p className="text-xs text-white/80 mt-0.5">Powered by Groq — a third-party AI service</p>
+              <h2 className="text-lg font-bold text-gray-900">Enable AI Features?</h2>
+              <p className="text-xs text-gray-600 mt-0.5">Powered by Groq — a third-party AI service</p>
             </div>
           </div>
-          <button onClick={handleDecline} className="text-white/70 hover:text-white flex-shrink-0">
+          <button onClick={handleDecline} className="text-gray-600 hover:text-gray-900 flex-shrink-0">
             <X className="w-5 h-5" />
           </button>
         </div>

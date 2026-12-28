@@ -732,7 +732,7 @@ function LayoutInner({ children, currentPageName }) {
           // Skipped for employees still mid-onboarding — OnboardingForm.jsx
           // itself now requires a photo as one of its own mandatory fields,
           // no need to double-gate them here too.
-          if (!empRecords[0].profile_picture_url && empRecords[0].employee_status !== 'pending_onboarding') {
+          if (!empRecords[0].profile_picture_url && empRecords[0].employee_status !== 'pending_onboarding' && !empRecords[0].is_test) {
             setPhotoRequiredEmpId(empRecords[0].id);
           }
         }
