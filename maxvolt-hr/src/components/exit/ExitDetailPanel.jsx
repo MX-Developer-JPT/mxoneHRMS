@@ -440,6 +440,9 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
               {isHR && exit.status === 'in_notice' && (
                 <Button className="w-full bg-primary hover:bg-primary/90" onClick={handleStartClearance} disabled={saving}><ClipboardList className="w-4 h-4 mr-2" />Initiate Clearance Process</Button>
               )}
+              {isHR && exit.status === 'clearance_done' && !exit.no_dues_generated && !exit.declaration_signed_at && (
+                <p className="text-sm bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-amber-900">Waiting for the employee to sign the exit declaration. They sign it at the top of <b>My Exit</b> in their own login.</p>
+              )}
               {isHR && exit.status === 'clearance_done' && !exit.no_dues_generated && (
                 <Button className="w-full bg-primary hover:bg-primary/90" onClick={handleGenerateNoDues} disabled={saving || generating === 'no_dues'}>
                   {generating === 'no_dues' ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileText className="w-4 h-4 mr-2" />}Generate No Dues Certificate

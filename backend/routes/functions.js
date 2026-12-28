@@ -1837,7 +1837,7 @@ async function runNotifyExitStatusChange(action, employeeId, employeeName, manag
     } else if (action === 'clearance_started') {
       await notify(employeeId, { title: 'Clearance Process Started', message: `Your exit clearance has been initiated. Please complete all department clearances before your last working day.`, type: 'info', link: '/my-exit' });
     } else if (action === 'clearance_done') {
-      await notify(employeeId, { title: 'Clearance Complete', message: `All department clearances are complete. Your No Dues Certificate and F&F settlement will follow.`, type: 'success', link: '/my-exit' });
+      await notify(employeeId, { title: 'Clearance Complete', message: `All department clearances are complete. Please sign your exit declaration in My Exit; your No Dues Certificate and F&F settlement follow.`, type: 'success', link: '/my-exit' });
       for (const hr of hrRows) await notify(hr.id, { title: 'Clearance Complete — Ready for No Dues / F&F', message: `${empName}'s clearance is complete.`, type: 'info', link: '/exit-management' });
     } else if (action === 'completed') {
       await notify(employeeId, { title: 'Exit Process Completed', message: `Your exit process has been completed. HR will email your relieving and experience letters.`, type: 'success', link: '/my-exit' });
@@ -17058,6 +17058,11 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
       if (uecAllCleared) {
         const uecUserRow = await one('SELECT full_name FROM users WHERE id=$1', [uecExit.user_id]);
         await runNotifyExitStatusChange('clearance_done', uecExit.user_id, uecUserRow?.full_name || uecEmp.display_name || '');
+        // once, when the last department clears: the employee has to sign before the No Dues Certificate
+        if (uecExit.status !== 'clearance_done' && !uecExit.declaration_signed_at) {
+          exLoginEmail(uecExit.user_id).then((to) => exMail(to, 'Action needed: sign your exit declaration', exMailBody('Sign your exit declaration', [exDetails(uecUpd), 'All departments have cleared you. Please sign the exit declaration so that HR can issue your No Dues Certificate.'], '/MyExit'), 'exit-declaration'))
+            .catch((e) => console.warn('[exit] declaration mail:', e.message));
+        }
       }
       return res.json({ success: true, status: uecNewCaseStatus, all_cleared: uecAllCleared });
     }

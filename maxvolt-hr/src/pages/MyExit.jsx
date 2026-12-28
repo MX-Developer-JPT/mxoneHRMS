@@ -122,6 +122,12 @@ export default function MyExit() {
   const statusCfg = exitRecord ? (STATUS_LABELS[exitRecord.status] || { label: exitRecord.status, color: 'bg-gray-100' }) : null;
   const overallStatus = exitRecord ? deriveOverallExitStatus(exitRecord) : null;
 
+  // due as soon as every mandatory department has cleared, whatever stage the case is at after that
+  const clearances = Object.values(exitRecord?.clearance_checklist || {});
+  const declarationDue = !!exitRecord && !exitRecord.declaration_signed_at && !exitRecord.no_dues_generated
+    && !['withdrawn', 'cancelled', 'manager_rejected', 'hr_rejected', 'completed'].includes(exitRecord.status)
+    && clearances.length > 0 && clearances.every((d) => d.mandatory === false || ['cleared', 'not_applicable'].includes(d.status));
+
   // Notice period calculations
   const today = new Date();
   const resignDate  = exitRecord?.resignation_date ? new Date(exitRecord.resignation_date) : null;
@@ -131,7 +137,7 @@ export default function MyExit() {
   const daysRemaining = lwdDate ? Math.max(0, differenceInCalendarDays(lwdDate, today)) : 0;
   const noticeProgress = Math.min(100, Math.round(daysServed / noticeDays * 100));
 
-  const stepperStatus = FNF_SUBSTAGES.includes(exitRecord?.status) ? 'fnf_prepared' : exitRecord?.status;
+  const stepperStatus = FNF_SUBSTAGES.includes(exitRecord?.status) ? 'fnf_prepared' : exitRecord?.status === 'clearance_done' ? 'clearance_pending' : exitRecord?.status;
   const currentStepIdx = STATUS_STEPS.findIndex(s => s.status === stepperStatus);
   const effectiveStep = currentStepIdx >= 0 ? currentStepIdx : (['manager_rejected','hr_rejected'].includes(exitRecord?.status) ? -1 : 0);
 
@@ -283,6 +289,19 @@ export default function MyExit() {
               </Card>
             )}
 
+            {/* Shown on every tab: HR cannot issue the No Dues Certificate until this is signed */}
+            {declarationDue && (
+              <div className="border-2 rounded-lg p-4 bg-blue-50 border-blue-300 space-y-3">
+                <p className="font-semibold text-blue-900">Action needed: sign your exit declaration</p>
+                <p className="text-sm text-blue-800">All departments have cleared you. HR can issue your No Dues Certificate once you sign below.</p>
+                <p className="text-sm text-blue-800">I hereby confirm that I have cleared all dues, returned all company property, and settled any outstanding obligations with MaxVolt Energy Industries Limited.</p>
+                <SignaturePad ref={declarationSigRef} />
+                <Button className="w-full bg-primary hover:bg-primary/90" disabled={submittingDeclaration} onClick={handleSubmitDeclaration}>
+                  {submittingDeclaration ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}Sign & Submit Declaration
+                </Button>
+              </div>
+            )}
+
             {/* Tabs */}
             <div className="flex gap-1 border-b overflow-x-auto pb-0">
               {tabs.map(tab => {
@@ -418,16 +437,6 @@ export default function MyExit() {
                         </div>
                       );
                     })}
-                    {exitRecord.status === 'clearance_done' && !exitRecord.declaration_signed_at && (
-                      <div className="border rounded-lg p-4 bg-blue-50 border-blue-200 space-y-3">
-                        <p className="font-semibold text-sm text-blue-900">Employee Declaration</p>
-                        <p className="text-sm text-blue-800">I hereby confirm that I have cleared all dues, returned all company property, and settled any outstanding obligations with MaxVolt Energy Industries Ltd.</p>
-                        <SignaturePad ref={declarationSigRef} />
-                        <Button className="w-full bg-primary hover:bg-primary/90" disabled={submittingDeclaration} onClick={handleSubmitDeclaration}>
-                          {submittingDeclaration ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}Sign & Submit Declaration
-                        </Button>
-                      </div>
-                    )}
                     {exitRecord.declaration_signed_at && (
                       <p className="text-xs text-green-700 bg-green-50 border border-green-200 rounded-lg px-3 py-2 text-center">Declaration signed on {safeDate(exitRecord.declaration_signed_at, 'dd MMM yyyy')}</p>
                     )}
