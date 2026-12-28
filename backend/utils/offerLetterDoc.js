@@ -3,7 +3,7 @@
 // All positions are in points from the top-left of the page, measured on the company's letter.
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument, StandardFonts, rgb, BlendMode } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { properCase } from './properCase.js';
 
@@ -143,7 +143,7 @@ function drawers(page, fonts) {
   /** right-aligned, made smaller when it would not fit into `max` */
   const right = (t, rx, y, font, size, max = Infinity) => { const s = Math.min(size, (size * max) / widthOf(font, t, size) || size); text(t, rx - widthOf(font, t, s), y, font, s); };
   /** a fixed piece taken from the company letter; `y` is its top */
-  const art = (image, x, y, w, h) => page.drawImage(image, { x, y: H - y - h, width: w, height: h });
+  const art = (image, x, y, w, h, opts = {}) => page.drawImage(image, { x, y: H - y - h, width: w, height: h, ...opts });
   return { text, line, underlined, centred, right, art };
 }
 
@@ -174,7 +174,7 @@ function drawLetter(page, fonts, art, o) {
   d.text('Signature:', 88, rows[4] + s, bold, size);
   ['I accept the offer on the terms and conditions as', 'described in this letter', 'Employee Name__________________________', 'Date:', 'Signature:']
     .forEach((t, i) => d.text(t, 316, rows[i] + s, bold, size));
-  d.art(art.stamp, 151.6, 524.2 + s, 104.1, 123.4);
+  d.art(art.stamp, 202, 524.2 + s, 104.1, 123.4, { blendMode: BlendMode.Multiply });   // the words under it stay readable
   d.art(art.confidential, 246, 655 + s, 92, 15);
 }
 

@@ -16250,7 +16250,7 @@ Focus on actionable, specific insights. Flag critical issues first, then warning
 <p>During ${gender === 'female' ? 'her' : 'his'} tenure, ${gender === 'female' ? 'she' : 'he'} has discharged all ${gender === 'female' ? 'her' : 'his'} duties and responsibilities assigned to ${gender === 'female' ? 'her' : 'him'} diligently and sincerely.</p>
 <p>We wish ${gender === 'female' ? 'her' : 'him'} all the best in ${gender === 'female' ? 'her' : 'his'} future endeavors.</p>
 <p style="margin-top:8px;">Sincerely,</p>
-${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }), { stamp: '/company-stamp.png' })}`;
+${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }), { stamp: getStampDataUrl() || '' })}`;
 
           await run("UPDATE entities SET data=jsonb_set(data::jsonb,'{relieving_letter_generated}','true')::text,updated_at=NOW()::TEXT WHERE type='Exit' AND id=$1", [gedExitId]);
 
@@ -16264,7 +16264,7 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
 <p>We found ${gender === 'female' ? 'her' : 'him'} to be hardworking, dedicated, and a team player with good interpersonal skills. ${gender === 'female' ? 'She' : 'He'} handled all ${gender === 'female' ? 'her' : 'his'} responsibilities with sincerity and professionalism.</p>
 <p>We wish ${gender === 'female' ? 'her' : 'him'} all the best in ${gender === 'female' ? 'her' : 'his'} future career.</p>
 <p style="margin-top:8px;">Sincerely,</p>
-${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }), { stamp: '/company-stamp.png' })}`;
+${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }), { stamp: getStampDataUrl() || '' })}`;
 
           await run("UPDATE entities SET data=jsonb_set(data::jsonb,'{experience_letter_generated}','true')::text,updated_at=NOW()::TEXT WHERE type='Exit' AND id=$1", [gedExitId]);
 

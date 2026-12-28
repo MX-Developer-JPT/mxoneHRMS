@@ -268,7 +268,8 @@ async function recordEvent(l, cx, action, variant) {
 
 async function present(l, types) {
   const amap = await loadAssetsByIds(l.asset_ids || []);
-  return { ...summarise(l, amap, types), model: l.model, signature: l.signature ? { data_url: l.signature.data_url, signed_by_name: l.signature.signed_by_name, at: l.signature.at } : null };
+  const company_stamp = (await import('./functions.js')).getStampDataUrl() || '';   // for the printable letter on screen
+  return { ...summarise(l, amap, types), company_stamp, model: l.model, signature: l.signature ? { data_url: l.signature.data_url, signed_by_name: l.signature.signed_by_name, at: l.signature.at } : null };
 }
 
 export async function handleAssetLetters(name, p, cu, res) {

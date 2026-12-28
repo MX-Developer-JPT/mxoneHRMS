@@ -8,8 +8,9 @@ const TD = 'padding:3px 7px;border:1px solid #ccc;vertical-align:top;';
 const pointText = (p) => (Array.isArray(p) ? p.map(pointText).join('') : p && typeof p === 'object' ? pointText(p.text) : String(p ?? ''));
 const lines = (rows) => rows.map(([k, v]) => `<div><span style="color:#555">${esc(k)} – </span>${esc(v)}</div>`).join('');
 
-export function assetLetterBody(m, signature = null) {
-  const stampUrl = (typeof window !== 'undefined' ? window.location.origin : '') + '/company-stamp.png';
+export function assetLetterBody(m, signature = null, companyStamp = '') {
+  // the signed stamp comes with the letter; the public file is the stamp without a signature
+  const stampUrl = companyStamp || (typeof window !== 'undefined' ? window.location.origin : '') + '/company-stamp.png';
   const rows = m.assets.map((a) => `
     <tr>
       <td style="${TD}"><div style="font-weight:bold;margin-bottom:2px;">${esc(a.name)}</div>${lines(a.details)}</td>
@@ -41,7 +42,7 @@ export function assetLetterBody(m, signature = null) {
     <div style="display:flex;justify-content:space-between;align-items:flex-end;font-size:10.5px;break-inside:avoid;">
       <div>
         <p style="margin:0 0 2px;">Sincerely, &nbsp;&nbsp; Issue by</p>
-        <img src="${stampUrl}" style="width:78px;opacity:0.85;display:block;margin:-6px 0 -22px 4px;" onerror="this.style.display='none'" />
+        <img src="${stampUrl}" style="width:104px;opacity:0.85;display:block;margin:-22px 0 -30px -6px;" onerror="this.style.display='none'" />
         <p style="font-weight:600;margin:0;">${esc(m.signoff.issued_by)}</p>
       </div>
       <div style="min-width:200px;">
@@ -54,6 +55,6 @@ export function assetLetterBody(m, signature = null) {
 }
 
 /** The complete printable page. `withLetterhead` false leaves the artwork out and everything else identical. */
-export function assetLetterDocument(model, withLetterhead, { toolbar = false, signature = null } = {}) {
-  return buildLetterheadHtml(`${model.title} - ${model.employee.name} - ${model.ref_no}`, fitOnOnePage(assetLetterBody(model, signature)), '', { letterhead: withLetterhead, toolbar });
+export function assetLetterDocument(model, withLetterhead, { toolbar = false, signature = null, stamp = '' } = {}) {
+  return buildLetterheadHtml(`${model.title} - ${model.employee.name} - ${model.ref_no}`, fitOnOnePage(assetLetterBody(model, signature, stamp)), '', { letterhead: withLetterhead, toolbar });
 }

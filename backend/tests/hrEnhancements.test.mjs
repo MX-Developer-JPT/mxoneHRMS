@@ -92,8 +92,9 @@ t('the signatory block keeps stamp above the name and designation', () => {
   assert.equal(resolveSigner([], { role: 'HR Head' }).designation, 'HR Head');
   const node = signatoryNode(list[0], { stamp: png });
   const order = node.stack.map((x) => (x.image ? 'img' : x.text));
-  assert.deepEqual(order, ['For Maxvolt Energy Industries Limited', 'img', 'img', 'Asha Rao', 'Head HR']);
-  assert.ok(node.unbreakable && node.stack[1].margin[1] >= 0 && node.stack[2].margin[3] >= 0);
+  // the stamp image is already signed, so a signatory's own signature is not drawn a second time
+  assert.deepEqual(order, ['For Maxvolt Energy Industries Limited', 'img', 'Asha Rao', 'Head HR']);
+  assert.ok(node.unbreakable && node.stack[1].image);
   const html = signatoryHtml(list[0], { stamp: png });
   assert.equal((html.match(/<div/g) || []).length, 1);
   const m = html.match(/^<div([^>]*)>([\s\S]*?)<\/div>/);

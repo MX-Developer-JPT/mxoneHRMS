@@ -50,7 +50,7 @@ export default function AssetLetterDialog({ open, onClose, employee, assets = []
     return () => window.removeEventListener('resize', fit);
   }, [open, openLetter?.id]);
 
-  const doc = useMemo(() => (letter?.model ? assetLetterDocument(letter.model, mode === 'with', { signature: letter.signature }) : ''), [letter, mode]);
+  const doc = useMemo(() => (letter?.model ? assetLetterDocument(letter.model, mode === 'with', { signature: letter.signature, stamp: letter.company_stamp }) : ''), [letter, mode]);
   const canSign = !!letter && !!viewerUserId && letter.user_id === viewerUserId && !letter.signed && letter.status !== 'superseded';
 
   const sign = async () => {

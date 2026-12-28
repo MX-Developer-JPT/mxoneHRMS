@@ -1,5 +1,6 @@
-// The one authorised-signatory block used by every letter: company line, company stamp, signature (which may overlap the
-// lower part of the stamp), then the signatory's name and designation underneath, where nothing covers them.
+// The one authorised-signatory block used by every letter: company line, the company's signed stamp, then the signatory's
+// name and designation underneath, where nothing covers them. backend/assets/company-stamp.png already carries the
+// authorised signature behind the stamp, so a signatory's own signature image is used only when there is no stamp.
 export const COMPANY_LINE = 'For Maxvolt Energy Industries Limited';
 const FALLBACK = { name: '', designation: 'Authorised Signatory', signature: '' };
 
@@ -22,11 +23,11 @@ export function resolveSigner(list = [], { id, name, designation, role } = {}) {
 
 /** pdfmake node. `stamp` is the stamp image data URL ('' when the asset is missing). */
 export function signatoryNode(signer = FALLBACK, { stamp = '', company = true, margin = [0, 6, 0, 8] } = {}) {
-  const sig = validSignature(signer.signature) ? signer.signature : '';
+  const sig = !stamp && validSignature(signer.signature) ? signer.signature : '';
   const stack = [];
   if (company) stack.push({ text: COMPANY_LINE, bold: true, margin: [0, 0, 0, 2] });
-  if (stamp) stack.push({ image: stamp, width: 82, opacity: 0.85, margin: [0, 0, 0, 0] });
-  if (sig) stack.push({ image: sig, fit: [130, 38], margin: stamp ? [30, -40, 0, 3] : [0, 4, 0, 3] });
+  if (stamp) stack.push({ image: stamp, width: 104, margin: [0, -20, 0, -14] });   // the margins take up the image's blank border
+  if (sig) stack.push({ image: sig, fit: [130, 38], margin: [0, 4, 0, 3] });
   else if (!stamp) stack.push({ text: ' ', margin: [0, 24, 0, 0] });
   if (signer.name) stack.push({ text: signer.name, bold: true, margin: [0, 1, 0, 0] });
   stack.push({ text: signer.designation || FALLBACK.designation });
@@ -37,11 +38,11 @@ const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 
 /** The same block as letter HTML (for the on-screen preview and printing). No nested <div>: the PDF converter relies on it. */
 export function signatoryHtml(signer = FALLBACK, { stamp = '', company = true } = {}) {
-  const sig = validSignature(signer.signature) ? signer.signature : '';
+  const sig = !stamp && validSignature(signer.signature) ? signer.signature : '';
   return `<div class="mx-signatory" data-sig="${esc(signer.id || '')}" data-company="${company ? '1' : '0'}" style="margin:10px 0 14px;break-inside:avoid;page-break-inside:avoid;line-height:1.35;">`
     + (company ? `<p style="margin:0 0 4px;font-weight:bold;">${COMPANY_LINE}</p>` : '')
-    + (stamp ? `<img src="${stamp}" alt="Company stamp" style="display:block;width:96px;opacity:0.85;" />` : '')
-    + (sig ? `<img src="${sig}" alt="Signature" style="display:block;height:44px;max-width:170px;object-fit:contain;position:relative;margin:${stamp ? '-46px 0 4px 36px' : '4px 0'};" />` : stamp ? '' : '<p style="height:34px;margin:0;"></p>')
+    + (stamp ? `<img src="${stamp}" alt="Company stamp" style="display:block;width:124px;margin:-24px 0 -18px;" />` : '')
+    + (sig ? `<img src="${sig}" alt="Signature" style="display:block;height:44px;max-width:170px;object-fit:contain;margin:4px 0;" />` : stamp ? '' : '<p style="height:34px;margin:0;"></p>')
     + (signer.name ? `<p class="mx-signer-name" style="margin:2px 0 0;font-weight:bold;">${esc(signer.name)}</p>` : '')
     + `<p class="mx-signer-title" style="margin:0;">${esc(signer.designation || FALLBACK.designation)}</p>`
     + '</div>';

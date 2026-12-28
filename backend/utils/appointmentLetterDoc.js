@@ -3,7 +3,7 @@
 // from the top-left of the page, measured on the company's letter.
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
-import { PDFDocument, StandardFonts, rgb, pushGraphicsState, popGraphicsState, concatTransformationMatrix } from 'pdf-lib';
+import { PDFDocument, StandardFonts, rgb, BlendMode, pushGraphicsState, popGraphicsState, concatTransformationMatrix } from 'pdf-lib';
 import { APPOINTMENT_TEXT as T } from './appointmentText.js';
 import { wrap, widthOf, safe, ordinal } from './offerLetterDoc.js';
 import { properCase } from './properCase.js';
@@ -60,7 +60,7 @@ function pen(page, fonts) {
   };
   const heading = (number, title, y, x = LEFT) => { text(number, x, y, 'bold'); underlined(title, INDENT, y, 'bold'); };
   const item = (letter, runs, y) => { text(`(${letter})`, 129, y, 'regular', 9.8); para(runs, y, { x: ITEM }); };
-  const image = (img, x, y, w, h) => page.drawImage(img, { x, y: H - y - h, width: w, height: h });
+  const image = (img, x, y, w, h, opts = {}) => page.drawImage(img, { x, y: H - y - h, width: w, height: h, ...opts });
   return { text, rule, underlined, centred, para, heading, item, image };
 }
 
@@ -122,7 +122,7 @@ function lastPage(d, page, art) {
   box(51.5, 409, 245, 166);
   box(304, 409, 254, 167.5);
   d.text('For Maxvolt Energy Industries Limited', 59, 430, 'bold');
-  d.image(art.stamp, 112.8, 408.7, 117.3, 139);
+  d.image(art.stamp, 112.8, 408.7, 117.3, 139, { blendMode: BlendMode.Multiply });
   d.text('Manager – HR_______________________', 59, 536, 'bold');
   d.text('I accept the offer on the terms and conditions described in', 311, 430, 'bold');
   d.text('this letter', 311, 440, 'bold');

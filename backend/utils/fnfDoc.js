@@ -89,7 +89,7 @@ export function agreementContent(p, fnf = {}, { stamp = '', acceptedName = '', a
     { text: ['Employee Name: ', { text: who, bold: true, decoration: 'underline' }], margin: [0, 0, 0, acceptedName ? 4 : 40] },
     ...(acceptedName ? [{ text: `Digitally accepted by ${acceptedName} on ${acceptedAt}`, fontSize: 9, italics: true, margin: [0, 0, 0, 30] }] : []),
     { text: 'Maxvolt Energy Industries Limited', bold: true, margin: [0, 0, 0, 4] },
-    ...(stamp ? [{ image: 'stamp', width: 82, margin: [0, 0, 0, 2] }] : [{ text: ' ', margin: [0, 0, 0, 34] }]),
+    ...(stamp ? [{ image: 'stamp', width: 104, margin: [0, -22, 0, -14] }] : [{ text: ' ', margin: [0, 0, 0, 34] }]),
     { stack: ['__________________________', 'Name: Head - HR', `Date: ${date}`], bold: true },
     confidential(),
     { text: '(Confidential)', bold: true, alignment: 'center', margin: [0, 0, 0, 10], pageBreak: 'before' },
