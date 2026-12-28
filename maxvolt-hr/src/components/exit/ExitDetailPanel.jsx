@@ -3,6 +3,8 @@ import ExitKT from './ExitKT';
 import ExitAccess from './ExitAccess';
 import ExitDocuments from './ExitDocuments';
 import FnFMeta from './FnFMeta';
+import FnFEditor from './FnFEditor';
+import ExitInterviewView from './ExitInterviewView';
 import { exitDisplayStatus } from '@/lib/exitStatus';
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -69,22 +71,9 @@ const DEFAULT_ASSETS = [
   'Laptop/Computer', 'ID Card/Access Card', 'Phone/Tablet', 'Other Equipment/Assets', 'SIM', 'Data/Documents',
 ].map((name, i) => ({ id: `asset_${i}`, name, serial_no: '', issued_date: '', returned_date: '', condition: '', status: 'pending', notes: '' }));
 
-const FNF_EARN_ROWS = [
-  ['Basic Salary', 'basic_salary'], ['HRA', 'hra'], ['Special Allowances', 'special_allowances'],
-  ['Conveyance', 'conveyance'], ['GWI', 'gwi'], ['Others', 'others'],
-];
-const FNF_DED_ROWS = [
-  ['EPF', 'epf'], ['ESI', 'esi'], ['Medical Insurance', 'medical_insurance'], ['Tax', 'tax'],
-  ['Advance', 'advance'], ['Notice Period', 'notice_period'], ['Paid Amount', 'paid_amount'],
-];
 const BLANK_FNF = {
-  f_f_date: '', for_month: '', total_days_in_month: 30, paid_days: 0,
-  earnings: Object.fromEntries(FNF_EARN_ROWS.map(([, k]) => [k, { actual: 0, earned: 0 }])),
-  total_earnings_actual: 0, total_earnings_earned: 0,
-  deductions: Object.fromEntries(FNF_DED_ROWS.map(([, k]) => [k, 0])),
-  total_deductions: 0,
+  f_f_date: '', for_month: '', total_days_in_month: 30, paid_days: 0, earnings: {}, deductions: {},
   other_earnings: { bonus: { eligibility_period: '', amount: 0 }, gratuity: { years: 0, amount: 0 }, leave_encashment: { days: 0, amount: 0 }, ot: 0, others: 0 },
-  net_payable: 0,
 };
 
 const BLANK_HR_INTERVIEW = {
@@ -580,6 +569,7 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
               <div>
                 <p className="text-sm font-semibold text-gray-700 mb-2 flex items-center gap-2"><User className="w-4 h-4 text-gray-400" />Employee Self-Interview</p>
                 {exit.exit_interview_completed ? (
+                  exit.exit_interview?.form === 'company' ? <ExitInterviewView exit={exit} /> :
                   exit.exit_interview?.primary_reason === 'Skipped by manager' ? (
                     <div className="text-center py-6 text-gray-400 bg-gray-50 rounded-lg text-sm"><CalendarX className="w-8 h-8 mx-auto mb-2" />Interview was skipped</div>
                   ) : (
@@ -883,23 +873,15 @@ function ClearanceDeptActions({ dept, data, onUpdate }) {
 /* ── F&F Settlement tab — Actual/Earned statement matching the reference
    document, with the full Prepare → Verify → Approve → Process Finance →
    Employee Accept stage pipeline. ── */
-// The amounts as they stand while HR types; the server works them out again, the same way, when the settlement is prepared.
-function liveFnF(f) {
-  const n = (v) => Number(v) || 0;
-  const ratio = (n(f.paid_days)) / (n(f.total_days_in_month) || 30);
-  const earnings = Object.fromEntries(FNF_EARN_ROWS.map(([, k]) => [k, { actual: n(f.earnings?.[k]?.actual), earned: Math.round(n(f.earnings?.[k]?.actual) * ratio) }]));
-  const sum = (key) => Object.values(earnings).reduce((t, e) => t + e[key], 0);
-  const total_deductions = FNF_DED_ROWS.reduce((t, [, k]) => t + n(f.deductions?.[k]), 0);
-  const o = f.other_earnings || {};
-  const extra = n(o.bonus?.amount) + n(o.gratuity?.amount) + n(o.leave_encashment?.amount) + n(o.ot) + n(o.others);
-  return { ...f, earnings, total_earnings_actual: sum('actual'), total_earnings_earned: sum('earned'), total_deductions, net_payable: sum('earned') - total_deductions + extra };
-}
-
 function FnFTab({ onRefresh, exit, isHR, currentUser, saving, generating, fnfData: fnfTyped, setFnfData, loadingSalary, setLoadingSalary, onSave, onVerify, onApprove, onProcessFinance, paymentRef, setPaymentRef, acceptName, setAcceptName, onAccept, downloadPdf }) {
-  const setEarn = (key, actual) => setFnfData(p => ({ ...p, earnings: { ...p.earnings, [key]: { ...p.earnings?.[key], actual: Number(actual) || 0 } } }));
-  const setDed = (key, val) => setFnfData(p => ({ ...p, deductions: { ...p.deductions, [key]: Number(val) || 0 } }));
   const canEdit = isHR && exit.status === 'clearance_done' && exit.no_dues_generated;
-  const fnfData = canEdit ? liveFnF(fnfTyped) : fnfTyped;
+  const fnfData = fnfTyped;
+  const letter = async () => {
+    try {
+      const res = await base44.functions.invoke('ex_no_claim_letter', { exit_id: exit.id });
+      if (res?.data?.success) downloadPdf(res.data.base64, res.data.filename); else toast.error(res?.data?.error || 'Could not create the letter');
+    } catch (e) { toast.error(e.message); }
+  };
   const canSendBack = currentUser?.id !== exit.user_id && (isHR || (currentUser?.custom_role || currentUser?.role) === 'management') && ['fnf_prepared', 'fnf_verified', 'fnf_hr_approved'].includes(exit.status);
   const sendBack = async () => {
     const reason = window.prompt('What needs to be corrected? The settlement goes back to HR to edit and prepare again.');
@@ -919,13 +901,7 @@ function FnFTab({ onRefresh, exit, isHR, currentUser, saving, generating, fnfDat
       const d = res.data;
       if (d?.success && d.draft) {
         const dr = d.draft;
-        setFnfData(p => ({
-          ...p,
-          total_days_in_month: dr.total_days_in_month, paid_days: dr.paid_days,
-          earnings: { ...p.earnings, ...Object.fromEntries(Object.entries(dr.earnings).map(([k, v]) => [k, { ...p.earnings?.[k], actual: v.actual }])) },
-          deductions: { ...p.deductions, ...dr.deductions },
-          other_earnings: { ...p.other_earnings, gratuity: dr.other_earnings.gratuity, leave_encashment: dr.other_earnings.leave_encashment },
-        }));
+        setFnfData(p => ({ ...p, ...dr, notes: undefined }));
         toast.success(`Draft filled from records · ${dr.paid_days} paid day(s) in the last month · ${dr.gratuity_eligible ? 'gratuity eligible' : 'gratuity not eligible'}. Review every figure.`);
         (dr.notes || []).forEach(n => toast.message(n, { duration: 12000 }));
       } else toast.error(d?.error || 'Could not fetch salary data');
@@ -947,72 +923,9 @@ function FnFTab({ onRefresh, exit, isHR, currentUser, saving, generating, fnfDat
         </Button>
       )}
 
-      <div className="grid md:grid-cols-2 gap-3">
-        <div><Label className="text-xs">For the Month</Label><Input disabled={!canEdit} value={fnfData.for_month || ''} onChange={e => setFnfData(p => ({ ...p, for_month: e.target.value }))} placeholder="e.g. February 2026" /></div>
-        <div className="grid grid-cols-2 gap-2">
-          <div><Label className="text-xs">Total Days in Month</Label><Input type="number" disabled={!canEdit} value={fnfData.total_days_in_month || ''} onChange={e => setFnfData(p => ({ ...p, total_days_in_month: Number(e.target.value) || 0 }))} /></div>
-          <div><Label className="text-xs">Paid Days</Label><Input type="number" disabled={!canEdit} value={fnfData.paid_days || ''} onChange={e => setFnfData(p => ({ ...p, paid_days: Number(e.target.value) || 0 }))} /></div>
-        </div>
-      </div>
+      <FnFEditor value={fnfData} onChange={setFnfData} canEdit={canEdit} />
 
-      <div className="space-y-1">
-        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Earnings (Actual → Earned)</p>
-        <div className="border rounded-lg overflow-hidden">
-          <div className="flex items-center gap-3 px-3 py-1.5 bg-gray-50 text-xs font-semibold text-gray-500"><span className="flex-1">Component</span><span className="w-24 text-right">Actual</span><span className="w-24 text-right">Earned</span></div>
-          {FNF_EARN_ROWS.map(([label, key]) => (
-            <div key={key} className="flex items-center gap-3 px-3 py-2 border-t">
-              <span className="text-sm flex-1">{label}</span>
-              {canEdit ? <Input type="number" className="w-24 h-7 text-sm text-right" value={fnfData.earnings?.[key]?.actual || ''} onChange={e => setEarn(key, e.target.value)} placeholder="0" /> : <span className="w-24 text-right text-sm">₹{fmt(fnfData.earnings?.[key]?.actual)}</span>}
-              <span className="w-24 text-right text-sm text-gray-500">₹{fmt(fnfData.earnings?.[key]?.earned)}</span>
-            </div>
-          ))}
-          <div className="flex items-center gap-3 px-3 py-2 border-t bg-green-50 font-semibold text-sm"><span className="flex-1">Total</span><span className="w-24 text-right">₹{fmt(fnfData.total_earnings_actual)}</span><span className="w-24 text-right">₹{fmt(fnfData.total_earnings_earned)}</span></div>
-        </div>
-      </div>
-
-      <div className="space-y-1">
-        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Less Deductions (-)</p>
-        <div className="border rounded-lg overflow-hidden">
-          {FNF_DED_ROWS.map(([label, key]) => (
-            <div key={key} className="flex items-center gap-3 px-3 py-2 border-b last:border-0">
-              <span className="text-sm flex-1">{label}</span>
-              {canEdit ? <Input type="number" className="w-28 h-7 text-sm text-right" value={fnfData.deductions?.[key] || ''} onChange={e => setDed(key, e.target.value)} placeholder="0" /> : <span className="w-28 text-right text-sm">₹{fmt(fnfData.deductions?.[key])}</span>}
-            </div>
-          ))}
-          <div className="flex items-center gap-3 px-3 py-2 bg-red-50 font-semibold text-sm"><span className="flex-1">Total Deductions</span><span className="w-28 text-right">₹{fmt(fnfData.total_deductions)}</span></div>
-        </div>
-      </div>
-
-      <div className="space-y-1">
-        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Other Earnings</p>
-        <div className="border rounded-lg overflow-hidden divide-y">
-          <div className="flex items-center gap-3 px-3 py-2">
-            <span className="text-sm w-24">Bonus</span>
-            {canEdit ? <Input className="flex-1 h-7 text-xs" placeholder="Eligibility period, e.g. April 2025 to February 2026" value={fnfData.other_earnings?.bonus?.eligibility_period || ''} onChange={e => setFnfData(p => ({ ...p, other_earnings: { ...p.other_earnings, bonus: { ...p.other_earnings?.bonus, eligibility_period: e.target.value } } }))} /> : <span className="flex-1 text-xs text-gray-500">{fnfData.other_earnings?.bonus?.eligibility_period}</span>}
-            {canEdit ? <Input type="number" className="w-28 h-7 text-sm text-right" value={fnfData.other_earnings?.bonus?.amount || ''} onChange={e => setFnfData(p => ({ ...p, other_earnings: { ...p.other_earnings, bonus: { ...p.other_earnings?.bonus, amount: Number(e.target.value) || 0 } } }))} /> : <span className="w-28 text-right text-sm">₹{fmt(fnfData.other_earnings?.bonus?.amount)}</span>}
-          </div>
-          <div className="flex items-center gap-3 px-3 py-2">
-            <span className="text-sm w-24">Gratuity</span>
-            {canEdit ? <Input type="number" className="w-20 h-7 text-xs" placeholder="Years" value={fnfData.other_earnings?.gratuity?.years || ''} onChange={e => setFnfData(p => ({ ...p, other_earnings: { ...p.other_earnings, gratuity: { ...p.other_earnings?.gratuity, years: Number(e.target.value) || 0 } } }))} /> : <span className="flex-1 text-xs text-gray-500">{fnfData.other_earnings?.gratuity?.years} yr(s)</span>}
-            {canEdit ? <Input type="number" className="w-28 h-7 text-sm text-right" value={fnfData.other_earnings?.gratuity?.amount || ''} onChange={e => setFnfData(p => ({ ...p, other_earnings: { ...p.other_earnings, gratuity: { ...p.other_earnings?.gratuity, amount: Number(e.target.value) || 0 } } }))} /> : <span className="w-28 text-right text-sm">₹{fmt(fnfData.other_earnings?.gratuity?.amount)}</span>}
-          </div>
-          <div className="flex items-center gap-3 px-3 py-2">
-            <span className="text-sm w-24">Leave encashment</span>
-            {canEdit ? <Input type="number" className="w-20 h-7 text-xs" placeholder="Days" value={fnfData.other_earnings?.leave_encashment?.days || ''} onChange={e => setFnfData(p => ({ ...p, other_earnings: { ...p.other_earnings, leave_encashment: { ...p.other_earnings?.leave_encashment, days: Number(e.target.value) || 0 } } }))} /> : <span className="flex-1 text-xs text-gray-500">{fnfData.other_earnings?.leave_encashment?.days || 0} day(s)</span>}
-            {canEdit ? <Input type="number" className="w-28 h-7 text-sm text-right" value={fnfData.other_earnings?.leave_encashment?.amount || ''} onChange={e => setFnfData(p => ({ ...p, other_earnings: { ...p.other_earnings, leave_encashment: { ...p.other_earnings?.leave_encashment, amount: Number(e.target.value) || 0 } } }))} /> : <span className="w-28 text-right text-sm">₹{fmt(fnfData.other_earnings?.leave_encashment?.amount)}</span>}
-          </div>
-          {[['OT', 'ot'], ['Others', 'others']].map(([label, key]) => (
-            <div key={key} className="flex items-center gap-3 px-3 py-2">
-              <span className="text-sm flex-1">{label}</span>
-              {canEdit ? <Input type="number" className="w-28 h-7 text-sm text-right" value={fnfData.other_earnings?.[key] || ''} onChange={e => setFnfData(p => ({ ...p, other_earnings: { ...p.other_earnings, [key]: Number(e.target.value) || 0 } }))} /> : <span className="w-28 text-right text-sm ml-auto">₹{fmt(fnfData.other_earnings?.[key])}</span>}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="border-2 border-gray-900 rounded-lg overflow-hidden">
-        <div className="flex justify-between px-4 py-3 font-bold text-base bg-primary text-primary-foreground"><span>Net Payable</span><span>₹{fmt(fnfData.net_payable)}</span></div>
-      </div>
+      {isHR && exit.fnf_data?.prepared_at && <Button size="sm" variant="outline" onClick={letter}>No Claim Agreement (PDF)</Button>}
 
       {canEdit && (
         <Button className="w-full bg-primary hover:bg-primary/90" onClick={onSave} disabled={saving}><Save className="w-4 h-4 mr-2" />Prepare F&F</Button>

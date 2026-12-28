@@ -10,6 +10,8 @@
 //  • Full and final: pay for the days worked in the last month, leave encashment, gratuity (5 completed years, 15/26 of basic per
 //    year, capped), minus notice recovery, loan / advance outstanding, and statutory deductions on the earned amount.
 
+import { r2, noticePerDay, leavePerDay, bonusMonths, fyStart } from './fnfCalc.js';
+
 export const EXIT_DEFAULTS = {
   notice_default_days: 30,       // confirmed / regular staff
   notice_senior_days: 90,        // grade contains senior / lead / manager
@@ -110,30 +112,37 @@ export function gratuityYears(doj, lwd) {
   return { years: rem > 182.6 ? completed + 1 : completed, completed, days };
 }
 
-/** A first full-and-final draft from the employee's records. HR reviews and changes every figure before it is prepared. */
-export function draftFnF({ lwd, doj, salary = {}, earnedLeaveDays = 0, loanOutstanding = 0, noticeRecoveryDays = 0, pfCeiling = 25000, cfg = EXIT_DEFAULTS, exitType = 'resignation', alreadyPaidDays = 0 }) {
+/** A first full-and-final draft from the employee's records, on the company sheet's rules (utils/fnfCalc.js).
+ *  HR reviews and changes every figure before it is prepared. */
+export function draftFnF({ lwd, doj, salary = {}, earnedLeaveDays = 0, leaveNote = '', loanOutstanding = 0, noticeRecoveryDays = 0, pfCeiling = 25000, cfg = EXIT_DEFAULTS, exitType = 'resignation', alreadyPaidDays = 0, pfApplicable = true, esiApplicable = true }) {
   const basic = Number(salary.basic) || 0, hra = Number(salary.hra) || 0, special = Number(salary.special) || 0, conveyance = Number(salary.conveyance) || 0;
   const other = Number(salary.other) || 0;
   const gross = basic + hra + special + conveyance + other;
   const totalDays = isYmd(lwd) ? daysInMonthOf(lwd) : 30;
   const lwdDay = isYmd(lwd) ? Number(lwd.slice(8, 10)) : totalDays;
   const paidDays = Math.max(0, lwdDay - Math.max(0, alreadyPaidDays));
-  const ratio = totalDays > 0 ? paidDays / totalDays : 0;
-  const earnedGross = Math.round(gross * ratio);
-  const perDay = gross > 0 ? gross / 30 : 0;
+  const earnedBasic = Math.round(basic / totalDays * paidDays);
   const notes = [];
 
   // statutory deductions on what is earned this month
-  const pfBase = Math.min(basic, pfCeiling);
-  const epf = Math.round(pfBase * 0.12 * ratio);
-  const esi = gross > 0 && gross <= 21000 ? Math.round(earnedGross * 0.0075) : 0;
+  const epf = pfApplicable ? r2(0.12 * Math.min(earnedBasic, pfCeiling / totalDays * paidDays)) : 0;
+  const esi = esiApplicable ? r2(earnedBasic * 0.0075) : 0;
 
-  const notice = Math.round(Math.max(0, noticeRecoveryDays) * perDay);
-  if (noticeRecoveryDays > 0) notes.push(`Notice recovery: ${noticeRecoveryDays} day(s) × ₹${Math.round(perDay).toLocaleString('en-IN')} (monthly gross ÷ 30).`);
+  const perDayNotice = noticePerDay(gross, totalDays);
+  const notice = r2(Math.max(0, noticeRecoveryDays) * perDayNotice);
+  if (noticeRecoveryDays > 0) notes.push(`Notice recovery: ${noticeRecoveryDays} day(s) × ₹${Math.round(perDayNotice).toLocaleString('en-IN')} (monthly gross ÷ ${totalDays}).`);
 
   const leaveDays = cfg.leave_encashment_enabled && exitType !== 'termination_for_cause' ? Math.max(0, Number(earnedLeaveDays) || 0) : 0;
-  const leaveAmount = Math.round(leaveDays * (gross > 0 ? gross / 26 : 0));
-  if (leaveDays) notes.push(`Leave encashment: ${leaveDays} day(s) of earned leave × ₹${Math.round(gross / 26).toLocaleString('en-IN')} (monthly gross ÷ 26).`);
+  const leaveAmount = r2(leaveDays * leavePerDay(basic));
+  if (leaveDays) notes.push(`Leave encashment: ${leaveDays} day(s) of earned leave × ₹${Math.round(leavePerDay(basic)).toLocaleString('en-IN')} (basic ÷ 26).`);
+  if (leaveNote) notes.push(leaveNote);
+
+  // bonus / VPP from 1 April (or the joining date, if later) to the last working day
+  const bonusFrom = isYmd(lwd) ? [fyStart(lwd), isYmd(doj) ? doj : ''].sort().pop() : '';
+  const months = exitType === 'termination_for_cause' ? [] : bonusMonths(bonusFrom, lwd, basic);
+  const bonusAmount = months.reduce((n, m) => n + m.amount, 0);
+  const period = months.length ? `${monthName(months[0].month)} to ${monthName(months[months.length - 1].month)}` : '';
+  if (bonusAmount) notes.push(`Bonus / VPP: 8.33% of basic for ${period}, pro-rated by days.`);
 
   const g = gratuityYears(doj, lwd);
   const gratuityEligible = g.years >= cfg.gratuity_min_years;   // a part-year over six months counts as a year (Payment of Gratuity Act)
@@ -142,13 +151,16 @@ export function draftFnF({ lwd, doj, salary = {}, earnedLeaveDays = 0, loanOutst
   if (loanOutstanding > 0) notes.push(`Loan / advance outstanding ₹${Math.round(loanOutstanding).toLocaleString('en-IN')} is recovered from the settlement.`);
 
   return {
+    for_month: isYmd(lwd) ? monthName(lwd.slice(0, 7)) : '',
     total_days_in_month: totalDays, paid_days: paidDays,
     earnings: { basic_salary: { actual: basic }, hra: { actual: hra }, special_allowances: { actual: special }, conveyance: { actual: conveyance }, gwi: { actual: 0 }, others: { actual: other } },
-    deductions: { epf, esi, medical_insurance: 0, tax: 0, advance: Math.round(loanOutstanding), notice_period: notice, paid_amount: 0 },
-    other_earnings: { bonus: { eligibility_period: '', amount: 0 }, gratuity: { years: gratuityEligible ? g.years : g.completed, amount: gratuityAmount }, leave_encashment: { days: leaveDays, amount: leaveAmount }, ot: 0, others: 0 },
-    gratuity_eligible: gratuityEligible, years_of_service: g.completed, gross_monthly: gross, per_day: Math.round(perDay), notes,
+    deductions: { epf, esi, medical_insurance: 0, tax: 0, advance: Math.round(loanOutstanding), notice_period: notice, epf_arrear: 0, paid_amount: 0, other_lines: [] },
+    other_earnings: { bonus: { eligibility_period: period, amount: bonusAmount, months }, gratuity: { years: gratuityEligible ? g.years : g.completed, amount: gratuityAmount }, leave_encashment: { days: leaveDays, amount: leaveAmount }, ot: 0, others: 0 },
+    gratuity_eligible: gratuityEligible, years_of_service: g.completed, gross_monthly: gross, per_day: Math.round(perDayNotice), notes,
   };
 }
+
+const monthName = (ym) => `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 
 /** Segregation of duties for the settlement: who prepared, verified and approved must be different people. */
 export function segregationProblem(fnf = {}, actorId, step, cfg = EXIT_DEFAULTS) {

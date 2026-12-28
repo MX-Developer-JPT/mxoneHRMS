@@ -36,11 +36,11 @@ test('gratuity years round a part-year over six months up', () => {
 test('F&F draft: pro-rata days, PF on the 25,000 ceiling, notice, loan, leave, gratuity', () => {
   const d = draftFnF({ lwd: '2026-12-10', doj: '2018-06-01', salary: { basic: 40000, hra: 16000, special: 10000, conveyance: 4000 }, earnedLeaveDays: 10, loanOutstanding: 12000, noticeRecoveryDays: 6, pfCeiling: 25000 });
   assert.equal(d.total_days_in_month, 31); assert.equal(d.paid_days, 10);
-  assert.equal(d.deductions.epf, Math.round(25000 * 0.12 * 10 / 31));
-  assert.equal(d.deductions.esi, 0);
+  assert.equal(d.deductions.epf, Math.round(25000 * 0.12 * 10 / 31 * 100) / 100);
+  assert.equal(d.deductions.esi, 96.77);   // the company sheet takes 0.75% of earned basic
   assert.equal(d.deductions.advance, 12000);
-  assert.equal(d.deductions.notice_period, Math.round(6 * 70000 / 30));
-  assert.equal(d.other_earnings.leave_encashment.amount, Math.round(10 * 70000 / 26));
+  assert.equal(d.deductions.notice_period, Math.round(6 * 70000 / 31 * 100) / 100);
+  assert.equal(d.other_earnings.leave_encashment.amount, Math.round(10 * 40000 / 26 * 100) / 100);
   assert.equal(d.gratuity_eligible, true);
   assert.equal(d.other_earnings.gratuity.amount, Math.round(40000 * 15 / 26 * 9));
   const young = draftFnF({ lwd: '2026-12-10', doj: '2025-01-01', salary: { basic: 20000 } });

@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from 'sonner';
 import { differenceInCalendarDays, format } from 'date-fns';
 import { safeDate } from '@/lib/dateUtils';
@@ -18,6 +17,8 @@ import {
 import ResignationForm from '../components/exit/ResignationForm';
 import ExitKT from '../components/exit/ExitKT';
 import ExitDocuments from '../components/exit/ExitDocuments';
+import ExitInterviewForm from '../components/exit/ExitInterviewForm';
+import ExitInterviewView from '../components/exit/ExitInterviewView';
 import SignaturePad from '@/components/SignaturePad';
 import { deriveOverallExitStatus, OVERALL_STATUS_COLORS } from '@/lib/exitStatus';
 
@@ -88,8 +89,6 @@ export default function MyExit() {
   const [loading, setLoading]       = useState(true);
   const [activeTab, setActiveTab]   = useState('status');
   const [showResignForm, setShowResignForm] = useState(false);
-  const [interview, setInterview]   = useState({});
-  const [savingInterview, setSavingInterview] = useState(false);
   const [acceptName, setAcceptName] = useState('');
   const [accepting, setAccepting] = useState(false);
   const [downloadingDoc, setDownloadingDoc] = useState('');
@@ -113,7 +112,6 @@ export default function MyExit() {
       const newest = [...exits].sort((a, b) => String(b.created_at || b.created_date || '').localeCompare(String(a.created_at || a.created_date || '')));
       const ex = newest.find(x => !closed.includes(x.status)) || newest[0] || null;
       setExitRecord(ex);
-      if (ex?.exit_interview) setInterview(ex.exit_interview);
       setEmployee(emps[0] || null);
     } catch (e) { console.error(e); }
     setLoading(false);
@@ -191,20 +189,6 @@ export default function MyExit() {
     } catch { toast.error('Failed to withdraw'); }
   };
 
-  const handleSubmitInterview = async () => {
-    const required = ['work_experience_rating','management_rating','culture_rating','compensation_rating','work_life_balance_rating','primary_reason'];
-    for (const k of required) {
-      if (!interview[k]) { toast.error('Please complete all required fields (ratings + primary reason)'); return; }
-    }
-    setSavingInterview(true);
-    try {
-      const res = await base44.functions.invoke('ex_submit_interview', { exit_id: exitRecord.id, interview });
-      if (!res?.data?.success) { toast.error(res?.data?.error || 'Failed to submit interview'); setSavingInterview(false); return; }
-      toast.success('Exit interview submitted');
-      loadData();
-    } catch { toast.error('Failed to submit interview'); }
-    setSavingInterview(false);
-  };
 
   const tabs = [
     { id: 'status',    label: 'My Status',      icon: Clock,        show: true },
@@ -461,68 +445,11 @@ export default function MyExit() {
                       <CheckCircle2 className="w-5 h-5 text-green-600" />
                       <p className="font-semibold text-green-700">Exit interview submitted</p>
                     </div>
-                    {/* Ratings display */}
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-4">
-                      {[['Work Exp','work_experience_rating'],['Management','management_rating'],['Culture','culture_rating'],['Compensation','compensation_rating'],['Work-Life','work_life_balance_rating']].map(([label, key]) => {
-                        const rating = exitRecord.exit_interview?.[key];
-                        return (
-                          <div key={key} className="bg-gray-50 p-2 rounded text-center">
-                            <p className="text-xs text-gray-500">{label}</p>
-                            <p className={`text-xl font-bold mt-1 ${rating >= 4 ? 'text-green-600' : rating >= 3 ? 'text-yellow-600' : 'text-red-600'}`}>{rating || '—'}</p>
-                          </div>
-                        );
-                      })}
-                    </div>
+                    {exitRecord.exit_interview?.form === 'company' && <ExitInterviewView exit={exitRecord} />}
                   </div>
                 ) : (
                   ['in_notice','clearance_pending','clearance_done',...FNF_SUBSTAGES].includes(exitRecord.status) ? (
-                    <div className="space-y-4">
-                      <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm">
-                        <p className="font-semibold text-amber-800">Please complete your exit interview</p>
-                        <p className="text-amber-700 mt-1">Your feedback helps us improve. Ratings and comments are kept confidential.</p>
-                      </div>
-
-                      {/* Ratings */}
-                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                        {[['Work Exp','work_experience_rating'],['Management','management_rating'],['Culture','culture_rating'],['Compensation','compensation_rating'],['Work-Life','work_life_balance_rating']].map(([label, key]) => (
-                          <div key={key}>
-                            <Label className="text-xs">{label}</Label>
-                            <Select value={interview[key] || ''} onValueChange={v => setInterview(p => ({ ...p, [key]: v }))}>
-                              <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="—" /></SelectTrigger>
-                              <SelectContent>{[1,2,3,4,5].map(n => <SelectItem key={n} value={String(n)}>{n}/5 {n===1?'😞':n===2?'😕':n===3?'😐':n===4?'😊':'😍'}</SelectItem>)}</SelectContent>
-                            </Select>
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* Text fields */}
-                      {[['Primary Reason *','primary_reason','text'],['What did you like most?','things_liked','textarea'],['What could be improved?','things_disliked','textarea'],['Any suggestions?','suggestions','textarea']].map(([label, key, type]) => (
-                        <div key={key}>
-                          <Label className="text-xs">{label}</Label>
-                          {type === 'textarea' ? (
-                            <Textarea value={interview[key] || ''} onChange={e => setInterview(p => ({ ...p, [key]: e.target.value }))} rows={2} />
-                          ) : (
-                            <Input value={interview[key] || ''} onChange={e => setInterview(p => ({ ...p, [key]: e.target.value }))} />
-                          )}
-                        </div>
-                      ))}
-
-                      <div className="grid grid-cols-2 gap-3">
-                        {[['Would you recommend us?','would_recommend_company'],['Would you rejoin?','would_rejoin']].map(([label, key]) => (
-                          <div key={key}>
-                            <Label className="text-xs">{label}</Label>
-                            <Select value={String(interview[key] ?? '')} onValueChange={v => setInterview(p => ({ ...p, [key]: v === 'true' }))}>
-                              <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="—" /></SelectTrigger>
-                              <SelectContent><SelectItem value="true">Yes</SelectItem><SelectItem value="false">No</SelectItem></SelectContent>
-                            </Select>
-                          </div>
-                        ))}
-                      </div>
-
-                      <Button className="w-full bg-red-600 hover:bg-red-600 hover:brightness-95" disabled={savingInterview} onClick={handleSubmitInterview}>
-                        {savingInterview ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}Submit Exit Interview
-                      </Button>
-                    </div>
+                    <ExitInterviewForm exitRecord={exitRecord} employee={employee} user={user} onComplete={loadData} />
                   ) : (
                     <div className="text-center py-10 text-gray-400">
                       <MessageSquare className="w-10 h-10 mx-auto mb-2" />

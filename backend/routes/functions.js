@@ -21,6 +21,9 @@ import { withVisitorNames } from '../utils/visitorNames.js';
 import { withEvent, visitTimeline, exitTime, istText, EVENT_LABELS } from '../utils/visitorRecord.js';
 import { flagLeftWithoutGatePass, leftWithoutGatePass, buildLeftWorkbook } from '../utils/leftWithoutGatePass.js';
 import { overtimeForDay, workedFromPunches, otAmount } from '../utils/overtime.js';
+import { computeFnF } from '../utils/fnfCalc.js';
+import { statementContent, agreementContent } from '../utils/fnfDoc.js';
+import { interviewProblem, interviewContent } from '../utils/exitInterviewForm.js';
 import { resolveSigner, signatoryNode, signatoryHtml, parseSignatoryBlock } from '../utils/signatory.js';
 import { listSignatories } from '../utils/signatoryStore.js';
 import { computeOfferSalary as offerSalaryRules } from '../utils/offerSalary.js';
@@ -1684,53 +1687,6 @@ async function canActOnExitClearance(cu, deptKey, employee) {
   return !!cfg?.owner_user_ids?.includes(cu.id);
 }
 
-// Server-side canonical F&F math — never trusts client-computed totals.
-// "Earned" = actual × (paid_days / total_days_in_month), matching the
-// reference Full & Final Settlement Statement exactly (verified against
-// the Sachin Kumar sample: 12,123 × 11/28 ≈ 4,763).
-function computeExitFnFTotals(fnf) {
-  const totalDays = Number(fnf.total_days_in_month) || 30;
-  const paidDays = Number(fnf.paid_days) || 0;
-  const ratio = totalDays > 0 ? paidDays / totalDays : 0;
-  const earnKeys = ['basic_salary', 'hra', 'special_allowances', 'conveyance', 'gwi', 'others'];
-  const earnings = {};
-  let totalActual = 0, totalEarned = 0;
-  for (const k of earnKeys) {
-    const actual = Number(fnf.earnings?.[k]?.actual) || 0;
-    const earned = Math.round(actual * ratio);
-    earnings[k] = { actual, earned };
-    totalActual += actual; totalEarned += earned;
-  }
-  const dedKeys = ['epf', 'esi', 'medical_insurance', 'tax', 'advance', 'notice_period', 'paid_amount'];
-  const deductions = {};
-  let totalDeductions = 0;
-  for (const k of dedKeys) {
-    const v = Number(fnf.deductions?.[k]) || 0;
-    deductions[k] = v;
-    totalDeductions += v;
-  }
-  const bonus = Number(fnf.other_earnings?.bonus?.amount) || 0;
-  const gratuity = Number(fnf.other_earnings?.gratuity?.amount) || 0;
-  const ot = Number(fnf.other_earnings?.ot) || 0;
-  const others = Number(fnf.other_earnings?.others) || 0;
-  const leaveEnc = Number(fnf.other_earnings?.leave_encashment?.amount) || 0;
-  const otherEarningsTotal = bonus + gratuity + leaveEnc + ot + others;
-  const netPayable = totalEarned - totalDeductions + otherEarningsTotal;
-  return {
-    ...fnf,
-    total_days_in_month: totalDays, paid_days: paidDays,
-    earnings, total_earnings_actual: totalActual, total_earnings_earned: totalEarned,
-    deductions, total_deductions: totalDeductions,
-    other_earnings: {
-      bonus: { eligibility_period: fnf.other_earnings?.bonus?.eligibility_period || '', amount: bonus },
-      gratuity: { years: fnf.other_earnings?.gratuity?.years || 0, amount: gratuity },
-      leave_encashment: { days: Number(fnf.other_earnings?.leave_encashment?.days) || 0, amount: leaveEnc },
-      ot, others,
-    },
-    net_payable: netPayable,
-  };
-}
-
 const _exitOrdinalDate = (d) => {
   if (!d) return '';
   const date = new Date(d + 'T00:00:00');
@@ -1794,175 +1750,60 @@ ${declarationSignatureDataUrl
   return buildLetterPdf('No Dues Clearance Certificate', employeeCode || '', html, declarationSignatureDataUrl ? { signature: declarationSignatureDataUrl } : {});
 }
 
-// Full & Final Settlement PDF — hand-built pdfmake docDef (tabular, like
-// buildSalaryStructurePdf) reproducing the reference statement layout
-// exactly: employee info grid, Earnings (Actual/Earned), Deductions, Other
-// Earnings (Bonus eligibility period / Gratuity years / OT / Others), Net
-// Payable, Verified By / Prepared & Approved By, signed declaration.
-async function buildFnFSettlementPdf({ empName, employeeCode, designation, department, fFDate, doj, resignationDate, lwd, forMonth, fnf }) {
-  const signer = resolveSigner(await listSignatories(), { role: 'Manager - HR & Admin' });
+// Exit documents on the letterhead: the company's F&F statement, the No Claim Agreement pack and the exit interview form
+// (layouts in utils/fnfDoc.js and utils/exitInterviewForm.js).
+function renderExitPdf(content, { stamp = '', margins = [46, LETTERHEAD_MARGINS.top, 46, LETTERHEAD_MARGINS.bottom] } = {}) {
   return new Promise((resolve, reject) => {
     try {
-      const printer = getPdfPrinter();
-      const logoDataUrl = getLogoDataUrl();
-      const stampDataUrl = getStampDataUrl();
-      const { headerFn, footerFn, backgroundFn } = makeLetterheadChrome(logoDataUrl);
-      const L = (n) => Number(n || 0).toLocaleString('en-IN');
-      const cell = (text, opts = {}) => ({ text: String(text ?? ''), fontSize: 9.5, margin: [4, 3, 4, 3], ...opts });
-      const hCell = (text) => cell(text, { bold: true, fillColor: '#d9d9d9' });
-      const EARN_LABELS = { basic_salary: 'Basic Salary', hra: 'HRA', special_allowances: 'Special Allowances', conveyance: 'Conveyance', gwi: 'GWI', others: 'Others' };
-      const DED_LABELS = { epf: 'EPF', esi: 'ESI', medical_insurance: 'Medical Insurance', tax: 'Tax', advance: 'Advance', notice_period: 'Notice Period', paid_amount: 'Paid Amount' };
-
-      const earnRows = Object.entries(EARN_LABELS).map(([k, label]) => [cell(label), cell(L(fnf.earnings?.[k]?.actual), { alignment: 'right' }), cell(L(fnf.earnings?.[k]?.earned), { alignment: 'right' })]);
-      // The Deductions table below has only 2 columns (widths: ['*', 180]) —
-      // no colSpan/filler cell here, unlike the 3-column "Salary Particulars"
-      // table above. Mismatching cell count against column count throws a
-      // pdfmake layout error at render time and the whole PDF generation
-      // fails silently from the caller's perspective (caught by the outer
-      // try/catch in processExitFnFFinance).
-      const dedRows = Object.entries(DED_LABELS).map(([k, label]) => [cell(label), cell(L(fnf.deductions?.[k]), { alignment: 'right' })]);
-
-      const docDef = {
-        pageSize: 'A4',
-        pageMargins: [40, LETTERHEAD_MARGINS.top, 40, LETTERHEAD_MARGINS.bottom],
-        header: headerFn,
-        background: backgroundFn,
-        images: { ...(logoDataUrl ? { logo: logoDataUrl } : {}), ...(stampDataUrl ? { stamp: stampDataUrl } : {}) },
-        defaultStyle: { font: 'Roboto', fontSize: 9.5 },
-        content: [
-          { text: 'Full & Final Settlement Statement', bold: true, fontSize: 14, alignment: 'center', margin: [0, 0, 0, 12] },
-          {
-            table: { widths: ['28%', '30%', '22%', '20%'], body: [
-              [cell('Name of Employee:', { bold: true }), cell(empName || ''), cell('F&F Date:', { bold: true }), cell(fFDate || '')],
-              [cell('Employee ID:', { bold: true }), cell(employeeCode || ''), cell('Joining Date:', { bold: true }), cell(doj || '')],
-              [cell('Designation:', { bold: true }), cell(designation || ''), cell('Date of Resignation:', { bold: true }), cell(resignationDate || '')],
-              [cell('Department:', { bold: true }), cell(department || ''), cell('Date of Leaving:', { bold: true }), cell(lwd || '')],
-            ] },
-            layout: 'noBorders', margin: [0, 0, 0, 10],
-          },
-          {
-            table: { widths: ['50%', '25%', '25%'], body: [
-              [hCell('Salary Particulars'), hCell('For the Month'), hCell(forMonth || '')],
-              [cell('Total Days in Month:', { bold: true }), cell(fnf.total_days_in_month, { alignment: 'right', colSpan: 2 }), {}],
-              [cell('Paid Days:', { bold: true }), cell(fnf.paid_days, { alignment: 'right', colSpan: 2 }), {}],
-            ] },
-            layout: { hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => '#cccccc', vLineColor: () => '#cccccc' },
-            margin: [0, 0, 0, 10],
-          },
-          {
-            table: { widths: ['*', 90, 90], body: [
-              [hCell('Earnings'), hCell('Actual (₹)'), hCell('Earned (₹)')],
-              ...earnRows,
-              [{ text: 'Total', bold: true, fillColor: '#f0fdf4', margin: [4,3,4,3] }, { text: L(fnf.total_earnings_actual), bold: true, fillColor: '#f0fdf4', alignment: 'right', margin: [4,3,4,3] }, { text: L(fnf.total_earnings_earned), bold: true, fillColor: '#f0fdf4', alignment: 'right', margin: [4,3,4,3] }],
-            ] },
-            layout: { hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => '#cccccc', vLineColor: () => '#cccccc' },
-            margin: [0, 0, 0, 10],
-          },
-          {
-            table: { widths: ['*', 180], body: [
-              [hCell('Less Deductions (-)'), hCell('Amount (₹)')],
-              ...dedRows,
-              [{ text: 'Total Deductions', bold: true, fillColor: '#fef2f2', margin: [4,3,4,3] }, { text: L(fnf.total_deductions), bold: true, fillColor: '#fef2f2', alignment: 'right', margin: [4,3,4,3] }],
-            ] },
-            layout: { hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => '#cccccc', vLineColor: () => '#cccccc' },
-            margin: [0, 0, 0, 10],
-          },
-          {
-            table: { widths: ['*', '*', 90], body: [
-              [hCell('Other Earnings'), hCell('Eligibility Period / Years'), hCell('Amount (₹)')],
-              [cell('Bonus'), cell(fnf.other_earnings?.bonus?.eligibility_period || ''), cell(L(fnf.other_earnings?.bonus?.amount), { alignment: 'right' })],
-              [cell('Gratuity'), cell(fnf.other_earnings?.gratuity?.years ? `${fnf.other_earnings.gratuity.years} Year(s)` : ''), cell(L(fnf.other_earnings?.gratuity?.amount), { alignment: 'right' })],
-              [cell('Leave Encashment'), cell(fnf.other_earnings?.leave_encashment?.days ? `${fnf.other_earnings.leave_encashment.days} Day(s)` : ''), cell(L(fnf.other_earnings?.leave_encashment?.amount), { alignment: 'right' })],
-              [cell('OT'), cell(''), cell(L(fnf.other_earnings?.ot), { alignment: 'right' })],
-              [cell('Others'), cell(''), cell(L(fnf.other_earnings?.others), { alignment: 'right' })],
-              [{ text: 'Net Payable (Rs)', bold: true, fillColor: '#1e3a5f', color: 'white', colSpan: 2, margin: [4,5,4,5] }, {}, { text: `₹${L(fnf.net_payable)}`, bold: true, fillColor: '#1e3a5f', color: 'white', alignment: 'right', fontSize: 11, margin: [4,5,4,5] }],
-            ] },
-            layout: { hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => '#cccccc', vLineColor: () => '#cccccc' },
-            margin: [0, 0, 0, 14],
-          },
-          { text: `Declaration: I hereby confirm that the Full & Final Settlement amount INR ${L(fnf.net_payable)}, as stated above is payable to me by the Company. Upon receipt of the said amount, I shall have no further claims, demands, or dues whatsoever against the Company.`, fontSize: 9, italics: true, margin: [0, 0, 0, 30] },
-          {
-            columns: [
-              { width: '45%', stack: [{ text: '_________________________', fontSize: 10 }, { text: 'Verified By', bold: true, fontSize: 10 }] },
-              { width: '*', text: '' },
-              { width: '45%', stack: [{ text: 'Prepared & Approved By', bold: true, fontSize: 10 }, signatoryNode(signer, { stamp: stampDataUrl || '', company: false })] },
-            ],
-          },
-        ],
+      const { headerFn, footerFn, backgroundFn } = makeLetterheadChrome();
+      const doc = getPdfPrinter().createPdfKitDocument({
+        pageSize: 'A4', pageMargins: margins, header: headerFn, background: backgroundFn,
         footer: (page, pages) => footerFn(page, pages, { width: 595.28 }),
-      };
-
-      const doc = printer.createPdfKitDocument(docDef);
+        images: stamp ? { stamp } : {}, defaultStyle: { font: 'Roboto', fontSize: 10, lineHeight: 1.25 }, content,
+      });
       const chunks = [];
-      doc.on('data', c => chunks.push(c));
+      doc.on('data', (d) => chunks.push(d));
       doc.on('end', () => resolve(Buffer.concat(chunks)));
       doc.on('error', reject);
       doc.end();
-    } catch (err) { reject(err); }
+    } catch (e) { reject(e); }
   });
 }
+const buildFnFSettlementPdf = (person, fnf) => renderExitPdf(statementContent(person, computeFnF(fnf)));
+const buildNoClaimPdf = (person, fnf, extra = {}) => {
+  const stamp = getStampDataUrl() || '';
+  return renderExitPdf(agreementContent(person, computeFnF(fnf), { ...extra, stamp }), { stamp });
+};
 
-// Full & Final Settlement AGREEMENT — a short one-page acknowledgement of
-// receipt, distinct from the Statement above (which shows the earnings/
-// deductions breakup). Generated once the employee has actually accepted the
-// settlement (acceptExitFnF), since the acknowledgement text only makes sense
-// after that point — it names the accepted amount and the employee's own
-// typed-name confirmation as the acceptance record.
-async function buildFnFSettlementAgreementPdf({ empName, employeeCode, designation, department, doj, resignationDate, lwd, netPayable, acceptedName, acceptedAt }) {
-  const signer = resolveSigner(await listSignatories(), { role: 'Manager - HR & Admin' });
-  return new Promise((resolve, reject) => {
-    try {
-      const printer = getPdfPrinter();
-      const logoDataUrl = getLogoDataUrl();
-      const stampDataUrl = getStampDataUrl();
-      const { headerFn, footerFn, backgroundFn } = makeLetterheadChrome(logoDataUrl);
-      const L = (n) => Number(n || 0).toLocaleString('en-IN');
-      const cell = (text, opts = {}) => ({ text: String(text ?? ''), fontSize: 10, margin: [4, 3, 4, 3], ...opts });
+/** The header of an exit document, from the employee record and the exit case (either may be partial). */
+async function exitDocPerson(userId, exit = null, over = {}) {
+  const row = await one("SELECT data FROM entities WHERE type='Employee' AND user_id=$1 ORDER BY created_at DESC LIMIT 1", [userId]);
+  const e = row ? JSON.parse(row.data) : {};
+  const u = await one('SELECT full_name FROM users WHERE id=$1', [userId]);
+  const day = (v) => String(v || '').slice(0, 10);
+  const person = {
+    name: e.display_name || u?.full_name || 'Employee', gender: e.gender || '', employee_code: e.employee_code || '',
+    designation: e.designation || '', department: e.department || '', pf_number: e.pf_number || e.uan_number || '',
+    joining_date: day(e.date_of_joining), resignation_date: day(exit?.resignation_date), leaving_date: day(exit?.last_working_date || e.exit_date),
+    ff_date: exIstToday(),
+  };
+  for (const k of ['name', 'gender', 'designation', 'department', 'pf_number', 'joining_date', 'resignation_date', 'leaving_date', 'ff_date']) if (over[k]) person[k] = String(over[k]).slice(0, 120);
+  return person;
+}
 
-      const docDef = {
-        pageSize: 'A4',
-        pageMargins: [50, LETTERHEAD_MARGINS.top, 50, LETTERHEAD_MARGINS.bottom],
-        header: headerFn,
-        background: backgroundFn,
-        images: { ...(logoDataUrl ? { logo: logoDataUrl } : {}), ...(stampDataUrl ? { stamp: stampDataUrl } : {}) },
-        defaultStyle: { font: 'Roboto', fontSize: 10.5, lineHeight: 1.6 },
-        content: [
-          { text: 'Full & Final Settlement Agreement', bold: true, fontSize: 14, alignment: 'center', margin: [0, 0, 0, 16] },
-          {
-            table: { widths: ['28%', '30%', '22%', '20%'], body: [
-              [cell('Name of Employee:', { bold: true }), cell(empName || ''), cell('Employee ID:', { bold: true }), cell(employeeCode || '')],
-              [cell('Designation:', { bold: true }), cell(designation || ''), cell('Department:', { bold: true }), cell(department || '')],
-              [cell('Date of Joining:', { bold: true }), cell(doj || ''), cell('Date of Resignation:', { bold: true }), cell(resignationDate || '')],
-              [cell('Date of Leaving:', { bold: true }), cell(lwd || '', { colSpan: 3 }), {}, {}],
-            ] },
-            layout: 'noBorders', margin: [0, 0, 0, 16],
-          },
-          { text: `I, ${empName || 'the undersigned'}, hereby confirm and acknowledge receipt of the Full & Final settlement amount of ₹${L(netPayable)} from MaxVolt Energy Industries Ltd. in connection with the cessation of my employment.`, margin: [0, 0, 0, 10] },
-          { text: 'I confirm that this amount is in full and final settlement of all my dues, claims, and entitlements of whatsoever nature arising out of or in connection with my employment with the Company. Upon receipt of this amount, I shall have no further claims, demands, or dues outstanding against the Company, its management, or its representatives.', margin: [0, 0, 0, 10] },
-          { text: 'I further confirm that I have returned all Company property in my possession and that all departmental clearances have been duly completed prior to this settlement.', margin: [0, 0, 0, 30] },
-          {
-            columns: [
-              { width: '55%', stack: [
-                { text: `Digitally accepted by: ${acceptedName || empName || ''}`, fontSize: 10 },
-                { text: `Date: ${acceptedAt || ''}`, fontSize: 10, margin: [0, 2, 0, 0] },
-                { text: '(Employee Signature)', fontSize: 9, italics: true, margin: [0, 2, 0, 0] },
-              ] },
-              { width: '*', text: '' },
-              { width: '45%', ...signatoryNode(signer, { stamp: stampDataUrl || '' }) },
-            ],
-          },
-        ],
-        footer: (page, pages) => footerFn(page, pages, { width: 595.28 }),
-      };
-
-      const doc = printer.createPdfKitDocument(docDef);
-      const chunks = [];
-      doc.on('data', c => chunks.push(c));
-      doc.on('end', () => resolve(Buffer.concat(chunks)));
-      doc.on('error', reject);
-      doc.end();
-    } catch (err) { reject(err); }
-  });
+/** Days the employee actually worked since 1 January, for the sheet's earned-leave rule (one day for every 20 worked). */
+async function daysWorkedThisYear(userId, upto) {
+  const rows = await all("SELECT data FROM entities WHERE type='Attendance' AND user_id=$1", [userId]);
+  const byDay = new Map();
+  for (const r of rows) {
+    const a = JSON.parse(r.data);
+    const d = String(a.date || '').slice(0, 10);
+    if (d < `${upto.slice(0, 4)}-01-01` || d > upto) continue;
+    const st = String(a.status || '').toLowerCase();
+    const v = /half/.test(st) ? 0.5 : /^(present|late|on_duty|on-duty|od|work_from_home|wfh)$/.test(st) ? 1 : 0;
+    byDay.set(d, Math.max(byDay.get(d) || 0, v));
+  }
+  return [...byDay.values()].reduce((n, v) => n + v, 0);
 }
 
 // Uploads a generated exit PDF to R2 (when configured) and persists it as a
@@ -16321,11 +16162,18 @@ Focus on actionable, specific insights. Flag critical issues first, then warning
         // notice recovery (less what HR waived or bought out), loan recovery and statutory deductions. HR reviews every figure.
         const gesfCfg = await getExitPolicyConfig();
         const gesfExit = (await exOpenCase(gesfUserId)) || (await one("SELECT data FROM entities WHERE type='Exit' AND user_id=$1 ORDER BY created_at DESC LIMIT 1", [gesfUserId]).then(r => (r ? JSON.parse(r.data) : null)));
-        const gesfLwd = gesfExit?.last_working_date ? String(gesfExit.last_working_date).slice(0, 10) : exIstToday();
-        const gesfEarnedDays = Number(earnedLeave?.available) || 0;
-        const gesfRec = gesfExit ? recoverableShortfall({ noticeDays: gesfExit.notice_period_days || 30, lwd: gesfLwd, resignationDate: gesfExit.resignation_date || gesfLwd, waivedDays: gesfExit.notice_waived_days, buyoutApprovedDays: gesfExit.buyout_approved_days }) : { recoverable: 0, shortfall: 0, waived: 0, buyoutCovered: 0 };
+        const gesfAsked = /^\d{4}-\d{2}-\d{2}$/.test(String(p.lwd || '')) ? String(p.lwd) : '';
+        const gesfLwd = gesfAsked || (gesfExit?.last_working_date ? String(gesfExit.last_working_date).slice(0, 10) : String(gesfEmp.exit_date || '').slice(0, 10) || exIstToday());
+        // earned leave the sheet's way (days worked ÷ 20, less what was taken); the leave balance is used when there is no attendance
+        const gesfWorked = await daysWorkedThisYear(gesfUserId, gesfLwd);
+        const gesfUsed = Number(earnedLeave?.used) || 0;
+        const gesfBySheet = Math.max(0, Math.round(gesfWorked / 20) - gesfUsed);
+        const gesfEarnedDays = gesfWorked > 0 ? gesfBySheet : Number(earnedLeave?.available) || 0;
+        const gesfLeaveNote = `Earned leave: ${gesfWorked} day(s) worked since 1 January ÷ 20 = ${Math.round(gesfWorked / 20)}, less ${gesfUsed} taken = ${gesfBySheet}. The leave balance in the app shows ${Number(earnedLeave?.available) || 0}.`;
+        const gesfRec = gesfExit ? recoverableShortfall({ noticeDays: gesfExit.notice_period_days || 30, lwd: gesfLwd, resignationDate: p.resignation_date || gesfExit.resignation_date || gesfLwd, waivedDays: gesfExit.notice_waived_days, buyoutApprovedDays: gesfExit.buyout_approved_days }) : { recoverable: 0, shortfall: 0, waived: 0, buyoutCovered: 0 };
         const gesfDraft = draftFnF({
-          lwd: gesfLwd, doj: String(doj || '').slice(0, 10), cfg: gesfCfg, exitType: gesfExit?.exit_type || 'resignation', earnedLeaveDays: gesfEarnedDays, loanOutstanding,
+          lwd: gesfLwd, doj: String(doj || '').slice(0, 10), cfg: gesfCfg, exitType: gesfExit?.exit_type || 'resignation', earnedLeaveDays: gesfEarnedDays, leaveNote: gesfLeaveNote, loanOutstanding,
+          pfApplicable: gesfEmp.pf_applicable !== false, esiApplicable: gesfEmp.is_esi_applicable !== false,
           noticeRecoveryDays: gesfRec.recoverable, pfCeiling: PF_WAGE_CEILING,
           salary: { basic: basicM, hra: hraM, special: specialM, conveyance: conveyanceM, other: Number(gesfSal.medical || 0) + Number(gesfSal.lta || 0) },
         });
@@ -16345,6 +16193,7 @@ Focus on actionable, specific insights. Flag critical issues first, then warning
           esi_estimate: monthlyGross <= 21000 ? Math.round(monthlyGross * 0.0075) : 0,
           salary_structure: gesfSal,
           employee: gesfEmp,
+          person: await exitDocPerson(gesfUserId, gesfExit, { leaving_date: gesfAsked, resignation_date: p.resignation_date }),
           draft: gesfDraft,
         });
       } catch (e) {
@@ -16641,11 +16490,45 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
       if (ex.user_id !== cu.id) return res.status(403).json({ error: 'Not your exit case' });
       if (!['in_notice', 'clearance_pending', 'clearance_done', 'fnf_prepared', 'fnf_verified', 'fnf_hr_approved', 'fnf_finance_processed', 'fnf_employee_accepted'].includes(ex.status)) return res.json({ success: false, error: 'The exit interview opens once your resignation is accepted.' });
       const iv = p.interview && typeof p.interview === 'object' ? p.interview : {};
-      if (!String(iv.primary_reason || '').trim()) return res.json({ success: false, error: 'Please give your primary reason for leaving' });
+      const exBad = interviewProblem(iv);
+      if (exBad) return res.json({ success: false, error: exBad });
       const exNow = new Date().toISOString();
-      const exUpd = { ...ex, exit_interview: { ...iv, completed_at: exNow }, exit_interview_completed: true, audit_log: [...(ex.audit_log || []), { actor_id: cu.id, actor_name: cu.full_name, action: 'Exit interview submitted', comment: '', timestamp: exNow }] };
+      const exReasons = iv.reasons.map((r) => String(r || '').trim()).filter(Boolean).slice(0, 5);
+      const exUpd = { ...ex, exit_interview: { ...iv, form: 'company', reasons: exReasons, primary_reason: exReasons[0], completed_at: exNow }, exit_interview_completed: true, audit_log: [...(ex.audit_log || []), { actor_id: cu.id, actor_name: cu.full_name, action: 'Exit interview submitted', comment: '', timestamp: exNow }] };
       await run("UPDATE entities SET data=$1,updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify(exUpd), exRow.id]);
       return res.json({ success: true });
+    }
+
+    // The filled form as the company prints it — for HR, or the person's own copy.
+    case 'ex_interview_pdf': {
+      if (!cu) return res.status(401).json({ error: 'Unauthorized' });
+      const exRow = await one("SELECT data FROM entities WHERE type='Exit' AND id=$1", [p.exit_id]);
+      if (!exRow) return res.json({ success: false, error: 'Exit case not found' });
+      const ex = JSON.parse(exRow.data);
+      if (ex.user_id !== cu.id && !(await hasRole(cu, MGR_ROLES))) return res.status(403).json({ error: 'HR access required' });
+      if (ex.exit_interview?.form !== 'company') return res.json({ success: false, error: 'This interview was not filled on the company form' });
+      const person = await exitDocPerson(ex.user_id, ex);
+      const buf = await renderExitPdf(interviewContent(person, ex.exit_interview));
+      return res.json({ success: true, base64: buf.toString('base64'), filename: `Exit_Interview_${person.employee_code || person.name}.pdf`.replace(/[^\w.-]+/g, '_') });
+    }
+
+    // No Claim Agreement (agreement + settlement statement) for an exit case, or from the F&F calculator for any employee.
+    case 'ex_no_claim_letter':
+    case 'fnf_calculator_pdf': {
+      if (!(await hasRole(cu, HR_ROLES))) return res.status(403).json({ error: 'HR access required' });
+      let ex = null, userId = p.user_id, figures = p.fnf;
+      if (name === 'ex_no_claim_letter') {
+        const exRow = await one("SELECT data FROM entities WHERE type='Exit' AND id=$1", [p.exit_id]);
+        if (!exRow) return res.json({ success: false, error: 'Exit case not found' });
+        ex = JSON.parse(exRow.data);
+        userId = ex.user_id; figures = ex.fnf_data;
+        if (!figures) return res.json({ success: false, error: 'Prepare the settlement first' });
+      }
+      if (!userId || !figures) return res.json({ success: false, error: 'Choose an employee and calculate the settlement first' });
+      const person = await exitDocPerson(userId, ex, p.person || {});
+      const statementOnly = p.kind === 'statement';
+      const buf = await (statementOnly ? buildFnFSettlementPdf(person, figures) : buildNoClaimPdf(person, figures));
+      return res.json({ success: true, base64: buf.toString('base64'), filename: `${statementOnly ? 'FnF_Statement' : 'No_Claim_Agreement'}_${person.name}.pdf`.replace(/[^\w.-]+/g, '_') });
     }
 
     case 'ex_skip_interview': {
@@ -17229,7 +17112,7 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
       const sefExit = JSON.parse(sefRow.data);
       if (sefExit.status !== 'clearance_done' && !['fnf_prepared'].includes(sefExit.status)) return res.json({ success: false, error: `Cannot prepare F&F — case is at status ${sefExit.status}, needs Clearance Done first` });
       const sefNow = new Date().toISOString();
-      const sefComputed = computeExitFnFTotals({ ...(sefFnf || {}) });
+      const sefComputed = computeFnF({ ...(sefFnf || {}) });
       const sefUpd = { ...sefExit, fnf_data: { ...sefComputed, prepared_by_id: cu.id, prepared_by_name: cu.full_name, prepared_at: sefNow }, fnf_calculated: true, status: 'fnf_prepared', audit_log: [...(sefExit.audit_log || []), { actor_id: cu.id, actor_name: cu.full_name, action: `F&F prepared: Net ₹${sefComputed.net_payable.toLocaleString('en-IN')}`, comment: '', timestamp: sefNow }] };
       if (!sefExit.fnf_meta?.initiated_at) sefUpd.fnf_meta = { ...(sefExit.fnf_meta || {}), initiated_at: sefNow };
       await run("UPDATE entities SET data=$1,status='fnf_prepared',updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify(sefUpd), sefRow.id]);
@@ -17297,13 +17180,7 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
       const pefNow = new Date().toISOString();
       let pefDoc = null;
       try {
-        const pefBuf = await buildFnFSettlementPdf({
-          empName: pefUserRow?.full_name || pefEmp.display_name || 'Employee', employeeCode: pefEmp.employee_code,
-          designation: pefEmp.designation, department: pefEmp.department,
-          fFDate: _exitOrdinalDate(pefNow.slice(0, 10)), doj: pefEmp.date_of_joining ? _exitOrdinalDate(pefEmp.date_of_joining) : '',
-          resignationDate: pefExit.resignation_date ? _exitOrdinalDate(pefExit.resignation_date) : '', lwd: pefExit.last_working_date ? _exitOrdinalDate(pefExit.last_working_date) : '',
-          forMonth: pefExit.fnf_data?.for_month || '', fnf: pefExit.fnf_data || {},
-        });
+        const pefBuf = await buildFnFSettlementPdf(await exitDocPerson(pefExit.user_id, pefExit), pefExit.fnf_data || {});
         pefDoc = await persistExitDocument({ userId: pefExit.user_id, documentType: 'fnf_settlement', documentName: `Full & Final Settlement — ${pefUserRow?.full_name || ''}`, pdfBuffer: pefBuf, generatedBy: cu.id });
       } catch (e) { console.warn('[processExitFnFFinance] PDF generation failed:', e.message); }
       const pefUpd = { ...pefExit, fnf_data: { ...pefExit.fnf_data, finance_processed_by_id: cu.id, finance_processed_at: pefNow, payment_reference: pefRef || '' }, fnf_document_id: pefDoc?.document_id || pefExit.fnf_document_id, status: 'fnf_finance_processed', audit_log: [...(pefExit.audit_log || []), { actor_id: cu.id, actor_name: cu.full_name, action: 'F&F payment processed by Finance', comment: pefRef || '', timestamp: pefNow }] };
@@ -17326,15 +17203,8 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
       const acfEmp = acfEmpRow ? JSON.parse(acfEmpRow.data) : {};
       let acfAgreementDoc = null;
       try {
-        const acfBuf = await buildFnFSettlementAgreementPdf({
-          empName: cu.full_name || acfEmp.display_name || 'Employee', employeeCode: acfEmp.employee_code,
-          designation: acfEmp.designation, department: acfEmp.department,
-          doj: acfEmp.date_of_joining ? _exitOrdinalDate(acfEmp.date_of_joining) : '',
-          resignationDate: acfExit.resignation_date ? _exitOrdinalDate(acfExit.resignation_date) : '',
-          lwd: acfExit.last_working_date ? _exitOrdinalDate(acfExit.last_working_date) : '',
-          netPayable: acfExit.fnf_data?.net_payable, acceptedName: acfName.trim(), acceptedAt: _exitOrdinalDate(acfNow.slice(0, 10)),
-        });
-        acfAgreementDoc = await persistExitDocument({ userId: acfExit.user_id, documentType: 'fnf_settlement_agreement', documentName: `Full & Final Settlement Agreement — ${cu.full_name || ''}`, pdfBuffer: acfBuf, generatedBy: cu.id });
+        const acfBuf = await buildNoClaimPdf(await exitDocPerson(acfExit.user_id, acfExit), acfExit.fnf_data || {}, { acceptedName: acfName.trim(), acceptedAt: _exitOrdinalDate(acfNow.slice(0, 10)) });
+        acfAgreementDoc = await persistExitDocument({ userId: acfExit.user_id, documentType: 'fnf_settlement_agreement', documentName: `No Claim Agreement — ${cu.full_name || ''}`, pdfBuffer: acfBuf, generatedBy: cu.id });
       } catch (e) { console.warn('[acceptExitFnF] Agreement PDF generation failed:', e.message); }
       const acfUpd = { ...acfExit, fnf_data: { ...acfExit.fnf_data, employee_accepted: true, employee_accepted_name: acfName.trim(), employee_accepted_at: acfNow }, fnf_agreement_document_id: acfAgreementDoc?.document_id || acfExit.fnf_agreement_document_id, status: 'fnf_employee_accepted', audit_log: [...(acfExit.audit_log || []), { actor_id: cu.id, actor_name: cu.full_name, action: 'F&F accepted by employee', comment: `Typed: ${acfName.trim()}`, timestamp: acfNow }] };
       await run("UPDATE entities SET data=$1,status='fnf_employee_accepted',updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify(acfUpd), acfRow.id]);
