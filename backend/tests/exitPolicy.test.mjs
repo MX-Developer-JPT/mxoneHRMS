@@ -136,7 +136,7 @@ test('knowledge transfer progress and access revocation', () => {
   assert.deepEqual(ktSummary([{ v: 2, status: 'verified' }, { v: 2, status: 'handed_over' }]), { total: 2, done: 1, pct: 50, pending: 1 });
   assert.equal(ktSummary([]).pct, 0);
   const a = buildAccessChecklist(undefined, '2026-12-10');
-  assert.equal(a.length, 6); assert.equal(a[0].scheduled_for, '2026-12-10');
-  assert.equal(accessPending({ access_checklist: a }).length, 5, 'the MaxVolt One account is closed by the system, not waited for');
+  assert.equal(a.length, 3); assert.equal(a[0].scheduled_for, '2026-12-10');
+  assert.equal(accessPending({ access_checklist: a }).length, 2, 'the MaxVolt One account is closed by the system, not waited for');
   assert.match(closeBlockers({ exit: { access_checklist: a, fnf_data: {} }, today: '2026-12-20', allCleared: true }).join(' '), /system access/);
 });

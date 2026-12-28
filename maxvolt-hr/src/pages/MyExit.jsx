@@ -85,6 +85,8 @@ function fmt(n) { return Number(n || 0).toLocaleString('en-IN'); }
 export default function MyExit() {
   const [user, setUser]             = useState(null);
   const [exitRecord, setExitRecord] = useState(null);
+  const [heldAssets, setHeldAssets] = useState([]);
+  useEffect(() => { if (exitRecord?.user_id) base44.entities.Asset.filter({ assigned_to_user_id: exitRecord.user_id }).then(r => setHeldAssets(r || [])).catch(() => {}); }, [exitRecord?.user_id, exitRecord?.updated_date]);
   const [employee, setEmployee]     = useState(null);
   const [loading, setLoading]       = useState(true);
   const [activeTab, setActiveTab]   = useState('status');
@@ -473,12 +475,12 @@ export default function MyExit() {
             {activeTab === 'assets' && (
               <div className="space-y-3">
                 <p className="text-sm text-gray-500">Assets you need to return before your last working day.</p>
-                {(exitRecord.assets || []).length === 0 ? (
+                {!(exitRecord.assets || []).some(a => a.asset_entity_id) && !heldAssets.length ? (
                   <div className="text-center py-8 text-gray-400 text-sm">
-                    <Package className="w-8 h-8 mx-auto mb-2" />HR will update your asset list
+                    <Package className="w-8 h-8 mx-auto mb-2" />No company assets are recorded against you
                   </div>
                 ) : (
-                  (exitRecord.assets || []).map((asset, i) => (
+                  [...heldAssets.map(a => ({ name: a.asset_name, serial_no: a.serial_number || a.asset_id, status: 'pending' })), ...(exitRecord.assets || []).filter(a => a.asset_entity_id)].map((asset, i) => (
                     <div key={i} className={`border rounded-lg p-3 flex items-center gap-3 ${asset.status === 'returned' ? 'bg-green-50 border-green-200' : 'bg-gray-50'}`}>
                       <Package className={`w-5 h-5 ${asset.status === 'returned' ? 'text-green-600' : 'text-gray-400'}`} />
                       <div className="flex-1">

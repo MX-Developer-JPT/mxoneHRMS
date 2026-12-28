@@ -9,6 +9,9 @@ import { TEST_DOMAIN, TEST_HR_MAIL, TEST_MANAGEMENT_MAIL, testUserIds } from '..
 const PEOPLE = {
   manager: { email: `manager@${TEST_DOMAIN}`, name: 'TEST Exit Manager', code: 'TEST-MGR', designation: 'Manager' },
   employee: { email: `employee@${TEST_DOMAIN}`, name: 'TEST Exit Employee', code: 'TEST-EMP', designation: 'Executive' },
+  // stand in for the front desk and the IT department on test cases only; neither has any special role
+  frontdesk: { email: `frontdesk@${TEST_DOMAIN}`, name: 'TEST Front Desk', code: 'TEST-FD', designation: 'Executive' },
+  it: { email: `it@${TEST_DOMAIN}`, name: 'TEST IT', code: 'TEST-IT', designation: 'Executive' },
 };
 
 async function upsertEntity(type, userId, data) {
@@ -22,7 +25,7 @@ async function status() {
   const users = await all('SELECT id, email, full_name FROM users WHERE email LIKE $1 ORDER BY email', [`%@${TEST_DOMAIN}%`]);
   const cases = (await all("SELECT user_id, data FROM entities WHERE type='Exit'")).filter((r) => users.some((u) => u.id === r.user_id))
     .map((r) => { const d = JSON.parse(r.data); return { reference_no: d.reference_no, status: d.status }; });
-  return { success: true, ready: users.length === 2, logins: users.map((u) => ({ email: u.email, name: u.full_name })), cases, management_mail: TEST_MANAGEMENT_MAIL, hr_mail: TEST_HR_MAIL };
+  return { success: true, ready: users.length === Object.keys(PEOPLE).length, logins: users.map((u) => ({ email: u.email, name: u.full_name })), cases, management_mail: TEST_MANAGEMENT_MAIL, hr_mail: TEST_HR_MAIL };
 }
 
 async function setup(password) {
@@ -43,6 +46,11 @@ async function setup(password) {
       reporting_manager_id: key === 'employee' ? ids.manager : '',
     });
   }
+  const laptop = await one("SELECT id FROM entities WHERE type='Asset' AND data::jsonb->>'asset_id'='TEST-LAPTOP'");
+  const assetId = laptop?.id || uuidv4();
+  const asset = JSON.stringify({ id: assetId, asset_name: 'TEST Laptop (not a real asset)', asset_id: 'TEST-LAPTOP', category: 'IT', status: 'assigned', condition: 'good', assigned_to_user_id: ids.employee, assignment_date: '2026-01-01', is_test: true });
+  if (laptop) await run("UPDATE entities SET data=$1, status='assigned' WHERE id=$2", [asset, laptop.id]);
+  else await run("INSERT INTO entities(id,type,status,data) VALUES($1,'Asset','assigned',$2)", [assetId, asset]);
   // made-up pay, so the full and final settlement has figures to work with
   await upsertEntity('SalaryStructure', ids.employee, { basic_salary: 30000, hra: 12000, conveyance: 3000, special_allowance: 5000, ctc: 600000, is_test: true });
 }
@@ -51,6 +59,8 @@ async function clear() {
   const ids = [...(await testUserIds())];
   if (!ids.length) return 0;
   const gone = await run("DELETE FROM entities WHERE user_id = ANY($1::text[]) OR data::jsonb->>'user_id' = ANY($1::text[]) OR data::jsonb->>'employee_user_id' = ANY($1::text[])", [ids]);
+  await run("DELETE FROM entities WHERE type='Asset' AND data::jsonb->>'asset_id'='TEST-LAPTOP' AND data::jsonb->>'is_test'='true'");
+  await run("DELETE FROM entities WHERE type='AssetActivityLog' AND data::jsonb->>'asset_identifier'='TEST-LAPTOP'");
   await run('DELETE FROM notifications WHERE user_id = ANY($1::text[])', [ids]);
   await run('DELETE FROM users WHERE id = ANY($1::text[]) AND email LIKE $2', [ids, `%@${TEST_DOMAIN}%`]);
   return gone?.rowCount ?? gone?.changes ?? 0;

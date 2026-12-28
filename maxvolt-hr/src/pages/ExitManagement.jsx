@@ -19,6 +19,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart as RechartsPie, Pie, Cell, Legend
 } from 'recharts';
+import MyClearances from '@/components/exit/MyClearances';
 import ExitDetailPanel from '../components/exit/ExitDetailPanel';
 import ExitTestPanel from '../components/exit/ExitTestPanel';
 import ExitInsights from '../components/exit/ExitInsights';
@@ -89,7 +90,9 @@ export default function ExitManagement() {
   const [search, setSearch]         = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selected, setSelected]     = useState(null);
-  const [activeTab, setActiveTab]   = useState('dashboard');
+  const [activeTab, setActiveTab]   = useState(new URLSearchParams(window.location.search).get('tab') === 'my' ? 'my' : 'dashboard');
+  const [myCases, setMyCases] = useState(null);
+  const [ownerOnly, setOwnerOnly] = useState(false);   // here only to give clearances: one screen, no dashboards
   const [showInitiate, setShowInitiate] = useState(false);
   const [initiating, setInitiating] = useState(false);
   const [empSearch, setEmpSearch]   = useState('');
@@ -109,6 +112,8 @@ export default function ExitManagement() {
     try {
       const me = await base44.auth.me();
       setCurrentUser(me);
+      const mine = await base44.functions.invoke('ex_my_clearances', {}).then(r => r?.data?.cases || []).catch(() => []);
+      setMyCases(mine);
       const role = me.custom_role || me.role;
       const isHR = role === 'hr' || role === 'admin';
 
@@ -132,6 +137,8 @@ export default function ExitManagement() {
         && myClrDepts.some(dk => e.clearance_checklist?.[dk]);
 
       let filtered = allExits;
+      // someone who is here only to give clearances starts on that screen
+      if (!isHR && role !== 'management' && role !== 'manager' && mine.length) setActiveTab(t => (t === 'dashboard' ? 'my' : t));
       // 'management' (top-level) sees the full org, same as HR — only
       // 'manager' (scoped middle management) is restricted to their own
       // downstream hierarchy's exits (plus anything already in
@@ -165,6 +172,7 @@ export default function ExitManagement() {
         user: users.find(u => u.id === ex.user_id),
       }));
 
+      setOwnerOnly(!isHR && role !== 'management' && mine.length > 0 && !enrichedData.length);
       setExits(allExits);
       setEnriched(enrichedData);
       setAllEmployees(allEmps);
@@ -294,7 +302,7 @@ export default function ExitManagement() {
 
         {/* Tabs */}
         <div className="flex gap-1 border-b">
-          {[{ id: 'dashboard', label: 'Dashboard', icon: BarChart3 }, ...(isHRRole() || ['management'].includes(currentUser?.custom_role || currentUser?.role) ? [{ id: 'insights', label: 'Analytics & Register', icon: BarChart3 }] : []), ...(isHRRole() ? [{ id: 'calculator', label: 'F&F Calculator', icon: ClipboardList }, { id: 'settings', label: 'Settings', icon: ClipboardList }] : []), ...((currentUser?.custom_role || currentUser?.role) === 'admin' ? [{ id: 'test', label: 'Test', icon: ClipboardList }] : []), { id: 'cases', label: 'Exit Cases', icon: Users }, { id: 'clearance', label: 'Clearance Dashboard', icon: ClipboardList }].map(tab => {
+          {([...(myCases?.length ? [{ id: 'my', label: `My Clearances${myCases.filter(c => c.todo).length ? ` (${myCases.filter(c => c.todo).length})` : ''}`, icon: ClipboardList }] : []), { id: 'dashboard', label: 'Dashboard', icon: BarChart3 }, ...(isHRRole() || ['management'].includes(currentUser?.custom_role || currentUser?.role) ? [{ id: 'insights', label: 'Analytics & Register', icon: BarChart3 }] : []), ...(isHRRole() ? [{ id: 'calculator', label: 'F&F Calculator', icon: ClipboardList }, { id: 'settings', label: 'Settings', icon: ClipboardList }] : []), ...((currentUser?.custom_role || currentUser?.role) === 'admin' ? [{ id: 'test', label: 'Test', icon: ClipboardList }] : []), { id: 'cases', label: 'Exit Cases', icon: Users }, { id: 'clearance', label: 'Clearance Dashboard', icon: ClipboardList }]).filter((t) => !ownerOnly || t.id === 'my').map(tab => {
             const Icon = tab.icon;
             return (
               <button key={tab.id} onClick={() => setActiveTab(tab.id)}
@@ -304,6 +312,8 @@ export default function ExitManagement() {
             );
           })}
         </div>
+
+        {activeTab === 'my' && <MyClearances cases={myCases} onChanged={() => loadData(true)} />}
 
         {/* ══ DASHBOARD TAB ══ */}
         {activeTab === 'dashboard' && (

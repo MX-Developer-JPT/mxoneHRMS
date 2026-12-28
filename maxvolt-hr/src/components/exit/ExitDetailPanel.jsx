@@ -1,6 +1,6 @@
 import ExitRetention from './ExitRetention';
 import ExitKT from './ExitKT';
-import ExitAccess from './ExitAccess';
+import ClearanceCase from './ClearanceCase';
 import ExitDocuments from './ExitDocuments';
 import FnFMeta from './FnFMeta';
 import FnFEditor from './FnFEditor';
@@ -57,15 +57,6 @@ const STATUS_CONFIG = {
 // department, via `data.label`. This is just a cosmetic icon lookup for the
 // departments that ship by default; any custom department HR adds falls
 // back to a generic icon.
-const CLEARANCE_DEPT_ICONS = {
-  hr: User, finance: DollarSign, it: Monitor, admin: ClipboardList, working_department: Activity,
-};
-const CLEARANCE_STATUS_LABELS = { cleared: 'Cleared', not_cleared: 'Rejected', not_applicable: 'Not Applicable', action_requested: 'Action Requested', pending: 'Pending' };
-const CLEARANCE_STATUS_COLORS = {
-  cleared: 'bg-green-100 text-green-700', not_cleared: 'bg-red-100 text-red-700',
-  not_applicable: 'bg-gray-200 text-gray-600', action_requested: 'bg-amber-100 text-amber-700',
-  pending: 'bg-yellow-100 text-yellow-700',
-};
 
 const DEFAULT_ASSETS = [
   'Laptop/Computer', 'ID Card/Access Card', 'Phone/Tablet', 'Other Equipment/Assets', 'SIM', 'Data/Documents',
@@ -103,11 +94,6 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
   const [waivedDays, setWaivedDays] = useState('');
   const [lwdReason, setLwdReason] = useState('');
   const [saving, setSaving] = useState(false);
-  const [hrInterview, setHrInterview] = useState(initialRecord.hr_exit_interview || { ...BLANK_HR_INTERVIEW });
-  const [savingInterview, setSavingInterview] = useState(false);
-  const [assets, setAssets] = useState(initialRecord.assets?.length ? initialRecord.assets : []);
-  const [loadingAssets, setLoadingAssets] = useState(false);
-  const [ktItems, setKtItems] = useState(initialRecord.kt_items || []);
   const [employees, setEmployees] = useState([]);
   const [fnfData, setFnfData] = useState(initialRecord.fnf_data || { ...BLANK_FNF });
   const [loadingSalary, setLoadingSalary] = useState(false);
@@ -144,30 +130,10 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
   // Working Department clearance is always actioned by the employee's actual
   // reporting manager — every other dept is HR-gated client-side (the
   // backend independently enforces owner_user_ids/HR via canActOnExitClearance).
-  // Real, authoritative per-department authorization — mirrors the backend's
-  // canActOnExitClearance exactly: HR/admin/management always; the
-  // employee's actual reporting manager for working_department; or a user
-  // explicitly assigned as that department's clearance owner (Admin Panel →
-  // Exit Clearance Owners), regardless of their role.
-  const canActDept = (deptKey) => !isOwn && (isHR || myClearanceDepts.includes(deptKey) || (deptKey === 'working_department' && canManagerAct));
-
   const addAudit = (existing, action, cmt) => ([
     ...(existing || []),
     { actor_id: currentUser.id, actor_name: currentUser.full_name, action, comment: cmt || '', timestamp: new Date().toISOString() }
   ]);
-
-  // Non-workflow bookkeeping (assets before HR review, KT notes, HR
-  // interview notes) — direct entity writes are fine here since these
-  // aren't security-sensitive status transitions.
-  const saveExit = async (updates) => {
-    setSaving(true);
-    try {
-      await base44.entities.Exit.update(exit.id, updates);
-      setExit(prev => ({ ...prev, ...updates }));
-      onRefresh();
-    } catch (e) { toast.error(e.message); }
-    setSaving(false);
-  };
 
   // Every status-changing workflow action goes through a dedicated,
   // server-enforced backend case instead of a raw entity write — the
@@ -215,25 +181,6 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
     if (ok) { setLwdReason(''); setWaivedDays(''); }
   };
 
-  const handleStartClearance = async () => {
-    await callExit('ex_start_clearance', {}, 'Clearance process started');
-  };
-
-  const handleUpdateClearance = async (deptKey, status, remarks, checklistItems, supportingDocuments) => {
-    const ok = await callExit('updateExitClearance', { dept_key: deptKey, status, remarks, checklist_items: checklistItems, supporting_documents: supportingDocuments }, `${deptKey} clearance updated`);
-    if (ok?.all_cleared) toast.success('All clearances done! No Dues Certificate can now be generated.');
-  };
-
-  const handleSaveAssets = async () => {
-    await callExit('updateExitAssets', { assets }, 'Assets saved');
-  };
-
-  const handleSaveKT = async () => {
-    const pct = ktItems.length ? Math.round(ktItems.filter(k => k.status === 'completed').length / ktItems.length * 100) : 0;
-    await saveExit({ kt_items: ktItems, kt_overall_completion: pct, audit_log: addAudit(exit.audit_log, 'Knowledge transfer updated', '') });
-    toast.success('KT saved');
-  };
-
   const downloadPdf = (base64, filename) => {
     if (!base64) return;
     const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
@@ -264,36 +211,6 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
   };
   const handleCloseCase = () => callExit('closeExitCase', {}, 'Exit case closed');
 
-  const handleSaveHRInterview = async () => {
-    setSavingInterview(true);
-    const updated = { ...hrInterview, interviewed_by: hrInterview.interviewed_by || currentUser.full_name, completed_at: new Date().toISOString() };
-    await base44.entities.Exit.update(exit.id, { hr_exit_interview: updated, hr_interview_completed: true, audit_log: addAudit(exit.audit_log, 'HR exit interview recorded', '') });
-    setExit(prev => ({ ...prev, hr_exit_interview: updated, hr_interview_completed: true }));
-    onRefresh();
-    toast.success('Exit interview saved');
-    setSavingInterview(false);
-  };
-
-  const handleGenerateDoc = async (docType) => {
-    setGenerating(docType);
-    try {
-      const res = await base44.functions.invoke('generateExitDocument', {
-        exit_id: exit.id,
-        doc_type: docType,
-        employee_name: exit.user?.full_name,
-        employee_code: exit.employee?.employee_code,
-        designation: exit.employee?.designation,
-        department: exit.employee?.department,
-        last_working_date: exit.last_working_date,
-        resignation_date: exit.resignation_date,
-      });
-      if (res.data?.html) {
-        openLetterheadPrintWindow(`${docType} – ${exit.user?.full_name}`, docType === 'relieving_letter' ? fitOnOnePage(res.data.html) : fitLetter(res.data.html), '', false);
-      } else toast.error(res.data?.error || 'Generation failed');
-    } catch (e) { toast.error(e.message); }
-    setGenerating('');
-  };
-
   /* ── Notice period helpers ── */
   const today = new Date();
   const resignDate = exit.resignation_date ? new Date(exit.resignation_date) : null;
@@ -303,18 +220,19 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
   const daysRemaining = lwdDate ? Math.max(0, differenceInCalendarDays(lwdDate, today)) : 0;
   const noticeProgress = Math.min(100, Math.round(daysServed / noticeDays * 100));
 
+  const [clearance, setClearance] = useState(null);
+  const loadClearance = () => base44.functions.invoke('ex_my_clearances', { exit_id: initialRecord.id })
+    .then(r => setClearance(r?.data?.cases?.[0] || false)).catch(() => setClearance(false));
+  useEffect(() => { if (activeTab === 'clearance') loadClearance(); }, [activeTab, exit.status]);
+
   /* ── Tab config ── */
   const tabs = [
     { id: 'overview',   label: 'Overview',          icon: User },
-    { id: 'notice',     label: 'Notice Period',      icon: CalendarClock },
-    { id: 'interview',  label: 'Exit Interview',     icon: FileText },
-    { id: 'kt',         label: 'Knowledge Transfer', icon: BookOpen },
-    { id: 'assets',     label: 'Asset Return',       icon: Package },
-    { id: 'access',     label: 'Access',             icon: Lock },
-    { id: 'docs',       label: 'Documents',          icon: FileText },
     { id: 'clearance',  label: 'Clearance',          icon: ClipboardList },
+    { id: 'interview',  label: 'Exit Interview',     icon: FileText },
     { id: 'fnf',        label: 'F&F Settlement',     icon: DollarSign },
-    { id: 'timeline',   label: 'Timeline',           icon: Activity },
+    { id: 'docs',       label: 'Documents',          icon: FileText },
+    { id: 'timeline',   label: 'History',            icon: Activity },
   ];
 
   const statusCfg = { ...(STATUS_CONFIG[exit.status] || { color: 'bg-gray-100 text-gray-700' }), label: exitDisplayStatus(exit) };
@@ -437,9 +355,6 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
                 </div>
               )}
 
-              {isHR && exit.status === 'in_notice' && (
-                <Button className="w-full bg-primary hover:bg-primary/90" onClick={handleStartClearance} disabled={saving}><ClipboardList className="w-4 h-4 mr-2" />Initiate Clearance Process</Button>
-              )}
               {isHR && exit.status === 'clearance_done' && !exit.no_dues_generated && !exit.declaration_signed_at && (
                 <p className="text-sm bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-amber-900">Waiting for the employee to sign the exit declaration. They sign it at the top of <b>My Exit</b> in their own login.</p>
               )}
@@ -462,76 +377,14 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
                 </Button>
               )}
 
-              {/* Documents section */}
-              {false && (
-                <div className="border rounded-lg overflow-hidden">
-                  <div className="bg-gray-50 px-3 py-2 text-xs font-semibold text-gray-600">Generated Documents</div>
-                  <div className="divide-y">
-                    {[
-                      ['relieving_letter', 'Relieving Letter'],
-                      ['experience_letter', 'Experience / Service Certificate'],
-                    ].map(([type, label]) => (
-                      <div key={type} className="flex items-center justify-between p-3">
-                        <div className="flex items-center gap-2 text-sm">
-                          <FileText className="w-4 h-4 text-primary" />{label}
-                        </div>
-                        {isHR && (
-                          <Button size="sm" variant="outline" disabled={generating === type} onClick={() => handleGenerateDoc(type)}>
-                            {generating === type ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <PrintIcon className="w-3 h-3 mr-1" />}Generate
-                          </Button>
-                        )}
-                      </div>
-                    ))}
-                    <div className="flex items-center justify-between p-3">
-                      <div className="flex items-center gap-2 text-sm"><FileText className="w-4 h-4 text-teal-500" />No Dues Certificate</div>
-                      <Badge className={exit.no_dues_generated ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}>{exit.no_dues_generated ? 'Generated' : 'Not generated'}</Badge>
-                    </div>
-                    <div className="flex items-center justify-between p-3">
-                      <div className="flex items-center gap-2 text-sm"><FileText className="w-4 h-4 text-primary" />Full & Final Settlement Statement</div>
-                      <Badge className={exit.fnf_document_id ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}>{exit.fnf_document_id ? 'Generated' : 'Not generated'}</Badge>
-                    </div>
-                    <div className="flex items-center justify-between p-3">
-                      <div className="flex items-center gap-2 text-sm"><FileText className="w-4 h-4 text-purple-500" />Full & Final Settlement Agreement</div>
-                      <Badge className={exit.fnf_agreement_document_id ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}>{exit.fnf_agreement_document_id ? 'Generated' : 'Not generated'}</Badge>
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
           )}
 
           {/* ══ NOTICE PERIOD ══ */}
-          {activeTab === 'notice' && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                {[
-                  { label: 'Total Notice', value: `${noticeDays} days`, color: 'text-gray-700', bg: 'bg-gray-50' },
-                  { label: 'Days Served', value: `${daysServed} days`, color: 'text-primary', bg: 'bg-blue-50' },
-                  { label: 'Days Remaining', value: `${daysRemaining} days`, color: 'text-orange-700', bg: 'bg-orange-50' },
-                  { label: 'Buyout Days', value: `${exit.buyout_days_requested || 0} days`, color: 'text-red-700', bg: 'bg-red-50' },
-                ].map(s => (
-                  <div key={s.label} className={`${s.bg} p-4 rounded-xl`}>
-                    <p className={`text-2xl font-bold ${s.color}`}>{s.value}</p>
-                    <p className="text-xs text-gray-500 mt-1">{s.label}</p>
-                  </div>
-                ))}
-              </div>
-
-              {/* Progress bar */}
-              <div>
-                <div className="flex justify-between text-xs text-gray-500 mb-1">
-                  <span>Notice Progress</span><span>{noticeProgress}%</span>
-                </div>
-                <div className="w-full bg-gray-200 rounded-full h-3">
-                  <div className={`h-3 rounded-full transition-all ${noticeProgress >= 100 ? 'bg-green-500' : 'bg-orange-500'}`} style={{ width: `${noticeProgress}%` }} />
-                </div>
-              </div>
-
+          {activeTab === 'overview' && (
+            <div className="space-y-4 mt-4">
               <div className="grid md:grid-cols-2 gap-3">
-                <InfoRow label="Resignation Date" value={exit.resignation_date ? safeDate(exit.resignation_date, 'dd MMM yyyy') : null} />
-                <InfoRow label="Last Working Day" value={exit.last_working_date ? safeDate(exit.last_working_date, 'dd MMM yyyy') : null} />
-                <InfoRow label="Willing to Serve Notice" value={exit.willing_to_serve_notice ? 'Yes' : 'No'} />
-                <InfoRow label="Notice Shortfall" value={exit.notice_shortfall_days ? `${exit.notice_shortfall_days} days` : 'None'} />
+                {exit.notice_shortfall_days > 0 && <InfoRow label="Notice Shortfall" value={`${exit.notice_shortfall_days} days`} />}
                 {exit.notice_waived_days > 0 && <InfoRow label="Waived by HR" value={`${exit.notice_waived_days} days`} />}
                 {exit.notice_shortfall_days > 0 && <InfoRow label="Recovered in F&F" value={`${Math.max(0, exit.notice_shortfall_days - (exit.notice_waived_days || 0))} days of notice pay`} />}
                 {isHR && ['in_notice', 'clearance_pending', 'clearance_done'].includes(exit.status) && (
@@ -615,139 +468,29 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
                 )}
               </div>
 
-              {/* HR interview */}
-              {isHR && (
-                <div className="border-t pt-4">
-                  <p className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-                    <Star className="w-4 h-4 text-amber-500" />HR Exit Interview
-                    {exit.hr_interview_completed && <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full">Saved</span>}
-                  </p>
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-5 gap-2">
-                      {[['Work Exp','work_experience_rating'],['Management','management_rating'],['Culture','culture_rating'],['Compensation','compensation_rating'],['Work-Life','work_life_balance_rating']].map(([label, key]) => (
-                        <div key={key}><Label className="text-xs">{label} /5</Label>
-                          <Input type="number" min="1" max="5" value={hrInterview[key]} onChange={e => setHrInterview(p => ({ ...p, [key]: e.target.value }))} className="h-8 text-sm text-center" placeholder="—" /></div>
-                      ))}
-                    </div>
-                    <div className="grid md:grid-cols-2 gap-3">
-                      <div><Label className="text-xs">Primary Reason</Label><Input value={hrInterview.primary_reason} onChange={e => setHrInterview(p => ({ ...p, primary_reason: e.target.value }))} /></div>
-                      <div><Label className="text-xs">Interviewed By</Label><Input value={hrInterview.interviewed_by || currentUser?.full_name || ''} onChange={e => setHrInterview(p => ({ ...p, interviewed_by: e.target.value }))} /></div>
-                    </div>
-                    <div><Label className="text-xs">Things Employee Liked</Label><Textarea rows={2} value={hrInterview.things_liked} onChange={e => setHrInterview(p => ({ ...p, things_liked: e.target.value }))} /></div>
-                    <div><Label className="text-xs">Areas for Improvement</Label><Textarea rows={2} value={hrInterview.things_disliked} onChange={e => setHrInterview(p => ({ ...p, things_disliked: e.target.value }))} /></div>
-                    <div><Label className="text-xs">HR Notes & Observations</Label><Textarea rows={2} value={hrInterview.hr_notes} onChange={e => setHrInterview(p => ({ ...p, hr_notes: e.target.value }))} /></div>
-                    <div className="grid grid-cols-2 gap-3">
-                      {[['Would Recommend?','would_recommend_company'],['Would Rejoin?','would_rejoin']].map(([label, key]) => (
-                        <div key={key}><Label className="text-xs">{label}</Label>
-                          <Select value={hrInterview[key]} onValueChange={v => setHrInterview(p => ({ ...p, [key]: v }))}>
-                            <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select..." /></SelectTrigger>
-                            <SelectContent><SelectItem value="yes">Yes</SelectItem><SelectItem value="no">No</SelectItem><SelectItem value="maybe">Maybe</SelectItem></SelectContent>
-                          </Select></div>
-                      ))}
-                    </div>
-                    <Button className="w-full bg-amber-600 hover:bg-amber-600 hover:brightness-95" disabled={savingInterview} onClick={handleSaveHRInterview}>
-                      {savingInterview ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}Save HR Interview
-                    </Button>
-                  </div>
-                </div>
-              )}
             </div>
-          )}
-
-          {/* ══ KNOWLEDGE TRANSFER ══ */}
-          {activeTab === 'kt' && (
-            <ExitKT exit={exit} currentUser={currentUser} canManage={isHR || isManager || exit.hod_id === currentUser?.id} employees={employees} onChanged={onRefresh} />
-          )}
-
-          {activeTab === 'access' && (
-            <ExitAccess exit={exit} canAct={isHR || canActDept('it')} onChanged={onRefresh} />
           )}
 
           {activeTab === 'docs' && (
             <ExitDocuments exit={exit} name={exit.user?.full_name} canEmail={isHR} />
           )}
 
-          {activeTab === 'assets' && (
-            <AssetReturnTab
-              exit={exit}
-              assets={assets}
-              setAssets={setAssets}
-              loadingAssets={loadingAssets}
-              setLoadingAssets={setLoadingAssets}
-              saving={saving}
-              canManageAssets={isHR || (!isOwn && myClearanceDepts.includes('it'))}
-              currentUser={currentUser}
-              onSave={handleSaveAssets}
-              onConfirmReturn={async (asset, condition, notes) => {
-                const today = new Date().toISOString().slice(0, 10);
-                const updatedAssets = assets.map(a =>
-                  (a.id === asset.id || a.asset_entity_id === asset.asset_entity_id)
-                    ? { ...a, status: condition === 'good' ? 'returned' : condition, returned_date: condition === 'missing' ? '' : today, returned_by: currentUser.full_name, condition, notes: notes || a.notes }
-                    : a
-                );
-                setAssets(updatedAssets);
-                // Keep Asset Tracking in step: back to stock, or marked lost when it was not handed back.
-                if (asset.asset_entity_id) {
-                  try {
-                    const held = await base44.entities.Asset.filter({ assigned_to_user_id: exit.user_id });
-                    const current = held.find(a => a.id === asset.asset_entity_id);
-                    if (current) {
-                      const missing = condition === 'missing';
-                      const note = `${missing ? 'Not returned' : 'Returned'} at exit by ${exit.user?.full_name || 'the employee'} on ${today}.${notes ? ` ${notes}` : ''}`;
-                      await base44.entities.Asset.update(current.id, {
-                        status: missing ? 'lost' : 'available',
-                        assigned_to_user_id: '',
-                        ...(missing ? {} : { condition, returned_condition: condition, returned_date: today }),
-                        return_notes: note,
-                        notes: current.notes ? `${current.notes}\n${note}` : note,
-                      });
-                    }
-                  } catch (e) { toast.error(`Asset Tracking was not updated: ${e.message}`); }
-                }
-                await callExit('updateExitAssets', { assets: updatedAssets }, `${asset.name} marked as returned`);
-              }}
-            />
-          )}
-
-          {/* ══ CLEARANCE ══ */}
+          {/* ══ CLEARANCE (departments, assets, access and handover) ══ */}
           {activeTab === 'clearance' && (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {Object.keys(exit.clearance_checklist || {}).length === 0 ? (
-                <p className="text-sm text-gray-400 text-center py-8">Clearance hasn't started yet — it's automatically initiated once the direct reporting manager and HR approve the resignation.</p>
+                <p className="text-sm text-gray-400 text-center py-8">Clearance opens automatically once the resignation is approved.</p>
+              ) : clearance === null ? (
+                <p className="text-sm text-gray-400 text-center py-8">Loading…</p>
+              ) : clearance ? (
+                <ClearanceCase data={clearance} onChanged={async () => { await loadClearance(); await onRefresh(); }} />
               ) : (
-                <>
-                  <p className="text-sm text-gray-500">Every mandatory department must clear (or be marked Not Applicable) before a No Dues Certificate can be generated.</p>
-                  {Object.entries(exit.clearance_checklist || {}).map(([deptKey, data]) => {
-                    const Icon = CLEARANCE_DEPT_ICONS[deptKey] || Building2;
-                    const label = data.label || deptKey;
-                    return (
-                      <div key={deptKey} className={`border rounded-lg p-3 ${data.status === 'cleared' ? 'bg-green-50 border-green-200' : data.status === 'not_cleared' ? 'bg-red-50 border-red-200' : data.status === 'not_applicable' ? 'bg-gray-100 border-gray-200' : 'bg-gray-50'}`}>
-                        <div className="flex items-center gap-3 flex-wrap">
-                          <Icon className={`w-5 h-5 flex-shrink-0 ${data.status === 'cleared' ? 'text-green-600' : data.status === 'not_cleared' ? 'text-red-600' : 'text-gray-400'}`} />
-                          <div className="flex-1">
-                            <p className="font-medium text-sm">{label}{data.mandatory === false && <span className="ml-1.5 text-[10px] text-gray-400 font-normal">(optional)</span>}</p>
-                            {data.authorized_by_name && <p className="text-xs text-gray-500">By {data.authorized_by_name} · {data.cleared_at ? safeDate(data.cleared_at, 'dd MMM yyyy') : ''}</p>}
-                            {data.remarks && <p className="text-xs text-gray-600">{data.remarks}</p>}
-                            {(data.supporting_documents || []).length > 0 && (
-                              <div className="flex flex-wrap gap-2 mt-1">
-                                {data.supporting_documents.map((f, i) => (
-                                  <a key={i} href={f.file_url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">{f.filename || `Attachment ${i + 1}`}</a>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                          <Badge className={CLEARANCE_STATUS_COLORS[data.status] || CLEARANCE_STATUS_COLORS.pending}>
-                            {CLEARANCE_STATUS_LABELS[data.status] || 'Pending'}
-                          </Badge>
-                        </div>
-                        {canActDept(deptKey) && ['in_notice', 'clearance_pending', 'clearance_done'].includes(exit.status) && (
-                          <ClearanceDeptActions dept={deptKey} data={data} onUpdate={handleUpdateClearance} />
-                        )}
-                      </div>
-                    );
-                  })}
-                </>
+                <p className="text-sm text-gray-400 text-center py-8">You have no part in this clearance.</p>
               )}
+              <details className="border rounded-lg p-3">
+                <summary className="cursor-pointer text-sm font-medium">Knowledge transfer{(exit.kt_items || []).length ? ` (${exit.kt_items.length})` : ''}</summary>
+                <div className="mt-3"><ExitKT exit={exit} currentUser={currentUser} canManage={isHR || isManager || exit.hod_id === currentUser?.id} employees={employees} onChanged={onRefresh} /></div>
+              </details>
             </div>
           )}
 
@@ -795,81 +538,6 @@ export default function ExitDetailPanel({ exitRecord: initialRecord, currentUser
         </div>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/* ── Clearance dept actions sub-component — per-item checklist, "cleared"
-   only enabled once every item is checked (server independently enforces
-   this too). ── */
-function ClearanceDeptActions({ dept, data, onUpdate }) {
-  const [items, setItems] = useState(data.checklist_items || []);
-  const [remarks, setRemarks] = useState(data.remarks || '');
-  const [newItem, setNewItem] = useState('');
-  const [docs, setDocs] = useState(data.supporting_documents || []);
-  const [uploading, setUploading] = useState(false);
-  const allChecked = items.length > 0 && items.every(it => it.checked);
-
-  const toggleItem = (id) => setItems(p => p.map(it => it.id === id ? { ...it, checked: !it.checked } : it));
-  const addItem = () => {
-    if (!newItem.trim()) return;
-    setItems(p => [...p, { id: `custom_${Date.now()}`, label: newItem.trim(), checked: false, notes: '' }]);
-    setNewItem('');
-  };
-  const removeItem = (id) => setItems(p => p.filter(it => it.id !== id));
-  const removeDoc = (i) => setDocs(p => p.filter((_, idx) => idx !== i));
-
-  const handleFileUpload = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setUploading(true);
-    try {
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      setDocs(p => [...p, { file_url, filename: file.name, uploaded_at: new Date().toISOString() }]);
-    } catch (err) {
-      toast.error('Upload failed: ' + err.message);
-    }
-    setUploading(false);
-  };
-
-  return (
-    <div className="mt-2 space-y-2">
-      <div className="space-y-1">
-        {items.map(it => (
-          <label key={it.id} className="flex items-center gap-2 text-xs bg-white/60 rounded px-2 py-1">
-            <input type="checkbox" checked={!!it.checked} onChange={() => toggleItem(it.id)} />
-            <span className="flex-1">{it.label}</span>
-            {it.id.startsWith('custom_') && <button type="button" onClick={() => removeItem(it.id)} className="text-red-400"><Trash2 className="w-3 h-3" /></button>}
-          </label>
-        ))}
-      </div>
-      <div className="flex gap-2">
-        <Input className="flex-1 h-7 text-xs" placeholder="Add checklist item..." value={newItem} onChange={e => setNewItem(e.target.value)} onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addItem())} />
-        <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={addItem}><Plus className="w-3 h-3" /></Button>
-      </div>
-      <Input className="h-7 text-xs" placeholder="Remarks..." value={remarks} onChange={e => setRemarks(e.target.value)} />
-      <div className="space-y-1">
-        {docs.map((f, i) => (
-          <div key={i} className="flex items-center gap-2 text-xs bg-white/60 rounded px-2 py-1">
-            <Paperclip className="w-3 h-3 text-gray-400 flex-shrink-0" />
-            <a href={f.file_url} target="_blank" rel="noopener noreferrer" className="flex-1 text-primary hover:underline truncate">{f.filename}</a>
-            <button type="button" onClick={() => removeDoc(i)} className="text-red-400"><Trash2 className="w-3 h-3" /></button>
-          </div>
-        ))}
-        <label className="inline-flex items-center gap-1 text-xs text-gray-500 cursor-pointer hover:text-gray-700">
-          <Paperclip className="w-3 h-3" />
-          {uploading ? 'Uploading…' : 'Attach supporting document'}
-          <input type="file" className="hidden" disabled={uploading} onChange={handleFileUpload} />
-        </label>
-      </div>
-      <div className="flex gap-2 flex-wrap">
-        <Button size="sm" className="h-7 text-xs bg-green-600 hover:bg-green-600 hover:brightness-95 disabled:opacity-40" disabled={!allChecked} title={!allChecked ? 'All checklist items must be checked first' : ''} onClick={() => onUpdate(dept, 'cleared', remarks, items, docs)}><CheckCircle2 className="w-3 h-3 mr-1" />Clear</Button>
-        <Button size="sm" variant="outline" className="h-7 text-xs border-red-300 text-red-600" onClick={() => onUpdate(dept, 'not_cleared', remarks, items, docs)}><XCircle className="w-3 h-3 mr-1" />Issue Found</Button>
-        <Button size="sm" variant="outline" className="h-7 text-xs border-gray-300 text-gray-500" onClick={() => onUpdate(dept, 'not_applicable', remarks, items, docs)}>Not Applicable</Button>
-        <Button size="sm" variant="outline" className="h-7 text-xs border-amber-300 text-amber-700" disabled={!remarks.trim()} title={!remarks.trim() ? 'Add remarks describing what is needed' : ''} onClick={() => onUpdate(dept, 'action_requested', remarks, items, docs)}><Send className="w-3 h-3 mr-1" />Request Action</Button>
-        <Button size="sm" variant="ghost" className="h-7 text-xs text-gray-500" onClick={() => onUpdate(dept, 'pending', remarks, items, docs)}>Save Progress</Button>
-      </div>
-    </div>
   );
 }
 
@@ -966,200 +634,6 @@ function FnFTab({ onRefresh, exit, isHR, currentUser, saving, generating, fnfDat
       )}
       {fnfData.employee_accepted && (
         <p className="text-xs text-green-700 bg-green-50 border border-green-200 rounded-lg px-3 py-2 text-center">Accepted by {fnfData.employee_accepted_name} on {fnfData.employee_accepted_at ? safeDate(fnfData.employee_accepted_at, 'dd MMM yyyy') : ''}</p>
-      )}
-    </div>
-  );
-}
-
-/* ── Asset Return Tab sub-component ── */
-function AssetReturnTab({ exit, assets, setAssets, loadingAssets, setLoadingAssets, saving, canManageAssets, currentUser, onSave, onConfirmReturn }) {
-  const [confirmDialog, setConfirmDialog] = useState(null); // { asset, index }
-  const [confirmCondition, setConfirmCondition] = useState('good');
-  const [confirmNotes, setConfirmNotes] = useState('');
-  const [fetched, setFetched] = useState(false);
-
-  useEffect(() => {
-    if (fetched) return;
-    setFetched(true);
-    // Only auto-fetch if no assets saved yet in exit record
-    if (assets.length > 0) return;
-    setLoadingAssets(true);
-    base44.entities.Asset.filter({ assigned_to_user_id: exit.user_id })
-      .then(list => {
-        if (list && list.length > 0) {
-          const mapped = list.map(a => ({
-            id: `fetched_${a.id}`,
-            asset_entity_id: a.id,
-            name: a.asset_name || 'Asset',
-            type: a.asset_type_id || 'other',
-            serial_no: a.serial_number || a.asset_id || '',
-            issued_date: a.assignment_date || '',
-            returned_date: '',
-            condition: a.condition || '',
-            status: 'pending',
-            notes: '',
-            _source: 'asset_tracking',
-          }));
-          setAssets(mapped);
-        }
-      })
-      .catch(() => {})
-      .finally(() => setLoadingAssets(false));
-  }, [exit.user_id]);
-
-  const handleAddManual = () => setAssets(p => [...p, {
-    id: `manual_${Date.now()}`, name: '', type: 'other', serial_no: '',
-    issued_date: '', returned_date: '', condition: '', status: 'pending', notes: '', _source: 'manual',
-  }]);
-
-  const returnedCount = assets.filter(a => ['returned', 'damaged', 'missing'].includes(a.status)).length;
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="font-semibold text-sm">Asset Return Checklist</p>
-          <p className="text-xs text-gray-500">Assets assigned to employee from the asset tracking system</p>
-        </div>
-        <div className="flex gap-2">
-          {canManageAssets && (
-            <Button size="sm" variant="outline" onClick={handleAddManual}>
-              <Plus className="w-3.5 h-3.5 mr-1" />Add Manual
-            </Button>
-          )}
-          {canManageAssets && (
-            <Button size="sm" variant="outline" onClick={async () => {
-              setLoadingAssets(true);
-              try {
-                const list = await base44.entities.Asset.filter({ assigned_to_user_id: exit.user_id });
-                if (list?.length) {
-                  const existingEntityIds = new Set(assets.map(a => a.asset_entity_id).filter(Boolean));
-                  const newAssets = list
-                    .filter(a => !existingEntityIds.has(a.id))
-                    .map(a => ({
-                      id: `fetched_${a.id}`, asset_entity_id: a.id,
-                      name: a.asset_name || 'Asset', type: a.asset_type_id || 'other',
-                      serial_no: a.serial_number || a.asset_id || '',
-                      issued_date: a.assignment_date || '', returned_date: '',
-                      condition: a.condition || '', status: 'pending', notes: '', _source: 'asset_tracking',
-                    }));
-                  setAssets(p => [...p, ...newAssets]);
-                  toast.success(`${list.length} asset(s) loaded from tracking system`);
-                } else {
-                  toast.info('No assets found assigned to this employee');
-                }
-              } catch { toast.error('Failed to fetch assets'); }
-              setLoadingAssets(false);
-            }} disabled={loadingAssets}>
-              {loadingAssets ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Package className="w-3.5 h-3.5" />}
-              {loadingAssets ? '' : ' Sync from Tracking'}
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {loadingAssets ? (
-        <div className="text-center py-8 text-gray-400"><Loader2 className="w-6 h-6 mx-auto animate-spin mb-2" /><p className="text-sm">Loading assigned assets...</p></div>
-      ) : assets.length === 0 ? (
-        <div className="text-center py-10 text-gray-400 bg-gray-50 rounded-lg">
-          <Package className="w-10 h-10 mx-auto mb-2" />
-          <p className="text-sm font-medium">No assets found</p>
-          <p className="text-xs mt-1">No assets are assigned to this employee in the tracking system.<br />Use "Add Manual" to add ID card, access card, etc.</p>
-          {canManageAssets && <Button size="sm" className="mt-3" onClick={handleAddManual}><Plus className="w-3.5 h-3.5 mr-1" />Add Manual Asset</Button>}
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {assets.map((asset, i) => (
-            <div key={asset.id || i} className={`border rounded-lg p-3 ${asset.status === 'returned' ? 'bg-green-50 border-green-200' : asset.status === 'damaged' ? 'bg-orange-50 border-orange-200' : asset.status === 'missing' ? 'bg-red-50 border-red-200' : 'bg-gray-50'}`}>
-              <div className="flex items-start gap-3">
-                <Package className={`w-5 h-5 mt-0.5 flex-shrink-0 ${asset.status === 'returned' ? 'text-green-600' : asset.status === 'damaged' ? 'text-orange-500' : asset.status === 'missing' ? 'text-red-500' : 'text-gray-400'}`} />
-                <div className="flex-1 min-w-0">
-                  {/* Asset name row */}
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {asset._source === 'manual' ? (
-                      <Input className="h-7 text-sm font-medium w-48" value={asset.name} placeholder="Asset name" onChange={e => { const c=[...assets]; c[i]={...c[i],name:e.target.value}; setAssets(c); }} />
-                    ) : (
-                      <span className="font-medium text-sm">{asset.name}</span>
-                    )}
-                    {asset.serial_no && <span className="text-xs text-gray-500 bg-white border rounded px-1.5 py-0.5">S/N: {asset.serial_no}</span>}
-                    {asset._source === 'asset_tracking' && <span className="text-xs bg-blue-100 text-blue-700 rounded px-1.5 py-0.5">Tracked</span>}
-                    {asset.issued_date && <span className="text-xs text-gray-400">Issued: {asset.issued_date}</span>}
-                  </div>
-                  {/* Status row */}
-                  <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                    <Badge className={asset.status === 'returned' ? 'bg-green-100 text-green-700' : asset.status === 'damaged' ? 'bg-orange-100 text-orange-700' : asset.status === 'missing' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}>
-                      {asset.status === 'returned' ? 'Returned' : asset.status === 'damaged' ? 'Returned (Damaged)' : asset.status === 'missing' ? 'Missing' : 'Pending Return'}
-                    </Badge>
-                    {asset.returned_date && <span className="text-xs text-gray-500">on {asset.returned_date}</span>}
-                    {asset.returned_by && <span className="text-xs text-gray-500">by {asset.returned_by}</span>}
-                    {asset.notes && <span className="text-xs text-gray-500 italic">{asset.notes}</span>}
-                  </div>
-                </div>
-                {/* Actions */}
-                <div className="flex gap-1.5 flex-shrink-0">
-                  {canManageAssets && asset.status === 'pending' && (
-                    <Button size="sm" className="h-7 text-xs bg-green-600 hover:bg-green-600 hover:brightness-95" onClick={() => { setConfirmDialog({ asset, index: i }); setConfirmCondition('good'); setConfirmNotes(''); }}>
-                      <CheckCircle2 className="w-3 h-3 mr-1" />Confirm Return
-                    </Button>
-                  )}
-                  {canManageAssets && asset.status === 'pending' && (
-                    <Button size="sm" variant="outline" className="h-7 text-xs border-red-300 text-red-600" onClick={() => { setConfirmDialog({ asset, index: i }); setConfirmCondition('missing'); setConfirmNotes(''); }}>
-                      <AlertCircle className="w-3 h-3 mr-1" />Mark Missing
-                    </Button>
-                  )}
-                  {canManageAssets && asset.status !== 'pending' && (
-                    <Button size="sm" variant="ghost" className="h-7 text-xs text-gray-400" onClick={() => { const c=[...assets]; c[i]={...c[i],status:'pending',returned_date:'',returned_by:'',condition:'',notes:''}; setAssets(c); }}>
-                      <RotateCcw className="w-3 h-3" />
-                    </Button>
-                  )}
-                  {canManageAssets && asset._source === 'manual' && (
-                    <Button size="sm" variant="ghost" className="h-7 text-xs text-red-400" onClick={() => setAssets(p => p.filter((_, j) => j !== i))}><Trash2 className="w-3 h-3" /></Button>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-gray-500">{returnedCount}/{assets.length} accounted for</span>
-        {canManageAssets && <Button onClick={onSave} disabled={saving}><Save className="w-4 h-4 mr-2" />Save Asset Status</Button>}
-      </div>
-
-      {/* Confirm return dialog */}
-      {confirmDialog && (
-        <Dialog open onOpenChange={() => setConfirmDialog(null)}>
-          <DialogContent className="max-w-sm">
-            <DialogHeader><DialogTitle className="text-sm">Confirm Asset Return — {confirmDialog.asset.name}</DialogTitle></DialogHeader>
-            <div className="space-y-3 pt-1">
-              <div>
-                <Label className="text-xs">Condition on Return</Label>
-                <Select value={confirmCondition} onValueChange={setConfirmCondition}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="good">Good — No damage</SelectItem>
-                    <SelectItem value="damaged">Damaged — Visible wear / issues</SelectItem>
-                    <SelectItem value="missing">Not returned / Missing</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label className="text-xs">Notes (optional)</Label>
-                <Input value={confirmNotes} onChange={e => setConfirmNotes(e.target.value)} placeholder="e.g. screen scratch, missing charger..." />
-              </div>
-              <div className="flex gap-2 pt-1">
-                <Button variant="outline" className="flex-1" onClick={() => setConfirmDialog(null)}>Cancel</Button>
-                <Button className="flex-1 bg-green-600 hover:bg-green-600 hover:brightness-95" onClick={async () => {
-                  await onConfirmReturn(confirmDialog.asset, confirmCondition, confirmNotes);
-                  setConfirmDialog(null);
-                }}>
-                  <CheckCircle2 className="w-4 h-4 mr-1" />Confirm
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
       )}
     </div>
   );

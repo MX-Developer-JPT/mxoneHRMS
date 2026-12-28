@@ -44,7 +44,7 @@ export default function AssetLettersHistory({ open, onClose, letters, loading, o
             {rows.map(l => {
               const st = letterState(l);
               return (
-                <div key={l.id} className={`border rounded-lg p-3 text-sm ${l.status === 'superseded' ? 'bg-muted/30' : ''}`}>
+                <div key={l.id} className={`border rounded-lg p-3 text-sm ${['superseded', 'cancelled'].includes(l.status) ? 'bg-muted/30' : ''}`}>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-xs font-semibold">{l.ref_no}</span>
                     <Badge className={`${LETTER_STATUS[st].cls} text-[10px]`}>{LETTER_STATUS[st].label}</Badge>

@@ -581,7 +581,7 @@ export default function AssetTracking() {
     if (!list.length) { toast.error('No assets assigned to this employee'); return; }
     const want = [...preselect].sort().join('|');
     // The exact same set of assets already has an up-to-date letter on record: open that one instead of numbering a duplicate.
-    const existing = letters.find(l => l.user_id === userId && l.status !== 'superseded' && !l.outdated && [...(l.asset_ids || [])].sort().join('|') === want);
+    const existing = letters.find(l => l.user_id === userId && !['superseded', 'cancelled'].includes(l.status) && !l.outdated && [...(l.asset_ids || [])].sort().join('|') === want);
     setLetterDlg({ employee: { user_id: userId, display_name: emp.display_name, employee_code: emp.employee_code }, assets: list, preselect, letter: existing || null });
   };
 

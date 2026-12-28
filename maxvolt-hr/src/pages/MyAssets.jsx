@@ -38,7 +38,7 @@ export default function MyAssets() {
 
   const [myLetters, setMyLetters] = useState([]);
   const [openLetter, setOpenLetter] = useState(null);
-  useEffect(() => { loadData(); al('al_list').then(d => setMyLetters((d.letters || []).filter(l => l.status !== 'superseded'))).catch(() => {}); }, []);
+  useEffect(() => { loadData(); al('al_list').then(d => setMyLetters((d.letters || []).filter(l => !['superseded', 'cancelled'].includes(l.status)))).catch(() => {}); }, []);
 
   const loadData = async () => {
     try {
@@ -287,7 +287,7 @@ export default function MyAssets() {
         )}
       </div>
 
-      {openLetter && <AssetLetterDialog open employee={{ user_id: openLetter.user_id, display_name: openLetter.employee_name }} letter={openLetter} canManage={false} viewerUserId={user?.id} onClose={() => setOpenLetter(null)} onChanged={() => { al('al_list').then(d => setMyLetters((d.letters || []).filter(l => l.status !== 'superseded'))).catch(() => {}); loadData(); }} />}
+      {openLetter && <AssetLetterDialog open employee={{ user_id: openLetter.user_id, display_name: openLetter.employee_name }} letter={openLetter} canManage={false} viewerUserId={user?.id} onClose={() => setOpenLetter(null)} onChanged={() => { al('al_list').then(d => setMyLetters((d.letters || []).filter(l => !['superseded', 'cancelled'].includes(l.status)))).catch(() => {}); loadData(); }} />}
 
       <AssetCheckoutDialog
         open={showCheckout}

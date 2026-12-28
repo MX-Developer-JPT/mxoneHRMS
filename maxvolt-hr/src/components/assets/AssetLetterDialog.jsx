@@ -51,7 +51,7 @@ export default function AssetLetterDialog({ open, onClose, employee, assets = []
   }, [open, openLetter?.id]);
 
   const doc = useMemo(() => (letter?.model ? assetLetterDocument(letter.model, mode === 'with', { signature: letter.signature, stamp: letter.company_stamp }) : ''), [letter, mode]);
-  const canSign = !!letter && !!viewerUserId && letter.user_id === viewerUserId && !letter.signed && letter.status !== 'superseded';
+  const canSign = !!letter && !!viewerUserId && letter.user_id === viewerUserId && !letter.signed && !['superseded', 'cancelled'].includes(letter.status);
 
   const sign = async () => {
     if (sigRef.current?.isEmpty?.()) { toast.error('Please draw your signature'); return; }
@@ -147,6 +147,7 @@ export default function AssetLetterDialog({ open, onClose, employee, assets = []
               </div>
             )}
             {letter.status === 'superseded' && <p className="text-sm bg-gray-100 border rounded-md p-2.5 text-gray-700">This letter has been replaced by a revised letter. It is kept here as a historical record.</p>}
+            {letter.status === 'cancelled' && <p className="text-sm bg-red-50 border border-red-200 rounded-md p-2.5 text-red-700">This letter was cancelled. It is kept here as a historical record.</p>}
 
             <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex rounded-md border overflow-hidden text-xs" role="group" aria-label="Preview mode">
@@ -158,7 +159,7 @@ export default function AssetLetterDialog({ open, onClose, employee, assets = []
               <Button size="sm" variant="outline" onClick={download} disabled={busy === 'pdf'}>
                 {busy === 'pdf' ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Download className="w-4 h-4 mr-1.5" />} Download PDF ({mode === 'with' ? 'with' : 'without'} letterhead)
               </Button>
-              {canManage && letter.status !== 'superseded' && (
+              {canManage && !['superseded', 'cancelled'].includes(letter.status) && (
                 <Button size="sm" variant={letter.outdated ? 'default' : 'ghost'} onClick={() => generate(letter.id)} disabled={busy === 'gen'} className="ml-auto">
                   {busy === 'gen' ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-1.5" />} Generate revised letter
                 </Button>

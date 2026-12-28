@@ -205,18 +205,16 @@ async function filterMrfRows(data, cu, type) {
 }
 
 // Exit cases: HR / admin / management see everything. The employee sees their own case (without HR's private notes and interview).
-// A reporting manager sees the cases of their reports, and a department's clearance owner sees the cases that need their clearance —
-// but neither sees the settlement amounts, the exit interview or HR notes.
+// A reporting manager or department head sees the cases of their people (clearance owners work from ex_my_clearances instead),
+// but does not see the settlement amounts, the exit interview or HR notes.
 async function filterExitRows(data, cu) {
   const role = await getEffectiveRole(cu);
   if (PRIVILEGED_ROLES.has(role)) return data;
   const reports = await getDirectReportUserIds(cu.id);
-  let owner = false;
-  try { owner = (await all("SELECT data FROM entities WHERE type='ExitClearanceConfig'")).some(r => (JSON.parse(r.data).owner_user_ids || []).includes(cu.id)); } catch { /* none */ }
   const out = [];
   for (const d of data) {
     if (d.user_id === cu.id) { const { hr_exit_interview, hr_notes, ...mine } = d; out.push(mine); continue; }
-    if (reports.has(d.user_id) || d.manager_id === cu.id || d.hod_id === cu.id || owner) { const { fnf_data, fnf_settlement, exit_interview, hr_exit_interview, hr_notes, declaration_signature_data_url, ...rest } = d; out.push(rest); }
+    if (reports.has(d.user_id) || d.manager_id === cu.id || d.hod_id === cu.id) { const { fnf_data, fnf_settlement, exit_interview, hr_exit_interview, hr_notes, declaration_signature_data_url, ...rest } = d; out.push(rest); }
   }
   return out;
 }

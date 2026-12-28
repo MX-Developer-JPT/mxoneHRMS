@@ -5,7 +5,7 @@ import { Loader2, Save, Plus, Trash2, Users, X } from 'lucide-react';
 
 const WORKFLOW_TOGGLES = [
   { key: 'require_employee_declaration', label: 'Require Employee Declaration', desc: 'Employee must digitally sign a declaration after departmental clearances are done, before HR final approval.' },
-  { key: 'require_asset_verification', label: 'Require Asset Verification', desc: 'IT clearance stays blocked until every allocated asset is marked returned.' },
+  { key: 'require_asset_verification', label: 'Require Asset Verification', desc: 'Admin clearance stays blocked until every asset in the register is marked returned or missing.' },
   { key: 'require_kra_handover', label: 'Require KRA/Responsibility Handover', desc: 'Employee is not considered fully cleared until mandatory KRA handovers are completed.' },
 ];
 
@@ -24,7 +24,7 @@ function OwnerPicker({ users, value, onChange }) {
             <button type="button" aria-label="Remove" onClick={() => onChange(value.filter(x => x !== id))}><X className="w-3 h-3" /></button>
           </span>
         ))}
-        {!value.length && <span className="text-xs text-muted-foreground italic">Nobody chosen: only HR and admin can give this clearance.</span>}
+        {!value.length && <span className="text-xs text-muted-foreground italic">Nobody added here.</span>}
       </div>
       <input className="w-full text-sm border rounded px-2 py-1 bg-background" placeholder="Search by name, employee code or department to add..." value={q} onChange={e => setQ(e.target.value)} />
       {matches.length > 0 && (
@@ -116,7 +116,7 @@ export default function ExitClearanceConfigTab() {
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">
-        Assign who approves each department's exit clearance, its checklist items, and its SLA (days). Until owners are assigned here, HR/admin can act on any department as a fallback — nothing is blocked in the meantime.
+        Admin/Facilities is cleared by everyone with the front desk admin role, and IT by everyone in the IT department; people added below for those two are extra. Choose the owners of the other departments here. A department with no owner is cleared by HR — nothing is blocked in the meantime.
         The "Working Department" clearance is always the employee's own reporting manager and doesn't need configuring here.
         Adding or removing a department only affects resignations submitted afterward — it never changes the checklist of a case already in progress.
       </p>
@@ -164,6 +164,8 @@ export default function ExitClearanceConfigTab() {
 
             <div>
               <p className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1"><Users className="w-3.5 h-3.5" /> Clearance Owners</p>
+              {(cfg.dept_key === 'admin' || /^(admin|facilit)/i.test(cfg.label)) && <p className="text-xs text-green-700 mb-1.5">Automatic: everyone with the front desk admin role.</p>}
+              {(cfg.dept_key === 'it' || /\bit\b|information technology/i.test(cfg.label)) && <p className="text-xs text-green-700 mb-1.5">Automatic: everyone in the IT department.</p>}
               <OwnerPicker users={users} value={cfg.owner_user_ids || []} onChange={(ids) => update(cfg.dept_key, { owner_user_ids: ids })} />
             </div>
 

@@ -37,7 +37,7 @@ export default function AssetHistoryDialog({ asset, holderName, maintenance, let
             {mine.map((l) => (
               <div key={l.id} className="text-xs border rounded-md p-2 mb-1">
                 <span className="font-mono">{l.ref_no}</span> · {l.employee_name} · {fmtDate(l.issue_date)}{' '}
-                <Badge variant="outline" className="text-[10px]">{l.status === 'superseded' ? 'Superseded' : l.acknowledged_at ? 'Acknowledged' : 'Awaiting signature'}</Badge>
+                <Badge variant="outline" className="text-[10px]">{l.status === 'cancelled' ? 'Cancelled' : l.status === 'superseded' ? 'Superseded' : l.acknowledged_at ? 'Acknowledged' : 'Awaiting signature'}</Badge>
               </div>
             ))}
           </div>

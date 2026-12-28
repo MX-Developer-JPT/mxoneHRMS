@@ -120,7 +120,7 @@ export async function openProbationExit(userId, actor, note, lwd) {
     id, user_id: userId, exit_type: 'termination', reason_category: 'probation_not_confirmed', resignation_date: istTodayStr(), last_working_date: lastDay, proposed_last_day: lastDay,
     hr_notes: note || 'Probation not confirmed', status: 'in_notice', initiated_by_hr: true, hr_actioned_by: actor?.id || null, hr_actioned_at: now, notice_period_days: PROBATION_NOTICE_DAYS,
     approval_stages: [{ stage: 'manager', status: 'approved', actor_name: 'Probation review', timestamp: now }, { stage: 'hr', status: 'approved', actor_id: actor?.id || null, actor_name: actor?.full_name || 'Management', timestamp: now }],
-    clearance_checklist: await makeDefaultClearanceChecklist(), assets: DEFAULT_EXIT_ASSETS.map((a, i) => ({ ...a, id: `asset_${i}` })), kt_items: [], exit_interview: null, hr_exit_interview: null,
+    clearance_checklist: await makeDefaultClearanceChecklist(), assets: [], kt_items: [], exit_interview: null, hr_exit_interview: null,
     exit_interview_completed: false, hr_interview_completed: false, fnf_data: null, fnf_calculated: false, no_dues_generated: false,
     access_deactivated: false, relieving_letter_generated: false, experience_letter_generated: false,
     audit_log: [{ actor_id: actor?.id || null, actor_name: actor?.full_name || 'Management', action: 'Exit opened — probation not confirmed', comment: note || '', timestamp: now }],
@@ -1554,7 +1554,7 @@ async function exSettleLoans(exit, now) {
 }
 // Nobody decides, clears, settles or closes their own exit, whatever their role.
 const EX_NOT_ON_OWN_CASE = new Set(['actionExitApproval', 'ex_decide_withdrawal', 'ex_update_lwd', 'ex_buyout_decision', 'ex_start_clearance', 'ex_skip_interview', 'ex_retention_log', 'ex_cancel_retained',
-  'ex_kt_assign', 'ex_kt_remove', 'ex_kt_verify', 'ex_access_update', 'ex_fnf_meta', 'ex_fnf_send_back', 'updateExitAssets', 'updateExitClearance', 'generateNoDuesCertificate',
+  'ex_kt_assign', 'ex_kt_remove', 'ex_kt_verify', 'ex_access_update', 'ex_fnf_meta', 'ex_fnf_send_back', 'ex_return_asset', 'updateExitClearance', 'generateNoDuesCertificate',
   'saveExitFnF', 'verifyExitFnF', 'approveExitFnF', 'processExitFnFFinance', 'processFnFSettlement', 'closeExitCase']);
 async function exOwnCaseProblem(name, p, cu) {
   if (!cu) return '';
@@ -1577,10 +1577,6 @@ async function exSetEmployeeExitDate(userId, ymd) {
 
 // Default asset-return checklist — matches the reference docx's Assets
 // Returned table exactly.
-const DEFAULT_EXIT_ASSETS = [
-  'Laptop/Computer', 'ID Card/Access Card', 'Phone/Tablet', 'Other Equipment/Assets', 'SIM', 'Data/Documents',
-].map(name => ({ name, serial_no: '', condition: '', status: 'pending', returned_date: '', returned_by: '', notes: '' }));
-
 // Snapshots the CURRENTLY configured department list into a fresh checklist
 // — each entry carries its own label/mandatory flag, so a department added
 // or removed later never retroactively changes what an already-in-progress
@@ -1620,14 +1616,15 @@ async function exNotifyClearance(ex) {
   try {
     const emp = (await exLoadEmployee(ex.user_id)) || {};
     const per = new Map();
+    const { ownerDirectory, ownersOf } = await import('./exitClearance.js');
+    const dir = await ownerDirectory();
     for (const [key, d] of Object.entries(ex.clearance_checklist || {})) {
-      const owners = key === 'working_department' ? [emp.reporting_manager_id] : (await getExitClearanceConfig(key))?.owner_user_ids || [];
-      for (const id of owners) if (id && id !== ex.user_id) per.set(id, [...(per.get(id) || []), d.label || key]);
+      for (const id of ownersOf(dir, key, d.label, { userId: ex.user_id, managerId: emp.reporting_manager_id })) per.set(id, [...(per.get(id) || []), d.label || key]);
     }
     const name = ex.employee_snapshot?.name || emp.display_name || 'An employee';
     for (const [id, labels] of per) {
-      await notify(id, { title: 'Exit clearance needed', message: `${name}: ${labels.join(', ')}`, type: 'warning', link: '/ExitManagement' });
-      await exMail(await exLoginEmail(id), `Exit clearance needed: ${name}`, exMailBody('Please give your exit clearance', [exDetails(ex), `<b>Your clearance:</b> ${exEsc(labels.join(', '))}`]), 'exit-clearance');
+      await notify(id, { title: 'Exit clearance needed', message: `${name}: ${labels.join(', ')}`, type: 'warning', link: '/ExitManagement?tab=my' });
+      await exMail(await exLoginEmail(id), `Exit clearance needed: ${name}`, exMailBody('Please give your exit clearance', [exDetails(ex), `<b>Your clearance:</b> ${exEsc(labels.join(', '))}`], '/ExitManagement?tab=my'), 'exit-clearance');
     }
   } catch (e) { console.warn('[exit] clearance owners not told:', e.message); }
 }
@@ -1686,7 +1683,8 @@ async function canActOnExitClearance(cu, deptKey, employee) {
   if (await hasRole(cu, MGR_ROLES)) return true;
   if (deptKey === 'working_department') return employee?.reporting_manager_id === cu.id;
   const cfg = await getExitClearanceConfig(deptKey);
-  return !!cfg?.owner_user_ids?.includes(cu.id);
+  const { ownerDirectory, ownersOf } = await import('./exitClearance.js');
+  return ownersOf(await ownerDirectory(), deptKey, cfg?.label || (await getClearanceDepts()).find((d) => d.key === deptKey)?.label, { userId: employee?.user_id, managerId: employee?.reporting_manager_id }).includes(cu.id);
 }
 
 const _exitOrdinalDate = (d) => {
@@ -1713,7 +1711,7 @@ async function buildNoDuesCertificatePdf({ empName, employeeCode, department, de
   const deptRows = Object.entries(clearanceChecklist || {}).map(([key, c]) => {
     return `<tr><td style="padding:6px 8px;border:1px solid #d1d5db;">${c.label || key}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${DEPT_STATUS_LABELS[c.status] || 'Pending'}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${c.authorized_by_name || '—'}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${c.cleared_at ? fmtDate(c.cleared_at.slice(0,10)) : '—'}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${c.remarks || '—'}</td></tr>`;
   }).join('');
-  const assetRows = (assets || []).map(a => `<tr><td style="padding:6px 8px;border:1px solid #d1d5db;">${a.name}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${a.serial_no || '—'}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${a.condition || '—'}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${a.status === 'returned' ? 'Returned' : a.status}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${a.returned_date ? fmtDate(a.returned_date) : '—'}</td></tr>`).join('');
+  const assetRows = (assets || []).filter(a => a.status !== 'pending').map(a => `<tr><td style="padding:6px 8px;border:1px solid #d1d5db;">${a.name}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${a.serial_no || '—'}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${a.condition || '—'}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${a.status === 'returned' ? 'Returned' : a.status}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${a.returned_date ? fmtDate(a.returned_date) : '—'}</td></tr>`).join('');
   const kraRows = (kraItems || []).map(k => ({ ...k, task: k.task || k.title, assignee: k.assignee || k.recipient_name, authorized_signatory_name: k.authorized_signatory_name || k.verified_by })).filter(k => k.task).map(k => `<tr><td style="padding:6px 8px;border:1px solid #d1d5db;">${k.task}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${k.assignee || '—'}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${k.authorized_signatory_name || '—'}</td><td style="padding:6px 8px;border:1px solid #d1d5db;">${k.due_date ? fmtDate(k.due_date) : '—'}</td></tr>`).join('');
 
   const html = `
@@ -2664,6 +2662,10 @@ router.post('/:name', (req, res, next) => withTestScope(next), async (req, res) 
   if (name.startsWith('mrf_')) {
     const { handleMrf } = await import('./mrf.js');
     return await handleMrf(name, p, cu, res);
+  }
+  if (name === 'ex_my_clearances' || name === 'ex_return_asset') {
+    const { handleExitClearance } = await import('./exitClearance.js');
+    return await handleExitClearance(name, p, cu, res);
   }
   // Asset handover letters & asset specifications (routes/assetLetters.js) — every al_* function
   if (name.startsWith('al_')) {
@@ -16484,7 +16486,7 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
       if (ex.status !== 'in_notice') return res.json({ success: false, error: `Clearance can start only from notice (case is at ${ex.status})` });
       if (ex.withdrawal_request?.status === 'pending') return res.json({ success: false, error: 'Decide the pending withdrawal request first' });
       const exNow = new Date().toISOString();
-      const exUpd = { ...ex, status: 'clearance_pending', assets: Array.isArray(ex.assets) && ex.assets.length ? ex.assets : DEFAULT_EXIT_ASSETS.map((a, i) => ({ ...a, id: `asset_${i}` })), audit_log: [...(ex.audit_log || []), { actor_id: cu.id, actor_name: cu.full_name, action: 'Clearance initiated', comment: '', timestamp: exNow }] };
+      const exUpd = { ...ex, status: 'clearance_pending', assets: Array.isArray(ex.assets) && ex.assets.length ? ex.assets : [], audit_log: [...(ex.audit_log || []), { actor_id: cu.id, actor_name: cu.full_name, action: 'Clearance initiated', comment: '', timestamp: exNow }] };
       await run("UPDATE entities SET data=$1,status='clearance_pending',updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify(exUpd), exRow.id]);
       await runNotifyExitStatusChange('clearance_started', ex.user_id, '', null);
       return res.json({ success: true });
@@ -16856,7 +16858,7 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
           { stage: 'hr', status: 'approved', actor_id: cu.id, actor_name: cu.full_name, timestamp: ieNow },
         ],
         clearance_checklist: await makeDefaultClearanceChecklist(),
-        assets: DEFAULT_EXIT_ASSETS.map((a, i) => ({ ...a, id: `asset_${i}` })),
+        assets: [],
         kt_items: [], exit_interview: null, hr_exit_interview: null,
         exit_interview_completed: false, hr_interview_completed: false,
         fnf_data: null, fnf_calculated: false, no_dues_generated: false,
@@ -16938,7 +16940,7 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
           last_working_date: aeaFinalLwd, notice_shortfall_days: aeaRec.shortfall, notice_waived_days: aeaRec.waived,
           // Clearance is built the moment the case reaches notice — never at submission, and only after every approval stage.
           clearance_checklist: await makeDefaultClearanceChecklist(),
-          assets: Array.isArray(aeaExit.assets) && aeaExit.assets.length ? aeaExit.assets : DEFAULT_EXIT_ASSETS.map((a, i) => ({ ...a, id: `asset_${i}` })),
+          assets: Array.isArray(aeaExit.assets) && aeaExit.assets.length ? aeaExit.assets : [],
           access_checklist: buildAccessChecklist((await getExitPolicyConfig()).access_items, aeaFinalLwd),
         };
       }
@@ -16965,28 +16967,6 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
       if (aeaNotifyAction) await runNotifyExitStatusChange(aeaNotifyAction, aeaExit.user_id, aeaName);
       if (aeaAction === 'rejected' || aeaFinalize) exMailDecision(aeaUpd, aeaFinalize, cu.full_name, aeaCommentTxt).catch(e => console.warn('[exit] decision mail:', e.message));
       return res.json({ success: true, status: aeaNewStatus, next_stage: aeaNext?.stage || '', warnings: aeaWarnings, shortfall_days: aeaRec.shortfall, recoverable_days: aeaRec.recoverable });
-    }
-
-    case 'updateExitAssets': {
-      // Server-enforced counterpart to the Asset Return tab's save/confirm
-      // actions — HR/admin/management or the IT department's configured
-      // clearance owner (the population that can act on IT clearance) may
-      // update an exit case's asset-return table. Everyone else who was
-      // previously allowed to see this record (working-dept manager, other
-      // dept owners) cannot, since asset return is IT's checklist item.
-      if (!cu) return res.status(401).json({ error: 'Unauthorized' });
-      const { exit_id: ueaExitId, assets: ueaAssets } = p;
-      if (!ueaExitId || !Array.isArray(ueaAssets)) return res.json({ success: false, error: 'exit_id and assets array required' });
-      const ueaRow = await one("SELECT id,data FROM entities WHERE type='Exit' AND id=$1", [ueaExitId]);
-      if (!ueaRow) return res.json({ success: false, error: 'Exit case not found' });
-      const ueaExit = JSON.parse(ueaRow.data);
-      const ueaEmpRow = await one("SELECT data FROM entities WHERE type='Employee' AND user_id=$1", [ueaExit.user_id]);
-      const ueaEmp = ueaEmpRow ? JSON.parse(ueaEmpRow.data) : {};
-      if (!(await canActOnExitClearance(cu, 'it', ueaEmp))) return res.status(403).json({ error: 'Not authorized to manage asset return' });
-      const ueaNow = new Date().toISOString();
-      const ueaUpd = { ...ueaExit, assets: ueaAssets, audit_log: [...(ueaExit.audit_log || []), { actor_id: cu.id, actor_name: cu.full_name, action: 'Assets updated', comment: '', timestamp: ueaNow }] };
-      await run("UPDATE entities SET data=$1,updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify(ueaUpd), ueaRow.id]);
-      return res.json({ success: true });
     }
 
     case 'updateExitClearance': {
@@ -17021,11 +17001,11 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
         const uecKtOpen = (uecExit.kt_items || []).filter(i => i.v === 2 && i.status !== 'verified');
         if (uecKtOpen.length) return res.json({ success: false, error: `Knowledge transfer must be verified first (${uecKtOpen.length} item(s) pending)` });
       }
-      if (uecDept === 'it' && uecStatus === 'cleared' && (await getExitWorkflowConfig()).require_asset_verification) {
-        const uecAssets = Array.isArray(uecExit.assets) ? uecExit.assets : [];
-        if (uecAssets.some(a => a.status === 'pending')) {
-          return res.json({ success: false, error: 'All assets must be marked returned (Asset Return tab) before IT clearance can be approved' });
-        }
+      const { deptKind, assetsHeld, cancelAssetLetters } = await import('./exitClearance.js');
+      const uecKind = deptKind(uecDept, uecExit.clearance_checklist[uecDept]?.label);
+      if (uecKind === 'admin' && uecStatus === 'cleared' && (await getExitWorkflowConfig()).require_asset_verification) {
+        const uecHeld = await assetsHeld(uecExit.user_id);
+        if (uecHeld.length) return res.json({ success: false, error: `${uecHeld.length} asset(s) are still with the employee: ${uecHeld.map(a => a.asset_name || a.asset_id).join(', ')}. Mark each one returned or missing first.` });
       }
       const uecNow = new Date().toISOString();
 
@@ -17035,9 +17015,10 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
       // what's outstanding and logs the ask.
       if (uecStatus === 'action_requested') {
         if (!uecRemarks) return res.json({ success: false, error: 'Please specify what action is being requested' });
-        const uecReqUpd = { ...uecExit, audit_log: [...(uecExit.audit_log || []), { actor_id: cu.id, actor_name: cu.full_name, action: `${uecDept} clearance: action requested`, comment: uecRemarks, timestamp: uecNow }] };
+        const uecReqUpd = { ...uecExit, clearance_checklist: { ...uecExit.clearance_checklist, [uecDept]: { ...uecExit.clearance_checklist[uecDept], remarks: uecRemarks } }, audit_log: [...(uecExit.audit_log || []), { actor_id: cu.id, actor_name: cu.full_name, action: `${uecDept} clearance: action requested`, comment: uecRemarks, timestamp: uecNow }] };
         await run("UPDATE entities SET data=$1,updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify(uecReqUpd), uecRow.id]);
-        await notify(uecExit.user_id, { title: 'Action Required for Your Exit Clearance', message: `${uecExit.clearance_checklist[uecDept]?.label || uecDept}: ${uecRemarks}`, type: 'warning', link: '/my-exit' }).catch(() => {});
+        await notify(uecExit.user_id, { title: 'Action Required for Your Exit Clearance', message: `${uecExit.clearance_checklist[uecDept]?.label || uecDept}: ${uecRemarks}`, type: 'warning', link: '/MyExit' }).catch(() => {});
+        await exMail(await exLoginEmail(uecExit.user_id), `Pending for your exit clearance: ${uecExit.clearance_checklist[uecDept]?.label || uecDept}`, exMailBody('Something is pending for your clearance', [`<b>${exEsc(uecExit.clearance_checklist[uecDept]?.label || uecDept)}:</b> ${exEsc(uecRemarks)}`], '/MyExit'), 'exit-clearance');
         return res.json({ success: true, status: uecExit.status, all_cleared: false });
       }
 
@@ -17055,6 +17036,7 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
         : (['in_notice', 'clearance_pending', 'clearance_done'].includes(uecExit.status) ? 'clearance_pending' : uecExit.status);
       const uecUpd = { ...uecExit, clearance_checklist: uecChecklist, status: uecNewCaseStatus, audit_log: [...(uecExit.audit_log || []), { actor_id: cu.id, actor_name: cu.full_name, action: `${uecDept} clearance: ${uecStatus}`, comment: uecRemarks || '', timestamp: uecNow }] };
       await run("UPDATE entities SET data=$1,status=$2,updated_at=NOW()::TEXT WHERE id=$3", [JSON.stringify(uecUpd), uecNewCaseStatus, uecRow.id]);
+      if (uecKind === 'admin' && uecStatus === 'cleared') await cancelAssetLetters(uecExit.user_id, cu.id, cu.full_name, 'Admin clearance given at exit');
       if (uecAllCleared) {
         const uecUserRow = await one('SELECT full_name FROM users WHERE id=$1', [uecExit.user_id]);
         await runNotifyExitStatusChange('clearance_done', uecExit.user_id, uecUserRow?.full_name || uecEmp.display_name || '');
@@ -17245,6 +17227,7 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
       if (cecEmpRow) await run("UPDATE entities SET data=jsonb_set(jsonb_set(data::jsonb,'{status}',$3::jsonb),'{exit_date}',$1::jsonb)::text,status=$4,updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify(cecExit.last_working_date || null), cecEmpRow.id, JSON.stringify(leftStatusFor(cecExit.exit_type)), leftStatusFor(cecExit.exit_type)]);
       cacheInvalidate('Employee');
       await exSettleLoans({ ...cecExit, id: cecRow.id }, cecNow).catch(e => console.error('[closeExitCase] loan update failed:', e.message));
+      await (await import('./exitClearance.js')).cancelAssetLetters(cecExit.user_id, cu.id, cu.full_name, 'Exit completed').catch(e => console.error('[closeExitCase] letters not cancelled:', e.message));
       await disableIfDue(cecExit.user_id).catch(e => console.error('[closeExitCase] account disable failed:', e.message));
       await notify(cecExit.user_id, { title: 'Exit Process Completed', message: 'Your exit process has been completed. HR will email your relieving and experience letters.', type: 'success', link: '/my-exit' });
       for (const hr of await all("SELECT id FROM users WHERE role IN ('hr','admin') AND disabled_at IS NULL")) await notify(hr.id, { title: 'Email the exit letters', message: `${cecExit.employee_snapshot?.name || 'The employee'}'s exit is closed and their sign-in is disabled. Email the relieving and experience letters from the Documents tab of the case.`, type: 'info', link: '/ExitManagement' });
@@ -17328,9 +17311,8 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
       for (const [deptKey, c] of Object.entries(secExit.clearance_checklist || {})) {
         if (['cleared', 'not_applicable'].includes(c?.status)) continue;
         const deptLabel = c.label || deptKey;
-        let ownerIds = [];
-        if (deptKey === 'working_department') { if (secEmp.reporting_manager_id) ownerIds = [secEmp.reporting_manager_id]; }
-        else { const cfg = await getExitClearanceConfig(deptKey); ownerIds = cfg?.owner_user_ids || []; }
+        const { ownerDirectory, ownersOf } = await import('./exitClearance.js');
+        const ownerIds = ownersOf(await ownerDirectory(), deptKey, deptLabel, { userId: secExit.user_id, managerId: secEmp.reporting_manager_id });
         for (const oid of ownerIds) {
           const oUser = await one('SELECT full_name, email FROM users WHERE id=$1', [oid]);
           await notify(oid, { title: `Exit Clearance Pending — ${secEmpName}`, message: `${secEmpName}'s ${deptLabel} clearance is still pending.`, type: 'warning', link: '/exit-management' });
@@ -17363,11 +17345,9 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
       // Clearance Owners) learns which department(s) they can act on, so
       // the frontend can show them the right exit cases and controls.
       if (!cu) return res.status(401).json({ error: 'Unauthorized' });
-      const gmecrRows = await all("SELECT data FROM entities WHERE type='ExitClearanceConfig'");
-      const gmecrDepts = gmecrRows
-        .map(r => JSON.parse(r.data))
-        .filter(c => (c.owner_user_ids || []).includes(cu.id))
-        .map(c => c.dept_key);
+      const { ownerDirectory, ownersOf } = await import('./exitClearance.js');
+      const gmecrDir = await ownerDirectory();
+      const gmecrDepts = (await getClearanceDepts()).filter(d => d.key !== 'working_department' && ownersOf(gmecrDir, d.key, d.label, { userId: gmecrDir.test.has(cu.id) ? [...gmecrDir.test].find(id => id !== cu.id) : '' }).includes(cu.id)).map(d => d.key);
       const gmecrCase = await one(`SELECT 1 AS n FROM entities x WHERE x.type='Exit' AND x.status NOT IN ('completed','withdrawn','cancelled','manager_rejected','hr_rejected') AND (x.data::jsonb->>'hod_id'=$1
         OR EXISTS (SELECT 1 FROM entities e WHERE e.type='Employee' AND e.user_id=x.user_id AND e.data::jsonb->>'reporting_manager_id'=$1)) LIMIT 1`, [cu.id]);
       return res.json({ success: true, dept_keys: gmecrDepts, has_cases: !!gmecrCase });

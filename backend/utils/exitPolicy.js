@@ -32,8 +32,7 @@ export const EXIT_DEFAULTS = {
   management_designations: '',   // matches if the designation contains any of these words
   retention_enabled: true,
   access_items: [
-    { key: 'email', label: 'Official email deactivation' }, { key: 'maxvolt_one', label: 'MaxVolt One account deactivation' }, { key: 'crm_lms', label: 'CRM / LMS access revocation' },
-    { key: 'erp', label: 'ERP / application access revocation' }, { key: 'vpn_cloud', label: 'VPN / cloud access revocation' }, { key: 'other', label: 'Other company systems' },
+    { key: 'email', label: 'Official email' }, { key: 'maxvolt_one', label: 'MaxVolt One account' }, { key: 'erp', label: 'CRM / ERP and other applications' },
   ],
   doc_templates: {},   // only the templates HR has changed; the rest use the built-in wording
   reasons: [
@@ -410,8 +409,7 @@ export function ktSummary(items = []) {
   return { total, done, pct: total ? Math.round((done / total) * 100) : 0, pending: total - done };
 }
 export const DEFAULT_ACCESS_ITEMS = [
-  { key: 'email', label: 'Official email deactivation' }, { key: 'maxvolt_one', label: 'MaxVolt One account deactivation' }, { key: 'crm_lms', label: 'CRM / LMS access revocation' },
-  { key: 'erp', label: 'ERP / application access revocation' }, { key: 'vpn_cloud', label: 'VPN / cloud access revocation' }, { key: 'other', label: 'Other company systems' },
+  { key: 'email', label: 'Official email' }, { key: 'maxvolt_one', label: 'MaxVolt One account' }, { key: 'erp', label: 'CRM / ERP and other applications' },
 ];
 export function buildAccessChecklist(items = DEFAULT_ACCESS_ITEMS, lwd) {
   return items.map((i) => ({ key: i.key, label: i.label, status: 'pending', scheduled_for: lwd || '', done_at: null, done_by: '', remarks: '' }));

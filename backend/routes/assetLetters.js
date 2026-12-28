@@ -148,7 +148,7 @@ const HANDLERS = {
     if (p.revises_letter_id) { revises = prints.find(l => l.id === p.revises_letter_id); if (!revises) return fail(res, 'The letter to revise was not found.', 404); if (revises.status === 'superseded') return fail(res, 'That letter was already revised — revise the latest one.'); }
     else {
       // The same employee, same assets, nothing changed: reuse the letter that is already on record instead of numbering a duplicate.
-      const same = prints.find(l => l.user_id === userId && l.status !== 'superseded' && l.fingerprint === fingerprint);
+      const same = prints.find(l => l.user_id === userId && !['superseded', 'cancelled'].includes(l.status) && l.fingerprint === fingerprint);
       if (same) return res.json({ success: true, reused: true, letter: await present(same, types) });
     }
     const by = cx.cu.id; const byName = await nameOfUser(by);
@@ -209,6 +209,7 @@ const HANDLERS = {
     const l = await loadLetter(p.id);
     if (!l) return fail(res, 'Letter not found', 404);
     if (l.user_id !== cx.cu.id) return fail(res, 'Only the employee named in this letter can sign it.', 403);
+    if (l.status === 'cancelled') return fail(res, 'This letter was cancelled.');
     if (l.status === 'superseded') return fail(res, 'This letter was replaced by a revised one — please sign the latest letter.');
     if (l.signature) return fail(res, 'You have already signed this letter.');
     if (p.agreed !== true) return fail(res, 'Please confirm that you agree to the terms of the letter.');
@@ -240,7 +241,7 @@ const HANDLERS = {
   // with no letter yet the caller falls back to signing the asset alone.
   async al_sign_asset({ p, cx, res }) {
     const id = String(p.asset_id || '');
-    const open = (await allLetters()).filter(l => l.user_id === cx.cu.id && l.status !== 'superseded' && !l.signature && (l.asset_ids || []).includes(id))
+    const open = (await allLetters()).filter(l => l.user_id === cx.cu.id && !['superseded', 'cancelled'].includes(l.status) && !l.signature && (l.asset_ids || []).includes(id))
       .sort((a, b) => String(b.generated_at).localeCompare(String(a.generated_at)));
     if (!open.length) return res.json({ success: true, signed_letter: false });
     return HANDLERS.al_sign({ p: { ...p, id: open[0].id }, cx, res });
