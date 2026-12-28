@@ -36,6 +36,7 @@ import { buildAppointmentLetterDoc, appointmentContent, appointmentData } from '
 import { CANDIDATE_DOC_TYPES, blankCandidateDocs, deriveDocCollectionStatus, mergeSubmission, submissionMail, docKindFor, docTypesFor } from '../utils/candidateDocs.js';
 import { letterStructure, breakup, annexureRows, comparisonRows, ceilingsFrom } from '../utils/letterSalary.js';
 import { validEmail, hrRecipients } from '../utils/hrMail.js';
+import { withTestScope, setExitTest, inExitTest, isExitTestRequest, testUserIds } from '../utils/exitTest.js';
 import { loadOvertimeContext, decorateOvertime } from '../utils/overtimeData.js';
 import { buildSessions, punchesOnlyAdded, applyDeclaredStatus, applyHalfDayLeaveStatus, computeStatusFromSessions, closeTrailingOpenSession, getHalfDayOverrideHours, getHalfDayHolidayMap, resolveHalfDayHours, isOvernightShift, shiftEndDateTime, EARLY_MORNING_CUTOFF_HOUR } from './attendancelog.js';
 import { cacheInvalidate, getAnnouncementAudienceUserIds } from './entities.js';
@@ -1342,6 +1343,7 @@ async function computeAdoptionData(days) {
 async function notify(userId, { title, message, type = 'info', link = '' }) {
   if (!userId) return;
   try {
+    if (inExitTest() && !(await testUserIds()).has(userId)) return;   // an exit test never notifies a real person
     const nid = uuidv4();
     await run(
       "INSERT INTO notifications(id,user_id,title,message,type,link) VALUES($1,$2,$3,$4,$5,$6)",
@@ -2533,7 +2535,7 @@ function computeRegime(regime, { grossSalary, hraExemption = 0, chapterVIA = 0, 
 }
 
 /* ─────────────────────────────────────────────────────── */
-router.post('/:name', async (req, res) => {
+router.post('/:name', (req, res, next) => withTestScope(next), async (req, res) => {
   const { name } = req.params;
   const p = req.body || {};
   let cu = getUser(req);
@@ -2547,6 +2549,11 @@ router.post('/:name', async (req, res) => {
   try {
   // the token has no name: read it once, so every "who did this" record carries it
   cu = await withName(cu);
+  setExitTest(await isExitTestRequest(p, cu));
+  if (name.startsWith('exit_test_')) {
+    const { handleExitTest } = await import('./exitTest.js');
+    return await handleExitTest(name, p, cu, res, { invalidate: () => ['Employee', 'Exit', 'SalaryStructure', 'User'].forEach((t) => cacheInvalidate(t)) });
+  }
   // Learning & Development module (routes/ld.js) — every ld_* function
   if (name.startsWith('ld_')) {
     const { handleLd } = await import('./ld.js');
@@ -5497,7 +5504,8 @@ router.post('/:name', async (req, res) => {
     case 'processPayroll':
     case 'processAdvancedPayroll': {
       const { month, year } = p;
-      const employees = parseEntities(await all("SELECT data FROM entities WHERE type='Employee' AND status='active'"));
+      const testIds = await testUserIds();   // the exit test logins are never paid
+      const employees = parseEntities(await all("SELECT data FROM entities WHERE type='Employee' AND status='active'")).filter((e) => !testIds.has(e.user_id));
 
       // Date range for the month
       const m_int = parseInt(month), y_int = parseInt(year);

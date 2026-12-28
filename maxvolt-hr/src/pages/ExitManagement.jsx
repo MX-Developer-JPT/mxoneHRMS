@@ -20,6 +20,7 @@ import {
   PieChart as RechartsPie, Pie, Cell, Legend
 } from 'recharts';
 import ExitDetailPanel from '../components/exit/ExitDetailPanel';
+import ExitTestPanel from '../components/exit/ExitTestPanel';
 import ExitInsights from '../components/exit/ExitInsights';
 import ExitConfigPanel from '../components/exit/ExitConfigPanel';
 import FnFCalculator from '../components/exit/FnFCalculator';
@@ -293,7 +294,7 @@ export default function ExitManagement() {
 
         {/* Tabs */}
         <div className="flex gap-1 border-b">
-          {[{ id: 'dashboard', label: 'Dashboard', icon: BarChart3 }, ...(isHRRole() || ['management'].includes(currentUser?.custom_role || currentUser?.role) ? [{ id: 'insights', label: 'Analytics & Register', icon: BarChart3 }] : []), ...(isHRRole() ? [{ id: 'calculator', label: 'F&F Calculator', icon: ClipboardList }, { id: 'settings', label: 'Settings', icon: ClipboardList }] : []), { id: 'cases', label: 'Exit Cases', icon: Users }, { id: 'clearance', label: 'Clearance Dashboard', icon: ClipboardList }].map(tab => {
+          {[{ id: 'dashboard', label: 'Dashboard', icon: BarChart3 }, ...(isHRRole() || ['management'].includes(currentUser?.custom_role || currentUser?.role) ? [{ id: 'insights', label: 'Analytics & Register', icon: BarChart3 }] : []), ...(isHRRole() ? [{ id: 'calculator', label: 'F&F Calculator', icon: ClipboardList }, { id: 'settings', label: 'Settings', icon: ClipboardList }] : []), ...((currentUser?.custom_role || currentUser?.role) === 'admin' ? [{ id: 'test', label: 'Test', icon: ClipboardList }] : []), { id: 'cases', label: 'Exit Cases', icon: Users }, { id: 'clearance', label: 'Clearance Dashboard', icon: ClipboardList }].map(tab => {
             const Icon = tab.icon;
             return (
               <button key={tab.id} onClick={() => setActiveTab(tab.id)}
@@ -437,6 +438,7 @@ export default function ExitManagement() {
 
         {/* ══ CLEARANCE DASHBOARD TAB ══ */}
         {activeTab === 'calculator' && isHRRole() && <FnFCalculator employees={allEmployees} />}
+        {activeTab === 'test' && (currentUser?.custom_role || currentUser?.role) === 'admin' && <ExitTestPanel />}
 
         {activeTab === 'settings' && <ExitConfigPanel />}
 

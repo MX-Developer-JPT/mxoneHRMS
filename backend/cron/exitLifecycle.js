@@ -7,13 +7,17 @@
 import { all, run } from '../db.js';
 import { istToday, addDaysYmd, diffDaysYmd, mergeCfg, currentStageOf } from '../utils/exitPolicy.js';
 import { v4 as uuidv4 } from 'uuid';
+import { withTestScope, setExitTest, inExitTest, testUserIds } from '../utils/exitTest.js';
 
 async function notifyDb(userId, { title, message, type = 'warning', link = '/exit-management' }) {
-  if (!userId) return;
+  if (!userId || (inExitTest() && !(await testUserIds()).has(userId))) return;
   try { await run('INSERT INTO notifications(id,user_id,title,message,type,link) VALUES($1,$2,$3,$4,$5,$6)', [uuidv4(), userId, title, message, type, link]); } catch { /* best effort */ }
 }
 
-export async function runExitLifecycle() {
+export const runExitLifecycle = () => withTestScope(watch);
+
+async function watch() {
+  const testIds = await testUserIds();
   const today = istToday();
   const cfgRow = (await all("SELECT data FROM entities WHERE type='ExitWorkflowConfig' AND id='exit-workflow-global'"))[0];
   const cfg = mergeCfg(cfgRow ? JSON.parse(cfgRow.data) : {});
@@ -22,6 +26,7 @@ export async function runExitLifecycle() {
   let sent = 0, escalated = 0;
   for (const r of rows) {
     let ex; try { ex = JSON.parse(r.data); } catch { continue; }
+    setExitTest(testIds.has(ex.user_id));
     const alerts = { ...(ex.alerts || {}) };
     let changed = false, audit = ex.audit_log || [];
     const name = ex.employee_snapshot?.name || 'An employee';

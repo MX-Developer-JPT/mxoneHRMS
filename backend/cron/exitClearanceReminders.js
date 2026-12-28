@@ -8,6 +8,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import { one, all, run } from '../db.js';
 import { sendEmail, emailTemplates } from '../utils/email.js';
+import { withTestScope, setExitTest, inExitTest, testUserIds } from '../utils/exitTest.js';
 
 const DEFAULT_SLA_DAYS = 3;
 // Dedup key: (exit_id, dept_key, day) so at most one reminder fires per
@@ -33,13 +34,16 @@ async function markReminded(exitId, userId, deptKey, dayStr) {
 }
 
 async function notifyDb(userId, { title, message, type = 'warning', link = '' }) {
-  if (!userId) return;
+  if (!userId || (inExitTest() && !(await testUserIds()).has(userId))) return;
   try {
     await run("INSERT INTO notifications(id,user_id,title,message,type,link) VALUES($1,$2,$3,$4,$5,$6)", [uuidv4(), userId, title, message, type, link || null]);
   } catch {}
 }
 
-export async function sendExitClearanceReminders() {
+export const sendExitClearanceReminders = () => withTestScope(remind);
+
+async function remind() {
+  const testIds = await testUserIds();
   const today = new Date().toISOString().slice(0, 10);
   const exitRows = await all("SELECT id,data FROM entities WHERE type='Exit' AND data::jsonb->>'status' IN ('in_notice','clearance_pending')");
   if (!exitRows.length) return { checked: 0, sent: 0 };
@@ -50,6 +54,7 @@ export async function sendExitClearanceReminders() {
   let checked = 0, sent = 0;
   for (const row of exitRows) {
     const exit = JSON.parse(row.data);
+    setExitTest(testIds.has(exit.user_id));
     const empRow = await one("SELECT data FROM entities WHERE type='Employee' AND user_id=$1", [exit.user_id]);
     const emp = empRow ? JSON.parse(empRow.data) : {};
     const userRow = await one('SELECT full_name FROM users WHERE id=$1', [exit.user_id]);

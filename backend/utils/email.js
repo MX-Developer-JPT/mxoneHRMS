@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { loadHrDirectory, planDistribution, noteSkippedMail } from './hrMail.js';
+import { inExitTest, routeTestMail, managementEmails } from './exitTest.js';
 
 // ── Email delivery ───────────────────────────────────────────
 // Mail goes out through Max Mail (our own gateway: Gmail API as no-reply@maxvoltenergy.com) and falls back to Brevo when the
@@ -204,6 +205,11 @@ export async function verifyEmail() {
 export async function sendEmail({ to, cc, subject, html, text, attachments, meta, scheduledAt, replyTo }) {
   const toList = cleanList(to);
   if (!toList.length) throw new Error('sendEmail: no valid recipient address');
+  // Exit test environment (utils/exitTest.js): only the test inboxes, no HR copy, nobody real.
+  if (inExitTest()) {
+    const routed = routeTestMail({ to: toList, cc: cleanList(cc), subject, html, text }, await managementEmails());
+    return deliver({ ...routed, attachments, meta, scheduledAt, replyTo });
+  }
   // HR mailbox mapping and the HR copy are applied here, for every mail the system sends (utils/hrMail.js).
   const { primary, copy } = planDistribution({ to: toList, cc: cleanList(cc), subject, html, text, attachments, meta, scheduledAt, replyTo }, await loadHrDirectory());
   for (const k of primary.skipped || []) noteSkippedMail(k.address, k.reason, subject);
