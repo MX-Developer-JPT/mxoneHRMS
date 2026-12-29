@@ -13735,6 +13735,7 @@ ${contextBlock || 'No employee context available — answer from general policy 
         try {
           await sendEmail({
             to: d.email,
+            meta: { source: 'application-received' },
             subject: `Application Received — ${jobTitle || 'Your Application'} at Maxvolt Energy Industries Limited`,
             html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1a1a1a;">
               <div style="background:#ea580c;color:#fff;padding:20px;border-radius:10px 10px 0 0;text-align:center;">

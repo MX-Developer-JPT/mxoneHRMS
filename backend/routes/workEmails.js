@@ -37,7 +37,7 @@ export function registerWorkEmailRoutes(router, { adminOnly, handle, readConfig,
     const audit = (await all("SELECT data FROM entities WHERE type='HrEmailAudit' ORDER BY created_at DESC LIMIT 60")).map((r) => { try { return JSON.parse(r.data); } catch { return null; } }).filter(Boolean);
     res.json({
       domain: WORK_DOMAIN, employees, hr_candidates: candidates, hr_team_set: Array.isArray(cfg.hr_team) && cfg.hr_team.length > 0, admins,
-      block_personal: cfg.block_personal === true, cc_enabled: cfg.cc_enabled !== false, excluded_types: cfg.excluded_types || [], optional_types: OPTIONAL_TYPES,
+      block_personal: cfg.block_personal === true, cc_enabled: cfg.cc_enabled !== false, copy_mode: cfg.copy_mode === 'each' ? 'each' : 'digest', excluded_types: cfg.excluded_types || [], optional_types: OPTIONAL_TYPES,
       stats: { employees: employees.length, with_account: withAccount.length, mapped: withAccount.filter((e) => e.work_email).length, missing: missing.length },
       missing: missing.slice(0, 200).map((e) => ({ code: e.code, name: e.name, login_email: e.login_email })), skipped: recentSkippedMail(), audit,
     });

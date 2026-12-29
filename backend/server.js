@@ -623,6 +623,12 @@ cron.schedule('30 8 * * *', () => {
 
 // ── Confirmation decisions waiting for the reporting manager — daily at 8:45 AM IST (again at 11:45 in case a mail did not go) ──
 // Reminder e-mail from day 3 and every day after; on day 5 the Head of Department is told the manager did not respond.
+// Routine HR copies and notices go out as one summary a day
+cron.schedule('30 18 * * *', async () => {
+  try { const { sendHrDigest } = await import('./utils/hrDigest.js'); await sendHrDigest(); }
+  catch (e) { console.error('[hr-digest] failed:', e.message); }
+}, { timezone: 'Asia/Kolkata' });
+
 cron.schedule('45 8,11 * * *', () => {
   sendPendingDecisionNudges().catch(err => console.error('[confirmation-nudges] failed:', err));
 }, { timezone: 'Asia/Kolkata' });

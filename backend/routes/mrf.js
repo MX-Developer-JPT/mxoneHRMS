@@ -169,7 +169,7 @@ async function applicationCounts() {
 function addAudit(rec, cx, action, detail = '', extra = {}) {
   rec.audit = [...(rec.audit || []), { at: nowIso(), by: cx.cu.id, by_name: cx.name, role: cx.roles[0] || '', action, detail, ...extra }].slice(-500);
 }
-async function notify(userIds, { title, message, link = '/JobRequisitions', type = 'info', email = true }) {
+async function notify(userIds, { title, message, link = '/JobRequisitions', type = 'info', email = true, hrDigest = false }) {
   const ids = [...new Set((userIds || []).filter(Boolean))];
   for (const uid of ids) {
     try { await run("INSERT INTO notifications(id,user_id,title,message,type,link) VALUES($1,$2,$3,$4,$5,$6)", [uuidv4(), uid, title, message, type, link]); } catch (e) { console.warn('[mrf] notify failed:', e.message); }
@@ -179,7 +179,7 @@ async function notify(userIds, { title, message, link = '/JobRequisitions', type
     try {
       const rows = await all("SELECT email FROM users WHERE id = ANY($1::text[])", [ids]);
       const to = rows.map((r) => r.email).filter((e) => e && !e.includes('.disabled-'));
-      if (to.length) sendEmail({ to, subject: title, html: `<div style="font-family:Arial,sans-serif;font-size:14px"><p>${String(message).replace(/</g, '&lt;')}</p><p><a href="${appUrl()}${link}">Open in Maxvolt One</a></p></div>` }).catch((e) => console.warn('[mrf] email failed:', e.message));
+      if (to.length) sendEmail({ to, subject: title, html: `<div style="font-family:Arial,sans-serif;font-size:14px"><p>${String(message).replace(/</g, '&lt;')}</p><p><a href="${appUrl()}${link}">Open in Maxvolt One</a></p></div>`, ...(hrDigest ? { meta: { source: 'mrf-trail', hr_digest: true } } : {}) }).catch((e) => console.warn('[mrf] email failed:', e.message));
     } catch (e) { console.warn('[mrf] email lookup failed:', e.message); }
   }
 }
@@ -189,7 +189,7 @@ async function trailAudience(rec) { return [rec.requested_by, rec.hiring_manager
 async function notifyTrail(rec, cx, opts, { exclude = [], extra = [] } = {}) {
   const skip = new Set([cx?.cu?.id, ...exclude].filter(Boolean));
   const ids = [...new Set([...(await trailAudience(rec)), ...extra])].filter((id) => !skip.has(id));
-  await notify(ids, { link: `/ManpowerRequisitions?open=${rec.id}`, ...opts });
+  await notify(ids, { link: `/ManpowerRequisitions?open=${rec.id}`, hrDigest: true, ...opts });   // HR reads the trail in its daily summary
 }
 const escH = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /** The Job Description approval mail: one mail to the requester, Hiring Manager (who decides), HR and the Department Head. */
@@ -335,7 +335,7 @@ async function approveJd(rec, cx, { comment = '', auto = false } = {}) {
   await save(rec, cx.cu.id);
   if (head) await notify([head], { title: 'Requisition needs your approval', message: `${label(rec)} was approved and needs your approval as Department Head.`, link: `/ManpowerRequisitions?open=${rec.id}`, type: 'warning' });
   const pendingDh = rec.dh_approval?.status === 'pending';
-  await notifyTrail(rec, cx, { title: pendingDh ? 'Job Description approved — awaiting Department Head' : 'Job Description approved — ready to publish', message: `${auto ? `${cx.name} raised ${label(rec)} as Hiring Manager, so the Job Description was approved automatically.` : `${cx.name} approved the Job Description for ${label(rec)}.`} ${pendingDh ? 'The Department Head has to approve it before publication.' : 'It is waiting for HR publication.'}`, type: 'success' }, { exclude: head && pendingDh ? [head] : [] });
+  await notifyTrail(rec, cx, { title: pendingDh ? 'Job Description approved — awaiting Department Head' : 'Job Description approved — ready to publish', message: `${auto ? `${cx.name} raised ${label(rec)} as Hiring Manager, so the Job Description was approved automatically.` : `${cx.name} approved the Job Description for ${label(rec)}.`} ${pendingDh ? 'The Department Head has to approve it before publication.' : 'It is waiting for HR publication.'}`, type: 'success', hrDigest: false }, { exclude: head && pendingDh ? [head] : [] });
 }
 
 const H = {
@@ -799,7 +799,7 @@ const H = {
       rec.dh_approval = { ...rec.dh_approval, status: 'approved', head_user_id: head, jd_version: rec.approved_jd?.version || null, by: cx.cu.id, by_name: cx.name, at: nowIso(), comment };
       addAudit(rec, cx, 'department_head_approved', comment || 'Approved by the Department Head');
       await save(rec, cx.cu.id);
-      await notifyTrail(rec, cx, { title: 'Department Head approved', message: `${cx.name} approved ${label(rec)}. HR can publish it.`, type: 'success' });
+      await notifyTrail(rec, cx, { title: 'Department Head approved', message: `${cx.name} approved ${label(rec)}. HR can publish it.`, type: 'success', hrDigest: false });
     } else if (p.action === 'send_back') {
       if (!comment) return fail(res, 'Say what needs to change.');
       rec.jd_approval_history = [...(rec.jd_approval_history || []), { ...rec.approved_jd, voided_at: nowIso(), voided_by: cx.cu.id, voided_by_name: cx.name, voided_reason: `Sent back by the Department Head: ${comment}` }];

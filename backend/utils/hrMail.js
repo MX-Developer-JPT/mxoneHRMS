@@ -17,12 +17,14 @@ export const SECURITY_SOURCES = ['otp', 'test', 'self-test', 'account-suspended'
 export const DIRECT_SOURCES = ['jd-approval', 'offer-approval', 'offer-approval-result', 'cv-review'];
 // 'left-without-gatepass' goes only to the recipients configured for it in the Admin Panel
 // 'offer-approval-cc' goes to the employees picked for it; HR already gets its copy of the approval request itself
-export const NEVER_COPY = ['otp', 'test', 'left-without-gatepass', 'offer-approval-cc'];
+// HR gets its own list mail for absence lock-outs; celebrations have their own recipient list; career applications are not HR mail
+export const NEVER_COPY = ['otp', 'test', 'left-without-gatepass', 'offer-approval-cc', 'account-suspended', 'absence-manager', 'celebration', 'application-received', 'hr-digest'];
+// With the daily summary on, only these are still copied to HR as they happen; every other copy goes into the summary.
+export const IMMEDIATE_COPY = ['offer-letter', 'employee-letter', 'probation-review', 'mis-report'];
 // Mail types an administrator may switch the HR copy off for (all are copied unless switched off).
 export const OPTIONAL_TYPES = [
   { key: 'payslip', label: 'Payslips' },
   { key: 'salary-revision', label: 'Salary revision letters' },
-  { key: 'celebration', label: 'Birthday & work anniversary mails' },
 ];
 const EMAIL_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/;
 export const validEmail = (e) => {
@@ -76,6 +78,7 @@ export function buildWorkDirectory(users, codeByUser = {}, config = {}) {
   dir.excluded = Array.isArray(config.excluded_types) ? config.excluded_types : [];
   const team = Array.isArray(config.hr_team) ? new Set(config.hr_team) : null;     // null: the team has not been chosen yet
   dir.team_set = !!team && team.size > 0;
+  dir.digest = config.copy_mode !== 'each';            // routine HR copies are collected into one daily mail
   const seen = new Set();
   const work = new Map();
   for (const u of users || []) {
@@ -172,10 +175,21 @@ export function planDistribution(message, dir) {
   const primary = { ...message, to: uniq(message.to), cc: uniq(message.cc || []), replyTo: message.replyTo ? real(message.replyTo) : message.replyTo };
   primary.skipped = skipped;
   const source = String(message.meta?.source || '');
-  if (!primary.to.length) return { primary, copy: null };
-  if (!dir.cc.length || NEVER_COPY.includes(source) || dir.excluded.includes(source)) return { primary, copy: null };
+  // routine notices addressed to HR people themselves (meta.hr_digest) wait for the daily summary too
+  let held = [];
+  if (dir.digest && message.meta?.hr_digest) {
+    const team = new Set(dir.all);
+    held = [...primary.to, ...primary.cc].map(addrOf).filter((e) => team.has(e));
+    primary.to = primary.to.filter((a) => !team.has(addrOf(a)));
+    primary.cc = primary.cc.filter((a) => !team.has(addrOf(a)));
+  }
+  const note_ = (hr) => ({ subject: String(message.subject || ''), to: primary.to.map(addrOf), source, hr });
+  const queued = held.length ? note_(held) : null;
+  if (!primary.to.length) return { primary, copy: null, digest: queued };
+  if (!dir.cc.length || NEVER_COPY.includes(source) || dir.excluded.includes(source)) return { primary, copy: null, digest: queued };
   const extra = dir.cc.filter((e) => !seen.has(e));
-  if (!extra.length) return { primary, copy: null };
+  if (!extra.length) return { primary, copy: null, digest: queued };
+  if (dir.digest && !IMMEDIATE_COPY.includes(source)) return { primary, copy: null, digest: note_([...new Set([...held, ...extra])]) };
   if (!hasPrivateLink(message.html, message.text)) return { primary: { ...primary, cc: [...primary.cc, ...extra] }, copy: null };
   const sentTo = primary.to.map(addrOf).join(', ');
   const note = `HR copy of an email sent to ${sentTo}. Private links have been removed.`;

@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { loadHrDirectory, planDistribution, noteSkippedMail } from './hrMail.js';
+import { queueForDigest } from './hrDigest.js';
 import { inExitTest, routeTestMail, managementEmails } from './exitTest.js';
 
 // ── Email delivery ───────────────────────────────────────────
@@ -211,8 +212,9 @@ export async function sendEmail({ to, cc, subject, html, text, attachments, meta
     return deliver({ ...routed, attachments, meta, scheduledAt, replyTo });
   }
   // HR mailbox mapping and the HR copy are applied here, for every mail the system sends (utils/hrMail.js).
-  const { primary, copy } = planDistribution({ to: toList, cc: cleanList(cc), subject, html, text, attachments, meta, scheduledAt, replyTo }, await loadHrDirectory());
+  const { primary, copy, digest } = planDistribution({ to: toList, cc: cleanList(cc), subject, html, text, attachments, meta, scheduledAt, replyTo }, await loadHrDirectory());
   for (const k of primary.skipped || []) noteSkippedMail(k.address, k.reason, subject);
+  if (digest) await queueForDigest(digest).catch((e) => console.warn(`[email] "${String(subject).slice(0, 60)}" not added to the HR summary: ${e.message}`));
   if (!primary.to.length && primary.cc.length) { primary.to = primary.cc; primary.cc = []; }   // everyone addressed directly was filtered out: the copies are the mail
   if (!primary.to.length) {
     console.warn(`[email] "${String(subject).slice(0, 60)}" not sent: ${(primary.skipped || []).map((k) => `${k.address} (${k.reason})`).join(', ') || 'no recipient left'}`);
@@ -592,6 +594,20 @@ export const emailTemplates = {
     ),
   }),
 };
+
+/** All of today's and the coming birthdays and work anniversaries in one mail. */
+export function celebrationListEmail(events) {
+  const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const what = (e) => (e.kind === 'birthday' ? '🎂 Birthday' : `🎉 ${e.years}-year work anniversary`);
+  const rows = [...events].sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
+  const today = rows.filter((e) => e.isToday).length;
+  const cell = (v, head) => `<td style="border:1px solid #e2e8f0;padding:8px 10px;font-size:13px${head ? ';background:#f8fafc;font-weight:600' : ''}">${v}</td>`;
+  const table = `<table style="width:100%;border-collapse:collapse"><tr>${['Employee', 'Occasion', 'Date', 'Department'].map((h) => cell(h, true)).join('')}</tr>${rows.map((e) => `<tr>${[esc(e.name), what(e), e.isToday ? `<b>Today</b>` : esc(e.dateLabel), esc(e.department || '-')].map((v) => cell(v)).join('')}</tr>`).join('')}</table>`;
+  return {
+    subject: `Birthdays & work anniversaries: ${[today ? `${today} today` : '', rows.length - today ? `${rows.length - today} coming up` : ''].filter(Boolean).join(', ')}`,
+    html: wrap(emailHeader('Birthdays & Work Anniversaries', '#1e40af'), emailBody(table), emailFooter()),
+  };
+}
 
 // Birthday / work-anniversary heads-up + same-day reminder for the HR-
 // configured recipient list (Admin Panel → Email → Celebration Alerts).

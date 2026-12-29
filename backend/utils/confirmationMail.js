@@ -23,7 +23,9 @@ export const mails = {
   request: (p) => ({ subject: `Confirmation assessment requested — ${p.name} (${p.code})`,
     ...frame(`Dear ${p.managerName || 'Manager'},`, ['HR has started the confirmation process for your team member. Please complete the confirmation assessment and submit your final decision: Confirm, Hold or Reject.', p.hasObservations ? 'HR has recorded observations for you. They are shown with the assessment in Maxvolt One.' : ''].filter(Boolean), details(p), true) }),
   reminder: (p) => ({ subject: `Confirmation due in ${p.daysLeft} days — ${p.name} (${p.code})`,
-    ...frame(`Dear ${p.managerName || 'HR Team'},`, [`The confirmation of your team member is due on ${longDate(p.due)}, ${p.daysLeft} days from today.`, p.started ? 'Please complete the confirmation assessment and submit your final decision in Maxvolt One.' : 'Please complete the confirmation assessment and submit your final decision. If the request is not yet in Maxvolt One, HR (copied here) will initiate it.'], details(p), true) }),
+    ...frame(`Dear ${p.managerName || 'HR Team'},`, [`The confirmation of your team member is due on ${longDate(p.due)}, ${p.daysLeft} days from today.`, p.started ? 'Please complete the confirmation assessment and submit your final decision in Maxvolt One.' : 'Please complete the confirmation assessment and submit your final decision. If the request is not yet in Maxvolt One, HR will initiate it.'], details(p), true) }),
+  hr_list: (p) => ({ subject: `Confirmations: ${p.items.length} reminder(s) sent to reporting managers`,
+    ...frame('Dear HR Team,', ['These reminders went to the reporting managers today.'], p.items.map((i) => [i.name, i.note])) }),
   // every day from day 3 while the reporting manager has not decided
   pending_reminder: (p) => ({ subject: `Reminder: confirmation decision pending ${p.days} days — ${p.name} (${p.code})`,
     ...frame(`Dear ${p.managerName || 'Manager'},`, [`HR asked you ${p.days} days ago for the confirmation decision on your team member and it is still pending.`, 'Please complete the assessment and submit your decision (Confirm, Hold or Reject) today. If no decision is made, the request is escalated to the Head of Department on day 5 and you will keep receiving this reminder every day.'], [...details(p), ['Waiting since', longDate(p.since)], ['Days pending', String(p.days)]], true) }),
@@ -39,8 +41,9 @@ export const mails = {
 };
 
 /** Sends one workflow mail with HR in CC; returns what to record. Never throws. */
-export async function deliver(to, content, attachments) {
-  const addressed = await withHrCopy(to);
+export async function deliver(to, content, attachments, { hrCopy = true } = {}) {
+  // without the HR copy the mail goes to the person alone; with nobody to address it still goes to HR
+  const addressed = hrCopy || !to ? await withHrCopy(to) : { to, cc: [] };
   const base = { to: [].concat(addressed.to), cc: [].concat(addressed.cc || []), subject: content.subject, at: new Date().toISOString() };
   try {
     const r = await sendEmail({ ...addressed, ...content, ...(attachments ? { attachments } : {}), meta: { source: 'probation-review', confirm: true } });

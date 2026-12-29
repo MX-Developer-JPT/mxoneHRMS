@@ -12,6 +12,7 @@ export async function sendConfirmationDueReminders({ today = istToday(), send = 
   const cases = (await all("SELECT data FROM entities WHERE type='ConfirmationCase'")).map((r) => parse(r.data)).filter((c) => c.status !== 'cancelled');
   const users = Object.fromEntries((await all('SELECT id, full_name, email, disabled_at FROM users')).map((u) => [u.id, u]));
   let checked = 0, sent = 0, failed = 0;
+  const forHr = [];
   for (const e of employees) {
     const c = cases.filter((x) => x.user_id === e.user_id).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
     const due = reminderDue(e, c, today);
@@ -26,13 +27,14 @@ export async function sendConfirmationDueReminders({ today = istToday(), send = 
     const result = await send(manager && !manager.disabled_at ? manager.email : '', mails.reminder({
       name: e.display_name || users[e.user_id]?.full_name || '', code: e.employee_code || '', department: e.department || '', designation: e.designation || '',
       joined: e.date_of_joining, due: due.due, daysLeft: due.days_left, managerName: manager?.full_name || '', started: c?.status === 'pending_manager',
-    }));
+    }), undefined, { hrCopy: false });
     if (result.status !== 'sent') {
       failed++;
       await run("DELETE FROM entities WHERE type='ConfirmationReminderLog' AND id=$1", [id]);   // tried again by the next run in the catch-up window
       continue;
     }
     sent++;
+    if (manager && !manager.disabled_at) forHr.push({ name: e.display_name || users[e.user_id]?.full_name || '', note: `Due on ${due.due}; reminder sent to ${manager.full_name || 'the reporting manager'}${c ? '' : ' (HR has not started the request yet)'}` });
     await run("UPDATE entities SET status='sent', data=$1, updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify({ id, user_id: e.user_id, kind: 'due_15', probation_end_date: due.due, ...result }), id]);
     if (c) {
       const row = await one("SELECT data FROM entities WHERE type='ConfirmationCase' AND id=$1", [c.id]);
@@ -46,6 +48,7 @@ export async function sendConfirmationDueReminders({ today = istToday(), send = 
       try { await run('INSERT INTO notifications(id,user_id,title,message,type,link) VALUES($1,$2,$3,$4,$5,$6)', [`${id}-n`, manager.id, 'Confirmation due in 15 days', `${e.display_name || 'A team member'} is due for confirmation on ${due.due}.`, 'warning', '/ConfirmationManagement']); } catch { /* already notified */ }
     }
   }
+  if (forHr.length) await send('', mails.hr_list({ items: forHr }));
   return { checked, sent, failed };
 }
 
@@ -75,6 +78,7 @@ export async function sendPendingDecisionNudges({ today = istToday(), send = del
   const depts = (await all("SELECT data FROM entities WHERE type='Department'")).map((r) => parse(r.data));
   const emailOf = (u) => (u && !u.disabled_at ? (u.former_email || u.email || '') : '');
   let reminders = 0, escalations = 0;
+  const forHr = [];
   for (const c of cases) {
     const e = emps[c.user_id];
     const stage = pendingStage(c, today);
@@ -85,10 +89,11 @@ export async function sendPendingDecisionNudges({ today = istToday(), send = del
     if (stage.remind && emailOf(manager)) {
       const id = `cfn-${c.id}-${c.round}-${today}`;
       if (await claimLog(id, c.user_id, { kind: 'pending_reminder', case_id: c.id, day: today })) {
-        const r = await send(emailOf(manager), mails.pending_reminder(info));
+        const r = await send(emailOf(manager), mails.pending_reminder(info), undefined, { hrCopy: false });
         if (r.status !== 'sent') await run("DELETE FROM entities WHERE type='ConfirmationReminderLog' AND id=$1", [id]);
         else {
           reminders++;
+          forHr.push({ name: info.name, note: `Waiting ${stage.days} days for ${info.managerName || 'the reporting manager'}` });
           await run("UPDATE entities SET status='sent', data=$1, updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify({ id, user_id: c.user_id, kind: 'pending_reminder', case_id: c.id, day: today, ...r }), id]);
           await noteOnCase(c.id, 'email_sent', `Reminder (day ${stage.days}) to ${r.to.join(', ')}${r.cc?.length ? ` (CC ${r.cc.join(', ')})` : ''}`);
           await notifyUser(`${id}-n`, manager.id, 'Confirmation decision pending', `${info.name}'s confirmation has been waiting for your decision for ${stage.days} days.`);
@@ -110,6 +115,7 @@ export async function sendPendingDecisionNudges({ today = istToday(), send = del
       if (hod) await notifyUser(`${id}-n`, hod.id, 'Confirmation decision overdue', `${info.managerName} has not decided ${info.name}'s confirmation after ${stage.days} days.`);
     }
   }
+  if (forHr.length) await send('', mails.hr_list({ items: forHr }));
   if (reminders || escalations) console.log(`[confirmation-nudges] ${reminders} reminder(s), ${escalations} escalation(s)`);
   return { reminders, escalations };
 }

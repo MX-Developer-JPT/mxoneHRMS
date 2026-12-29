@@ -14,7 +14,7 @@ const users = [
   { id: 'e4', email: 'sita@maxvoltenergy.com', role: 'manager' },
 ];
 const codes = { e1: 'MVE001', hr1: 'MVE001', e2: 'MVE002', e3: 'MVE003' };
-const cfg = { work_emails: { MVE001: { email: 'atul.dwivedi@maxvoltenergy.com' }, MVE002: { email: 'ravi.k@maxvoltenergy.com' } }, hr_team: ['hr1', 'rec'], hr_account_codes: { rec: 'MVE009' } };
+const cfg = { work_emails: { MVE001: { email: 'atul.dwivedi@maxvoltenergy.com' }, MVE002: { email: 'ravi.k@maxvoltenergy.com' } }, hr_team: ['hr1', 'rec'], hr_account_codes: { rec: 'MVE009' }, copy_mode: 'each' };
 const plan = (to, meta, c = cfg, extra = {}) => planDistribution({ to, cc: [], subject: 's', html: '<p>x</p>', meta, ...extra }, buildWorkDirectory(users, codes, c));
 
 // work email resolution
@@ -54,3 +54,20 @@ r = plan(['ravi@gmail.com']); assert.deepEqual(r.primary.cc.sort(), ['atul.dwive
 const dm = buildWorkDirectory(users, codes, { ...cfg, block_personal: true }); assert.deepEqual(dm.missing.map((m) => m.user_id), ['e3']); ok('missing-work-email list names the people held back');
 
 console.log(`\n${n} checks passed`);
+
+// ── one summary a day instead of a copy of every mail ──
+const daily = { ...cfg, copy_mode: undefined };
+const p1 = plan(['ravi.k@maxvoltenergy.com'], { source: 'payslip' }, daily);
+assert.deepEqual(p1.primary.cc, []); assert.equal(p1.copy, null); assert.equal(p1.digest.hr.length, 2); ok('routine mail: no HR copy, listed in the daily summary');
+const p2 = plan(['ravi.k@maxvoltenergy.com'], { source: 'offer-letter' }, daily);
+assert.equal(p2.primary.cc.length, 2); assert.equal(p2.digest, undefined); ok('offer letters are still copied at once');
+for (const source of ['account-suspended', 'absence-manager', 'application-received', 'celebration', 'hr-digest']) {
+  const p = plan(['ravi.k@maxvoltenergy.com'], { source }, daily); assert.deepEqual(p.primary.cc, []); assert.ok(!p.digest && !p.copy, source);
+}
+ok('lock-out, career application, celebration and summary mails never reach HR as copies');
+const p3 = plan(['atul.dwivedi@maxvoltenergy.com', 'ravi.k@maxvoltenergy.com'], { source: 'mrf-trail', hr_digest: true }, daily);
+assert.deepEqual(p3.primary.to, ['ravi.k@maxvoltenergy.com']); assert.ok(p3.digest); ok('routine notice: others get it now, HR in the summary');
+const p4 = plan(['atul.dwivedi@maxvoltenergy.com'], { source: 'mrf-trail', hr_digest: true }, daily);
+assert.deepEqual(p4.primary.to, []); assert.ok(p4.digest); ok('routine notice to HR alone is only summarised');
+const p5 = plan(['atul.dwivedi@maxvoltenergy.com'], { source: 'absence-alert' }, daily);
+assert.deepEqual(p5.primary.to, ['atul.dwivedi@maxvoltenergy.com']); ok('mail addressed to HR still goes at once');

@@ -52,6 +52,7 @@ async function remind() {
   const configs = new Map(configRows.map(r => { const c = JSON.parse(r.data); return [c.dept_key, c]; }));
 
   let checked = 0, sent = 0;
+  const queue = new Map();      // owner -> what is waiting for them, mailed once at the end
   for (const row of exitRows) {
     const exit = JSON.parse(row.data);
     setExitTest(testIds.has(exit.user_id));
@@ -89,13 +90,9 @@ async function remind() {
           link: '/exit-management',
         });
         if (owner?.email) {
-          try {
-            const tpl = emailTemplates.exitClearanceReminder({
-              ownerName: owner.full_name, employeeName: empName, deptLabel,
-              lastWorkingDate: exit.last_working_date, daysOverdue,
-            });
-            await sendEmail({ to: owner.email, ...tpl });
-          } catch (e) { console.error('[exit-clearance-reminder] email failed for', ownerId, e.message); }
+          const key = `${testIds.has(exit.user_id) ? 'test' : 'live'}:${ownerId}`;
+          if (!queue.has(key)) queue.set(key, { owner, test: testIds.has(exit.user_id), items: [] });
+          queue.get(key).items.push({ employeeName: empName, deptLabel, lastWorkingDate: exit.last_working_date, daysOverdue });
         }
         sent++;
       }
@@ -108,6 +105,17 @@ async function remind() {
       }
       await markReminded(exit.id, exit.user_id, deptKey, today);
     }
+  }
+  const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  for (const { owner, test, items } of queue.values()) {
+    setExitTest(test);
+    try {
+      const tpl = items.length === 1 ? emailTemplates.exitClearanceReminder({ ownerName: owner.full_name, ...items[0] }) : {
+        subject: `Exit clearances pending: ${items.length}`,
+        html: `<div style="font-family:Arial,sans-serif;font-size:14px"><p>Dear ${esc(owner.full_name || 'Team')},</p><p>These exit clearances are waiting for you:</p><table style="border-collapse:collapse">${['Employee|Clearance|Last working day|Days overdue', ...items.map((i) => [i.employeeName, i.deptLabel, i.lastWorkingDate || '-', Math.max(0, i.daysOverdue)].join('|'))].map((row) => `<tr>${row.split('|').map((c) => `<td style="border:1px solid #e2e8f0;padding:6px 10px">${esc(c)}</td>`).join('')}</tr>`).join('')}</table><p>Open Exit Management → My Clearances in Maxvolt One.</p></div>`,
+      };
+      await sendEmail({ to: owner.email, ...tpl });
+    } catch (e) { console.error('[exit-clearance-reminder] email failed for', owner.email, e.message); }
   }
   return { checked, sent };
 }

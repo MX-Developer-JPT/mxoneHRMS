@@ -9,7 +9,7 @@
 // 4. Upcoming holiday reminder — once, a few days before each holiday.
 import { v4 as uuidv4 } from 'uuid';
 import { one, all, run } from '../db.js';
-import { sendEmail, celebrationEmail } from '../utils/email.js';
+import { sendEmail, celebrationListEmail } from '../utils/email.js';
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 function istDateString(dayOffset = 0) {
@@ -245,7 +245,7 @@ async function sendCelebrationEmails(empRows) {
   const aheadStr = istDateString(advance);
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const label = (d) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
-  let sent = 0;
+  const due = [];
   for (const r of empRows) {
     const emp = JSON.parse(r.data);
     if (!emp.user_id) continue;
@@ -262,15 +262,16 @@ async function sendCelebrationEmails(empRows) {
         if (kind === 'anniversary' && years < 1) continue;
         const logKind = `${kind}_email_${when}`;
         if (await alreadySentEver(emp.user_id, target, logKind)) continue;
-        try {
-          await sendEmail({ to: recipients, ...celebrationEmail({ kind, name, department: emp.department, designation: emp.designation, dateLabel: label(target), years, isToday: when === 'today' }), meta: { source: 'celebration' } });
-          await markSentEver(emp.user_id, target, logKind);
-          sent++;
-        } catch (e) { console.error('[celebration-email] failed:', e.message); }
+        due.push({ kind, name, department: emp.department, designation: emp.designation, date: target, dateLabel: label(target), years, isToday: when === 'today', user_id: emp.user_id, logKind });
       }
     }
   }
-  return sent;
+  if (!due.length) return 0;
+  try {
+    await sendEmail({ to: recipients, ...celebrationListEmail(due), meta: { source: 'celebration' } });
+    for (const e of due) await markSentEver(e.user_id, e.date, e.logKind);
+  } catch (e) { console.error('[celebration-email] failed:', e.message); return 0; }
+  return due.length;
 }
 
 // ── Upcoming holiday reminder — once, a few days ahead ───────────────────

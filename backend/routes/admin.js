@@ -337,7 +337,7 @@ router.get('/hr-emails', adminOnly, handle(async (_req, res) => {
     accounts.push({ user_id: uid, name: u?.display_name || u?.full_name || 'Removed account', login_email: u?.former_email || u?.email || '', email: m.email, updated_at: m.updated_at, active: false });
   }
   const audit = (await all("SELECT data FROM entities WHERE type='HrEmailAudit' ORDER BY created_at DESC LIMIT 100")).map((r) => JSON.parse(r.data));
-  res.json({ accounts, cc_enabled: cfg.cc_enabled !== false, excluded_types: cfg.excluded_types || [], optional_types: OPTIONAL_TYPES, audit });
+  res.json({ accounts, cc_enabled: cfg.cc_enabled !== false, copy_mode: cfg.copy_mode === 'each' ? 'each' : 'digest', excluded_types: cfg.excluded_types || [], optional_types: OPTIONAL_TYPES, audit });
 }));
 
 router.put('/hr-emails/:userId', adminOnly, handle(async (req, res) => {
@@ -369,8 +369,8 @@ router.delete('/hr-emails/:userId', adminOnly, handle(async (req, res) => {
 
 router.put('/hr-email-options', adminOnly, handle(async (req, res) => {
   const cfg = await readHrConfig();
-  const next = { cc_enabled: req.body?.cc_enabled !== false, excluded_types: (Array.isArray(req.body?.excluded_types) ? req.body.excluded_types : []).filter((k) => OPTIONAL_TYPES.some((t) => t.key === k)) };
-  const describe = (c) => `copy ${c.cc_enabled !== false ? 'on' : 'off'}; not copied: ${(c.excluded_types || []).join(', ') || 'none'}`;
+  const next = { cc_enabled: req.body?.cc_enabled !== false, copy_mode: ['each', 'digest'].includes(req.body?.copy_mode) ? req.body.copy_mode : (cfg.copy_mode === 'each' ? 'each' : 'digest'), excluded_types: (Array.isArray(req.body?.excluded_types) ? req.body.excluded_types : []).filter((k) => OPTIONAL_TYPES.some((t) => t.key === k)) };
+  const describe = (c) => `copy ${c.cc_enabled !== false ? 'on' : 'off'} (${c.copy_mode === 'each' ? 'every mail' : 'daily summary'}); not copied: ${(c.excluded_types || []).join(', ') || 'none'}`;
   if (describe(cfg) === describe(next)) return res.json({ success: true, unchanged: true });
   const before = describe(cfg);
   await saveHrConfig(req, { ...cfg, ...next }, { action: 'options', previous_email: before, new_email: describe(next) });
