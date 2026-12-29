@@ -30,3 +30,18 @@ test('a login-only second account is not a separate person on reports', () => {
   assert.equal(isLoginOnly(emp, 'recruiter', [emp, rec]), false);
   assert.equal(isLoginOnly({ user_id: 'c', display_name: 'New Person' }, 'employee', [emp]), false);
 });
+
+const { presentDays } = await import('../utils/absenceRules.js');
+test('OD counts as present: OD marked at check-in, official gate passes, field trips and machine punches', () => {
+  assert.equal(run({ rec: { '2026-12-08': [{ status: 'absent', selfie_reason: 'od' }] } }), null);
+  assert.equal(run({ rec: { '2026-12-08': [{ status: 'absent', gate_pass_official: true }] } }), null);
+  const d = presentDays({
+    passes: [{ outing_type: 'official_outing', status: 'approved', request_date: '2026-12-07' },
+      { outing_type: 'travelling_to_another_office', status: 'completed', departure_time: '2026-12-01T20:00', arrival_time: '2026-12-03T09:00' },
+      { outing_type: 'official_outing', status: 'rejected', request_date: '2026-12-08' },
+      { outing_type: 'unofficial_outing', status: 'approved', request_date: '2026-12-09' }],
+    trips: [{ date: '2026-12-04' }],
+    punches: [{ LogDate: '2026-12-05T09:10:00.000Z' }, { LogDate: '2026-12-10T00:00:00.000Z', placeholder_midnight: true }],
+  });
+  assert.deepEqual([...d].sort(), ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-07']);
+});

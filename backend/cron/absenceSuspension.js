@@ -6,7 +6,7 @@ import { sendEmail } from '../utils/email.js';
 import { hrRecipients, validEmail } from '../utils/hrMail.js';
 import { isLeaver, isLoginOnly } from '../utils/leavers.js';
 import { refreshDisabled } from '../utils/accountAccess.js';
-import { trailingAbsent, accountedFor, stillOpen, spans, dayAfter, DAYS_NEEDED } from '../utils/absenceRules.js';
+import { trailingAbsent, accountedFor, stillOpen, spans, dayAfter, presentDays, DAYS_NEEDED } from '../utils/absenceRules.js';
 import { getDefaultShift, getShiftForEmployee } from './attendanceAutomation.js';
 
 export const CONFIG_KEY = 'ABSENCE_LOCK';
@@ -55,7 +55,15 @@ export async function findAbsentees(today = istToday()) {
   const attendance = byUser(await all("SELECT user_id, status, data FROM entities WHERE type='Attendance' AND data::jsonb->>'date' >= $1", [since]));
   const leaves = byUser(await all("SELECT user_id, status, data FROM entities WHERE type='Leave' AND data::jsonb->>'end_date' >= $1", [since]));
   const regs = byUser(await all("SELECT user_id, status, data FROM entities WHERE type='AttendanceRegularisation' AND COALESCE(data::jsonb->>'attendance_date', data::jsonb->>'date') >= $1", [since]));
-  const trips = byUser(await all("SELECT user_id, status, data FROM entities WHERE type='GatePass' AND data::jsonb->>'outing_type'='travelling_to_another_office' AND LEFT(data::jsonb->>'departure_time',10) >= $1", [since]));
+  const passes = new Map(); for (const r of await all("SELECT user_id, status, data FROM entities WHERE type='GatePass' AND data::jsonb->>'outing_type' IN ('official_outing','travelling_to_another_office') AND GREATEST(COALESCE(LEFT(data::jsonb->>'departure_time',10),''), COALESCE(data::jsonb->>'request_date',''), COALESCE(LEFT(data::jsonb->>'arrival_time',10),'')) >= $1", [since])) { const d = parse(r.data); const id = d.employee_user_id || r.user_id; passes.set(id, [...(passes.get(id) || []), { ...d, status: d.status || r.status }]); }
+  const fieldTrips = byUser(await all("SELECT user_id, status, data FROM entities WHERE type='FieldTrip' AND data::jsonb->>'date' >= $1", [since]));
+  // machine punches, matched by person or by any code the machine knows them by
+  const code = (v) => String(v || '').trim().toUpperCase();
+  const punchesBy = new Map();
+  const keep = (key, l) => { if (!key) return; if (!punchesBy.has(key)) punchesBy.set(key, []); punchesBy.get(key).push(l); };
+  for (const r of await all("SELECT user_id, data FROM entities WHERE type='AttendanceLog' AND data::jsonb->>'LogDate' >= $1", [since])) { const l = parse(r.data); keep(r.user_id, l); keep(code(l.EmployeeCode), l); }
+  const mapped = new Map();
+  for (const r of await all("SELECT data FROM entities WHERE type='BiometricCodeMapping'")) { const m = parse(r.data); const id = m.user_id || m.employee_user_id; if (id && code(m.biometric_code)) mapped.set(id, [...(mapped.get(id) || []), code(m.biometric_code)]); }
   const lastBack = new Map();
   for (const r of await all("SELECT user_id, data FROM entities WHERE type='AccountSuspension' AND status='reactivated'")) { const at = parse(r.data).reactivated_day || ''; if (at > (lastBack.get(r.user_id) || '')) lastBack.set(r.user_id, at); }
   const holidays = new Set((await all("SELECT data FROM entities WHERE type='Holiday' AND data::jsonb->>'is_half_day' IS DISTINCT FROM 'true'")).map((r) => String(parse(r.data).date || '').slice(0, 10)));
@@ -68,11 +76,12 @@ export async function findAbsentees(today = istToday()) {
     const isWorkingDay = (d) => !holidays.has(d) && workDays.includes(WEEKDAYS[new Date(`${d}T00:00:00Z`).getUTCDay()]);
     const att = new Map(); for (const a of attendance.get(e.user_id) || []) { const d = String(a.date).slice(0, 10); att.set(d, [...(att.get(d) || []), a]); }
     const applied = [...(leaves.get(e.user_id) || []), ...(regs.get(e.user_id) || [])].filter((x) => stillOpen(x.status));
-    const travelled = (d) => (trips.get(e.user_id) || []).some((t) => { const dep = String(t.departure_time || '').slice(0, 10); return stillOpen(t.status) && dep && (dep === d || dayAfter(dep) === d); });
+    const punches = [e.user_id, code(e.employee_code), code(e.biometric_id), ...(mapped.get(e.user_id) || [])].flatMap((k) => (k ? punchesBy.get(k) || [] : []));
+    const present = presentDays({ passes: passes.get(e.user_id) || [], trips: fieldTrips.get(e.user_id) || [], punches });
     const from = [cfg.start_date, String(e.date_of_joining || '').slice(0, 10), lastBack.has(e.user_id) ? dayAfter(lastBack.get(e.user_id)) : ''].filter(Boolean).sort().pop();
     // the run of absent days as it stands, and the part of it that counts towards the rule
     const since_ = [String(e.date_of_joining || '').slice(0, 10), lastBack.has(e.user_id) ? dayAfter(lastBack.get(e.user_id)) : '', since].filter(Boolean).sort().pop();
-    const run_ = trailingAbsent({ today, from: since_, isWorkingDay, recordsOf: (d) => att.get(d) || [], covered: (d) => travelled(d) || applied.some((x) => spans(x, d)) });
+    const run_ = trailingAbsent({ today, from: since_, isWorkingDay, recordsOf: (d) => att.get(d) || [], covered: (d) => present.has(d) || applied.some((x) => spans(x, d)) });
     if (!run_.length) continue;
     const counted = run_.filter((d) => d >= from);
     const person = { user_id: e.user_id, name: e.display_name || users.get(e.user_id).email, code: e.employee_code || '', department: e.department || '' };
