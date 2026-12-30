@@ -6510,7 +6510,7 @@ router.post('/:name', (req, res, next) => withTestScope(next), async (req, res) 
       if (!ymd.test(from) || !ymd.test(to) || to < from) return res.json({ success: false, error: 'Choose a valid date range' });
       if ((new Date(to) - new Date(from)) / 86400000 > 92) return res.json({ success: false, error: 'Please export at most 3 months at a time' });
       const rows = parseEntities(await all("SELECT data FROM entities WHERE type='Attendance' AND data::jsonb->>'date' >= $1 AND data::jsonb->>'date' <= $2", [from, to]));
-      let emps = rosterFor(parseEntities(await all("SELECT data FROM entities WHERE type='Employee'")), from, new Set(rows.map(r => r.user_id)));
+      let emps = rosterFor(parseEntities(await all("SELECT data FROM entities WHERE type='Employee'")));
       emps = await withoutLoginOnly(emps);
       const byUser = Object.fromEntries(emps.map(e => [e.user_id, e]));
       // The app stores IST wall-clock digits with a 'Z' suffix (the display layer drops the Z), so read the digits as-is: UTC formatting, NOT Asia/Kolkata (that would add 5h30).
@@ -6562,8 +6562,8 @@ router.post('/:name', (req, res, next) => withTestScope(next), async (req, res) 
       const daysInMonth = new Date(y, m, 0).getDate();
 
       const attRows   = parseEntities(await all("SELECT data FROM entities WHERE type='Attendance' AND data::jsonb->>'date' >= $1 AND data::jsonb->>'date' <= $2", [monthStart, monthEnd]));
-      // active employees, plus anyone whose last working day falls in or after this month
-      let employees = rosterFor(parseEntities(await all("SELECT data FROM entities WHERE type='Employee'")), monthStart, new Set(attRows.map(a => a.user_id)));
+      // active employees only: left employees are not on the report
+      let employees = rosterFor(parseEntities(await all("SELECT data FROM entities WHERE type='Employee'")));
       employees = await withoutLoginOnly(employees);
       if (arTeam) employees = employees.filter(e => arTeam.has(e.user_id));
 
@@ -6879,7 +6879,7 @@ router.post('/:name', (req, res, next) => withTestScope(next), async (req, res) 
       const monthLabel  = new Date(y, m-1, 1).toLocaleString('en-IN', { month: 'long', year: 'numeric' });
 
       const mAttRows = parseEntities(await all("SELECT data FROM entities WHERE type='Attendance' AND data::jsonb->>'date' >= $1 AND data::jsonb->>'date' <= $2", [monthStart, monthEnd]));
-      let mEmps = rosterFor(parseEntities(await all("SELECT data FROM entities WHERE type='Employee'")), monthStart, new Set(mAttRows.map(a => a.user_id)));
+      let mEmps = rosterFor(parseEntities(await all("SELECT data FROM entities WHERE type='Employee'")));
       mEmps = await withoutLoginOnly(mEmps);
       if (mTeamIds) mEmps = mEmps.filter(e => mTeamIds.has(e.user_id));
 
@@ -7788,7 +7788,7 @@ router.post('/:name', (req, res, next) => withTestScope(next), async (req, res) 
       const swMonthLabel = new Date(swY, swM-1, 1).toLocaleString('en-IN', { month: 'long', year: 'numeric' });
 
       const swAttRows = parseEntities(await all("SELECT data FROM entities WHERE type='Attendance' AND data::jsonb->>'date' >= $1 AND data::jsonb->>'date' <= $2", [swMonthStart, swMonthEnd]));
-      let swEmps = rosterFor(parseEntities(await all("SELECT data FROM entities WHERE type='Employee'")), swMonthStart, new Set(swAttRows.map(a => a.user_id)));
+      let swEmps = rosterFor(parseEntities(await all("SELECT data FROM entities WHERE type='Employee'")));
       swEmps = await withoutLoginOnly(swEmps);
       if (swTeam) swEmps = swEmps.filter(e => swTeam.has(e.user_id));
       if (swdDept && swdDept !== 'all') swEmps = swEmps.filter(e => e.department === swdDept);

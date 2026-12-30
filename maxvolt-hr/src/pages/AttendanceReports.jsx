@@ -12,7 +12,7 @@ import {
 } from 'recharts';
 import { format } from 'date-fns';
 import { safeDate } from '@/lib/dateUtils';
-import { rosterFor, afterExit, joinedFrom } from '@/lib/leavers';
+import { rosterFor, isLeaver, afterExit, joinedFrom } from '@/lib/leavers';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6'];
 
@@ -55,8 +55,8 @@ export default function AttendanceReports() {
     });
 
     // DOJ filter: only include employees who had joined by this month
-    // active employees, plus anyone whose last working day falls in or after this month
-    const dojFilteredEmps = rosterFor(emps, startStr, new Set(filtered.map(r => r.user_id))).filter(e => {
+    // active employees only: left employees are not on the report
+    const dojFilteredEmps = rosterFor(emps).filter(e => {
       if (!e.date_of_joining) return true;
       const [dojY, dojM] = (joinedFrom(e) || e.date_of_joining).split('-').map(Number);
       return year > dojY || (year === dojY && month >= dojM);
@@ -80,7 +80,8 @@ export default function AttendanceReports() {
       if (!recByEmpDate[uid]) recByEmpDate[uid] = {};
       recByEmpDate[uid][d] = r;
     });
-    const combined = [...filtered];
+    const leftIds = new Set(emps.filter(isLeaver).map(e => e.user_id));
+    const combined = filtered.filter(r => !leftIds.has(r.user_id));
     dojFilteredEmps.forEach(emp => {
       const empRecs = recByEmpDate[emp.user_id] || {};
       for (let d = 1; d <= lastDay; d++) {

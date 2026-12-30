@@ -1,4 +1,4 @@
-// Who has left, and until when their attendance belongs on monthly screens and reports. Pure (no database access);
+// Who has left, their last working day, and who attendance screens and reports list. Pure (no database access);
 // maxvolt-hr/src/lib/leavers.js mirrors these rules for the browser.
 export const LEFT_VALUES = ['left', 'resigned', 'terminated', 'retired', 'relieved', 'absconded'];
 const norm = (v) => String(v || '').trim().toLowerCase();
@@ -11,20 +11,8 @@ export const lastWorkingDay = (e, exit) => ymd(e?.exit_date) || ymd(exit?.last_w
 /** Is this date after the person's last working day? Always false for someone who has not left (a notice-period date). */
 export const afterExit = (e, date) => { if (!isLeaver(e)) return false; const l = lastWorkingDay(e); return !!l && date > l; };
 
-/**
- * The people a report for the period starting `from` must list: everyone active, plus anyone who left on or after the
- * first day of the period (so they stay in their last working month and every earlier one). A leaver with no recorded
- * last working day is listed whenever they have attendance in the period (`withRecords` = user ids that do).
- */
-export function rosterFor(employees, from, withRecords = new Set()) {
-  return (employees || []).filter((e) => {
-    if (!isLeaver(e)) return e.status === 'active';
-    // attendance moved to the person's new record: list the old one only while it still has records of its own
-    if (e.attendance_transferred_to) return withRecords.has(e.user_id);
-    const l = lastWorkingDay(e);
-    return l ? l >= from : withRecords.has(e.user_id);
-  });
-}
+/** The people attendance screens and reports list: active employees only. Anyone who has left is in Left Employees. */
+export const rosterFor = (employees) => (employees || []).filter((e) => e.status === 'active' && !isLeaver(e));
 
 // Some people have a second, login-only account (e.g. a recruiter login beside their own employee account). Its record
 // has no employee code, so it must not appear as another person on attendance reports.

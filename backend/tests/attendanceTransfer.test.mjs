@@ -24,7 +24,7 @@ t('suggestions need an identity match or the same name', () => {
 });
 t('the old record drops off month reports once empty; the new one counts from the first moved day', () => {
   const old = { user_id: 'o', status: 'resigned', exit_date: '2026-11-20', attendance_transferred_to: 'n' };
-  assert.equal(rosterFor([old], '2026-11-01').length, 0); assert.equal(rosterFor([old], '2026-11-01', new Set(['o'])).length, 1);
+  assert.equal(rosterFor([old]).length, 0);
   assert.equal(joinedFrom({ date_of_joining: '2026-11-21', attendance_from: '2026-04-01' }), '2026-04-01');
   assert.equal(joinedFrom({ date_of_joining: '2026-11-21' }), '2026-11-21');
 });

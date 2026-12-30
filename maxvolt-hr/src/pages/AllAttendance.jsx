@@ -197,8 +197,8 @@ export default function AllAttendance() {
 
       const users = usersResp.data?.users || [];
       const dayRecords = attendanceResp.data?.records || [];
-      // active employees, plus leavers up to and including their last working day
-      let emps = rosterFor(empRecords, date, new Set(dayRecords.map(r => r.user_id))).map(e => ({ ...e, _user: users.find(u => u.id === e.user_id) }));
+      // active employees only
+      let emps = rosterFor(empRecords).map(e => ({ ...e, _user: users.find(u => u.id === e.user_id) }));
 
       // Both 'manager' and 'management' default to their own team here —
       // "Team Attendance" means their WHOLE downstream hierarchy (direct +

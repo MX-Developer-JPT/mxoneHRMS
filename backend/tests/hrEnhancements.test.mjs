@@ -17,9 +17,9 @@ const D = '2026-11-10'; // a Tuesday
 t('leavers stay on reports up to their last working month, never after', () => {
   const left = { user_id: 'l', status: 'resigned', exit_date: '2026-10-15' };
   assert.ok(isLeaver(left) && isLeaver({ status: 'Left' }) && !isLeaver({ status: 'active', exit_date: '2026-12-01' }));
-  assert.equal(rosterFor([left], '2026-10-01').length, 1); assert.equal(rosterFor([left], '2026-09-01').length, 1); assert.equal(rosterFor([left], '2026-11-01').length, 0);
+  assert.equal(rosterFor([left], '2026-10-01').length, 0); assert.equal(rosterFor([left, { user_id: 'a', status: 'active' }]).length, 1);
   assert.ok(afterExit(left, '2026-10-16') && !afterExit(left, '2026-10-15') && !afterExit({ status: 'active', exit_date: '2026-10-01' }, '2026-11-01'));
-  assert.equal(rosterFor([{ user_id: 'x', status: 'terminated' }], '2026-11-01', new Set(['x'])).length, 1);
+  assert.equal(rosterFor([{ user_id: 'x', status: 'terminated' }, { user_id: 'y', status: 'active', employment_status: 'resigned' }]).length, 0);
 });
 t('overtime is time beyond the shift hours, once it passes the grace period', () => {
   assert.equal(day(rec(D, [[at(D, '09:00'), at(D, '20:00')]])).ot_minutes, 120);
