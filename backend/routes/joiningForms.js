@@ -61,11 +61,25 @@ const shell = (title, body, test = false) => `<div style="font-family:Arial,sans
 const button = (href, label) => `<p style="margin:22px 0"><a href="${esc(href)}" style="display:inline-block;background:#b8860b;color:#fff;padding:13px 34px;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px">${esc(label)}</a></p>`;
 const table = (rows) => `<table style="width:100%;border-collapse:collapse;font-size:13px;margin:14px 0">${rows.map(([k, v]) => `<tr><td style="padding:7px 11px;border:1px solid #e5e7eb;font-weight:600;width:42%;background:#fafafa">${esc(k)}</td><td style="padding:7px 11px;border:1px solid #e5e7eb">${esc(v)}</td></tr>`).join('')}</table>`;
 
+// originals / copies the candidate hands to HR in person
+const JOINING_DAY_DOCS = [
+  'Photocopies of your highest degree certificates',
+  'Photocopies of your 10th and 12th-grade certificates',
+  'Experience and relieving letters from previous employers',
+  'Five recent passport-size photographs (taken within the last three months)',
+  'The latest three months’ salary slips from your previous employer, along with a bank statement showing salary credits (last three)',
+  'Offer and appointment letters from your last three employers',
+  'Proof of address and ID (both local and permanent)',
+  'Passbook or cancelled cheque',
+];
+
 function enrollmentMail(f) {
   return { subject: `Please complete your Employee Enrollment Form – Maxvolt Energy`, html: shell('Employee Enrollment Form', `
     <p>Dear ${esc(f.candidate_name)},</p>
     <p>Welcome to Maxvolt Energy! Before you join${f.joining_date ? ` on <b>${esc(day(f.joining_date))}</b>` : ''}, please fill in your enrollment details. It takes about 10 minutes. Keep your <b>PAN</b>, <b>Aadhaar</b> and bank passbook or cheque handy — you can upload photos straight from your phone.</p>
     ${button(linkOf(f.token), 'Fill the Enrollment Form')}
+    <p><b>Please submit these documents physically on your date of joining${f.joining_date ? ` (${esc(day(f.joining_date))})` : ''}:</b></p>
+    <ul style="padding-left:20px;line-height:1.7">${JOINING_DAY_DOCS.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>
     <p style="font-size:12px;color:#6b7280">The link is meant only for you and works for ${J.LINK_DAYS} days. You can save and come back to it. If something is unclear, write to hr@maxvoltenergy.com.</p>`) };
 }
 function prejoiningMail(f) {

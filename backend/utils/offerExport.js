@@ -11,7 +11,7 @@ const SOURCE = { direct: 'Direct', mrf: 'MRF', recruitment: 'Recruitment' };
 const DISPATCH = { sent: 'Sent', failed: 'Failed', generated: 'Generated, not sent', for_approval: 'Sent for approval' };
 const APPROVAL = { pending: 'Waiting for answer', approved: 'Approved', rejected: 'Rejected', cancelled: 'Withdrawn', expired: 'Expired' };
 const AUDIT = {
-  direct_created: 'Direct offer record created', edited: 'Offer details edited', approval_cancelled: 'Approval request withdrawn', declined: 'Offer marked declined',
+  direct_created: 'Direct offer record created', edited: 'Offer details edited', approval_cancelled: 'Approval request withdrawn', declined: 'Offer marked declined', link_resent: 'Acceptance link resent',
   onboarding_started: 'Onboarding started', onboarding_cancelled: 'Onboarding cancelled', joined: 'Joined (employee profile created)', employee_linked: 'Linked to an existing employee',
 };
 const STATUS_FILL = { sent: 'FFDCFCE7', failed: 'FFFEE2E2', generated: 'FFE5E7EB', for_approval: 'FFFEF3C7' };

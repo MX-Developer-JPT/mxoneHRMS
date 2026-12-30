@@ -189,6 +189,7 @@ export default function OfferLetters() {
   const [moveForm, setMoveForm] = useState({ date: '', reason: '', notify: true });
   const [moving, setMoving] = useState(false);
   const [sendingDocReqId, setSendingDocReqId] = useState(null);
+  const [resendingId, setResendingId] = useState(null);
   const [downloadingConsentId, setDownloadingConsentId] = useState(null);
 
   useEffect(() => { loadData(); }, []);
@@ -229,6 +230,17 @@ export default function OfferLetters() {
       toast.success('Offer marked as declined');
       loadData();
     } catch (e) { toast.error(e.message); }
+  };
+
+  const resendAcceptLink = async (c) => {
+    if (!confirm(`Email the offer acceptance link to ${c.full_name} at ${c.offer_recipient_email || c.email}?`)) return;
+    setResendingId(c.id);
+    try {
+      const res = await base44.functions.invoke('of_resend_link', { candidate_id: c.id });
+      if (res.data?.success) toast.success(`Acceptance link sent to ${res.data.recipient_email}`);
+      else toast.error(res.data?.error || 'The link could not be sent');
+    } catch (e) { toast.error(e.message); }
+    setResendingId(null);
   };
 
   const handleSendDocRequest = async (c) => {
@@ -524,6 +536,12 @@ export default function OfferLetters() {
                           {c.status === 'offered' && c.offer_accept_token && (
                             <Button size="sm" variant="outline" onClick={() => copyAcceptLink(c)} className="text-xs">
                               <Copy className="w-3 h-3 mr-1" /> Copy Link
+                            </Button>
+                          )}
+
+                          {canOffer(role) && c.status === 'offered' && c.offer_accept_token && (
+                            <Button size="sm" variant="outline" onClick={() => resendAcceptLink(c)} disabled={resendingId === c.id} className="text-xs">
+                              {resendingId === c.id ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Send className="w-3 h-3 mr-1" />} Resend Acceptance Link
                             </Button>
                           )}
 
