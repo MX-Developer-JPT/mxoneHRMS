@@ -20,7 +20,7 @@ const fail = (res, error, code = 400, extra = {}) => res.status(code).json({ suc
 export async function offerActor(cu) {
   const u = (cu && await one('SELECT role, custom_role, full_name, email FROM users WHERE id=$1', [cu.id])) || {};
   const has = (...roles) => [u.role, u.custom_role].some((r) => roles.includes(r));
-  return { id: cu?.id, name: u.full_name || u.email || '', isHr: has('hr', 'admin'), canOffer: has('hr', 'admin', 'recruiter') };
+  return { id: cu?.id, name: u.full_name || u.email || '', isAdmin: has('admin'), isHr: has('hr', 'admin'), canOffer: has('hr', 'admin', 'recruiter') };
 }
 // offers made outside recruitment are HR / admin work; recruiters handle the ones that come through recruitment
 export const accessProblem = (actor) => (!actor.canOffer ? 'HR / Recruiter access required' : '');
@@ -318,7 +318,15 @@ export async function handleOffers(name, p, cu, res) {
       const source = R.offerSource(c);
       return { ...d, has_pdf: !!(pdf_base64 || pdf_key), source, requisition_no: reqs.get(requisitionOf(c)) || '', issue_date: d.issue_date || String(d.created_at || '').slice(0, 10), candidate_status: c.status || '', candidate_email: c.email || '', employee_user_id: c.employee_user_id || '', employee_code: c.employee_user_id ? c.employee_code || '' : '' };
     });
-    return res.json({ success: true, rows });
+    return res.json({ success: true, rows, can_delete: actor.isAdmin });
+  }
+
+  if (name === 'of_delete') {
+    if (!actor.isAdmin) return fail(res, 'Only an admin can delete offer letter records', 403);
+    if (!clean(p.candidate_id, 80)) return fail(res, 'Choose the offer to delete');
+    const { deleteOffer } = await import('./offerDelete.js');
+    const done = await oneAtATime(() => deleteOffer(clean(p.candidate_id, 80)));
+    return res.json({ success: true, ...done });
   }
 
   if (name === 'of_export') {

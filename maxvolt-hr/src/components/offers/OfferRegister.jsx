@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
-import { Loader2, Download, FileSpreadsheet } from 'lucide-react';
+import { Loader2, Download, FileSpreadsheet, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { openPdfBlob } from '@/utils/letterhead';
 import { safeDate, serverDate } from '@/lib/dateUtils';
@@ -19,8 +19,27 @@ export default function OfferRegister() {
   const [source, setSource] = useState('all');
   const [status, setStatus] = useState('all');
   const [exporting, setExporting] = useState(false);
+  const [canDelete, setCanDelete] = useState(false);
+  const [deleting, setDeleting] = useState('');
 
-  useEffect(() => { call('of_register', {}).then((d) => setRows(d.rows || [])).catch((e) => { toast.error(e.message); setRows([]); }); }, []);
+  const load = () => call('of_register', {}).then((d) => { setRows(d.rows || []); setCanDelete(!!d.can_delete); }).catch((e) => { toast.error(e.message); setRows([]); });
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // admin only: every version, the PDFs, approvals, history and the acceptance link go, and nothing records it
+  const remove = async (r) => {
+    const versions = rows.filter((x) => x.candidate_id === r.candidate_id).length;
+    const typed = window.prompt(`Permanently delete the offer letter of ${r.candidate_name}?\n\nThis removes all ${versions} version${versions === 1 ? '' : 's'} with their PDFs, approvals, history, signed consent form and acceptance link. No record or trail is kept, and it cannot be undone. Emails already sent stay in the recipients' inboxes.\n\nType the candidate's name to confirm:`);
+    if (typed === null) return;
+    if (typed.trim().toLowerCase() !== String(r.candidate_name || '').trim().toLowerCase()) { toast.error('The name does not match, so nothing was deleted.'); return; }
+    setDeleting(r.candidate_id);
+    try {
+      const d = await call('of_delete', { candidate_id: r.candidate_id });
+      if (!d.success) throw new Error(d.error || 'Could not delete');
+      toast.success(`Offer letter records of ${r.candidate_name} deleted. A new offer can now be sent.`);
+      await load();
+    } catch (e) { toast.error(e.message); }
+    setDeleting('');
+  };
 
   const download = async (id) => {
     try { const d = await call('of_download', { id }); openPdfBlob(d.base64, d.filename, { download: true }); } catch (e) { toast.error(e.message); }
@@ -72,7 +91,8 @@ export default function OfferRegister() {
                   <td className="px-2 py-2 break-all">{r.recipient_email || '—'}</td>
                   <td className="px-2 py-2">{r.by_name}</td>
                   <td className="px-2 py-2 capitalize">{String(r.candidate_status || '').replace(/_/g, ' ')}{r.employee_code && <p className="text-green-700 normal-case">Employee {r.employee_code}</p>}</td>
-                  <td className="px-2 py-2">{r.has_pdf && <button type="button" onClick={() => download(r.id)} className="text-primary flex items-center gap-1"><Download className="w-3 h-3" />PDF</button>}</td>
+                  <td className="px-2 py-2 space-y-1.5">{r.has_pdf && <button type="button" onClick={() => download(r.id)} className="text-primary flex items-center gap-1"><Download className="w-3 h-3" />PDF</button>}
+                    {canDelete && <button type="button" disabled={!!deleting} onClick={() => remove(r)} className="text-red-600 flex items-center gap-1 whitespace-nowrap disabled:opacity-50">{deleting === r.candidate_id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}Delete</button>}</td>
                 </tr>
               ))}
               {!shown.length && <tr><td colSpan={10} className="py-10 text-center text-gray-400">No offer letters to show.</td></tr>}
