@@ -30,7 +30,8 @@ const tenure = (start, end) => {
   const unit = (n, w) => (n ? `${n} ${w}${n === 1 ? '' : 's'}` : '');
   return [unit(months, 'Month'), unit(days, 'Day')].filter(Boolean).join(' ');
 };
-const blankComp = (o) => ({ basic: o?.basic ?? '', hra: o?.hra ?? '', bonus: o?.bonus ?? '', pf: o?.pf !== false });
+const COMPONENTS = ['basic', 'hra', 'conveyance', 'bonus', 'pf_emp', 'pf_employer', 'esi_emp', 'esi_employer'];
+const blankComp = (o) => ({ ...Object.fromEntries(COMPONENTS.map((k) => [k, o?.[k] ?? ''])), pf: o?.pf !== false });
 const ACTIONS = { direct_created: 'Direct offer created', edited: 'Offer details edited', generated: 'Letter generated', sent: 'Offer sent', link_resent: 'Acceptance link resent', send_failed: 'Sending failed', accepted: 'Accepted by the candidate', declined: 'Marked declined', onboarding_started: 'Onboarding started', onboarding_cancelled: 'Onboarding cancelled', joined: 'Joined', employee_linked: 'Linked to an employee profile', documents_requested: 'Documents requested', documents_reminded: 'Document reminder sent', documents_request_failed: 'Document request email failed', approval_requested: 'Approval requested', approval_approved: 'Approved', approval_rejected: 'Approval rejected', approval_cancelled: 'Approval request withdrawn' };
 const call = async (name, args) => { const r = await base44.functions.invoke(name, args); return r?.data || r; };
 
@@ -107,7 +108,7 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
   };
 
   const num = (v) => (v === '' || v === null || v === undefined ? undefined : Number(v));
-  const overrides = { basic: num(comp.basic), hra: num(comp.hra), bonus: num(comp.bonus), pf: comp.pf };
+  const overrides = { ...Object.fromEntries(COMPONENTS.map((k) => [k, num(comp[k])])), pf: comp.pf };
   const payload = (cid) => ({
     ...form, candidate_id: cid || undefined,
     annual_ctc: Number(form.annual_ctc) || 0, stipend_monthly: Number(form.stipend_monthly) || 0,
@@ -366,20 +367,41 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
           {field('Annual CTC (₹) *', 'annual_ctc', 'number', { min: 0 })}
           <div><Label className="text-xs">Monthly gross salary (₹, worked out from the break-up)</Label><Input readOnly className="bg-gray-100" value={salary ? fmt(salary.gross_monthly) : ''} /></div>
         </div>
-        <p className="text-xs text-gray-500">Salary components (monthly ₹; leave blank for the automatic value). Conveyance is the balance of the CTC.</p>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-          {[['Basic', 'basic', salary?.basic_monthly], ['HRA', 'hra', salary?.hra_monthly], [Number(form.annual_ctc) > 1000000 ? 'VPP' : 'Bonus', 'bonus', salary?.bonus_monthly]].map(([l, k, ph]) => (
-            <div key={k}><Label className="text-xs">{l}</Label><Input type="number" min="0" className="h-8 text-xs" placeholder={ph != null ? String(ph) : ''} value={comp[k]} onChange={(e) => setC(k, e.target.value)} /></div>
-          ))}
-          <div><Label className="text-xs">Medical</Label><Input type="number" min="0" className="h-8 text-xs" value={form.medical_contribution} onChange={(e) => set('medical_contribution', e.target.value)} /></div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-gray-500">Monthly amounts (₹). Each is worked out automatically; type over any of them to set it yourself, including 0. Clear the box to go back to automatic.</p>
+          {COMPONENTS.some((k) => comp[k] !== '') && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => setComp(blankComp({ pf: comp.pf }))}>Reset all to automatic</Button>}
         </div>
+        {[
+          ['Earnings', [['Basic', 'basic'], ['HRA', 'hra'], ['Conveyance', 'conveyance']]],
+          ['Employee deductions', [['PF (employee)', 'pf_emp', !comp.pf], ['ESI (employee)', 'esi_emp']]],
+          ['Employer contributions', [['PF (employer)', 'pf_employer', !comp.pf], ['ESI (employer)', 'esi_employer'], [Number(form.annual_ctc) > 1000000 ? 'VPP' : 'Bonus', 'bonus']]],
+        ].map(([group, fields]) => (
+          <div key={group}>
+            <p className="text-[11px] font-semibold text-gray-600 mb-1">{group}</p>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              {fields.map(([l, k, off]) => (
+                <div key={k}>
+                  <Label className="text-xs" htmlFor={`comp-${k}`}>{l}</Label>
+                  <Input id={`comp-${k}`} type="number" min="0" className={`h-8 text-xs ${comp[k] !== '' ? 'border-amber-500 bg-amber-50' : ''}`} disabled={off} placeholder={salary?.auto?.[k] != null ? `Auto: ${salary.auto[k]}` : 'Auto'} value={off ? '' : comp[k]} onChange={(e) => setC(k, e.target.value)} />
+                  {!off && comp[k] !== '' && <button type="button" className="text-[11px] text-amber-700 underline" onClick={() => setC(k, '')}>Manual · use automatic{salary?.auto?.[k] != null ? ` (${fmt(salary.auto[k])})` : ''}</button>}
+                </div>
+              ))}
+              {group === 'Employer contributions' && <div><Label className="text-xs" htmlFor="comp-medical">Medical</Label><Input id="comp-medical" type="number" min="0" className="h-8 text-xs" value={form.medical_contribution} onChange={(e) => set('medical_contribution', e.target.value)} /></div>}
+            </div>
+          </div>
+        ))}
         <div className="flex gap-4 flex-wrap text-xs">
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={comp.pf} onChange={(e) => setC('pf', e.target.checked)} />Provident fund applies</label>
         </div>
         {calcError && <p className="text-sm text-red-600">{calcError}</p>}
         {salary && (
           <div className="border rounded-lg overflow-x-auto">
-            {salary.problems.length > 0 && <p className="bg-red-50 text-red-700 text-xs p-2">{salary.problems.join(' ')}</p>}
+            {salary.problems.length > 0 && (
+              <div className="bg-red-50 text-red-700 text-xs p-2 flex flex-wrap items-center gap-2">
+                <span>{salary.problems.join(' ')}</span>
+                {salary.suggested_ctc > 0 && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => set('annual_ctc', String(salary.suggested_ctc))}>Change CTC to ₹{fmt(salary.suggested_ctc)}</Button>}
+              </div>
+            )}
             <table className="w-full text-xs">
               <thead><tr className="bg-gray-100"><th className="text-left px-3 py-1.5">Component</th><th className="text-right px-3 py-1.5">Annual (₹)</th><th className="text-right px-3 py-1.5">Monthly (₹)</th></tr></thead>
               <tbody>

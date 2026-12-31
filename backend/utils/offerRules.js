@@ -16,10 +16,11 @@ export const ccList = (v) => [...new Set((Array.isArray(v) ? v : String(v ?? '')
 export const SALUTATIONS = ['Mr.', 'Ms.', 'Mrs.'];
 const salutationFor = (gender) => ({ male: 'Mr.', m: 'Mr.', female: 'Ms.', f: 'Ms.' })[String(gender || '').trim().toLowerCase()] || '';
 /**
- * The salary components HR may fix on an offer. The letter has fixed rows, so extra allowances, deductions, gratuity and
- * a fixed conveyance (which would add a "special allowance") are not part of an offer: conveyance is always the balance.
+ * The salary components HR may type over on an offer: the rows of the letter. The letter has no other rows, so extra
+ * allowances, deductions, gratuity and a special allowance are not part of an offer. Blank = the automatic value.
  */
-export const offerOverrides = (o) => (o && typeof o === 'object' ? { basic: o.basic, hra: o.hra, bonus: o.bonus, pf: o.pf !== false } : {});
+export const OVERRIDE_KEYS = ['basic', 'hra', 'conveyance', 'bonus', 'pf_emp', 'pf_employer', 'esi_emp', 'esi_employer'];
+export const offerOverrides = (o) => (o && typeof o === 'object' ? { ...Object.fromEntries(OVERRIDE_KEYS.map((k) => [k, o[k]])), pf: o.pf !== false, special: false } : {});
 export const MAX_ATTACHMENTS = 5;
 export const VALID_EMAIL = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[A-Za-z]{2,}$/;
 const PHONE = /^\+?[\d\s-]{10,15}$/;

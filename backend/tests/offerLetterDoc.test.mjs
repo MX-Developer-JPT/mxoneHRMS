@@ -42,7 +42,7 @@ await t('dates and amounts are written as on the letter', () => {
   assert.deepEqual([amount(950006), amount(0), shortDate('2026-11-08')], ['950,006', '-', '08/Nov/2026']);
 });
 await t('an offer has only the components that are rows of the letter, and still adds up to the CTC', () => {
-  const o = R.offerOverrides({ basic: 40000, conveyance: 3000, gratuity: true, allowances: [{ name: 'Phone', monthly: 500 }], deductions: [{ name: 'X', monthly: 1 }] });
+  const o = R.offerOverrides({ basic: 40000, gratuity: true, allowances: [{ name: 'Phone', monthly: 500 }], deductions: [{ name: 'X', monthly: 1 }] });
   const s = computeOfferSalary(950000, 438, o);
   assert.equal(s.basic_annual + s.hra_annual + s.conveyance_annual, s.gross_annual);
   assert.equal(s.gross_annual + s.pf_employer_annual + s.esi_employer_annual + s.medical_annual + s.bonus_annual, 950000);
