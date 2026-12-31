@@ -12,7 +12,8 @@ import { isRuledOd } from '../utils/odRules.js';
 import { scaleContent, renderOnOnePage, compact, fitLevel } from '../utils/pdfFit.js';
 import { snapshotBefore } from '../utils/regularisationRestore.js';
 import { withName } from '../utils/actorName.js';
-import { withCredited } from '../utils/leaveBalance.js';
+import { withCredited, openYear } from '../utils/leaveBalance.js';
+import { recordAllocation } from '../utils/leaveAllocation.js';
 import { handleCompOff, COMP_OFF_LEGACY } from './compOff.js';
 import { auditCompOffLeave, compOffPolicy } from '../utils/compOffData.js';
 import { compOffChangeSince } from '../utils/compOffRules.js';
@@ -2391,7 +2392,8 @@ async function runLeaveAction(cu, leaveId, action, note) {
       try {
         const balYear = new Date(lv.start_date).getFullYear();
         const balRows = await all("SELECT id,data FROM entities WHERE type='LeaveBalance' AND user_id=$1", [lv.user_id]);
-        const lb = balRows.map(r => JSON.parse(r.data)).find(b => b.leave_policy_id === lv.leave_policy_id && b.year === balYear);
+        const lbAll = balRows.map(r => JSON.parse(r.data)), lbYear = openYear(lbAll, lv.leave_policy_id, balYear);
+        const lb = lbAll.find(b => b.leave_policy_id === lv.leave_policy_id && b.year === lbYear);
         if (lb) {
           const lbUpd = { ...lb, used: (lb.used || 0) + lv.total_days, pending_approval: Math.max((lb.pending_approval || 0) - lv.total_days, 0) };
           await run("UPDATE entities SET data=$1,updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify(lbUpd), balRows.find(r => JSON.parse(r.data).id === lb.id)?.id]);
@@ -2420,7 +2422,8 @@ async function runLeaveAction(cu, leaveId, action, note) {
     try {
       const balYear = new Date(lv.start_date).getFullYear();
       const balRows = await all("SELECT id,data FROM entities WHERE type='LeaveBalance' AND user_id=$1", [lv.user_id]);
-      const lb = balRows.map(r => JSON.parse(r.data)).find(b => b.leave_policy_id === lv.leave_policy_id && b.year === balYear);
+      const lbAll = balRows.map(r => JSON.parse(r.data)), lbYear = openYear(lbAll, lv.leave_policy_id, balYear);
+      const lb = lbAll.find(b => b.leave_policy_id === lv.leave_policy_id && b.year === lbYear);
       if (lb) {
         const lbUpd = { ...lb, pending_approval: Math.max((lb.pending_approval || 0) - lv.total_days, 0), available: (lb.available || 0) + lv.total_days };
         await run("UPDATE entities SET data=$1,updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify(lbUpd), balRows.find(r => JSON.parse(r.data).id === lb.id)?.id]);
@@ -2567,6 +2570,11 @@ router.post('/:name', (req, res, next) => withTestScope(next), async (req, res) 
   if (name.startsWith('mt_')) {
     const { handleMaxtick } = await import('./maxtick.js');
     return await handleMaxtick(name, p, cu, res);
+  }
+  // Leave credits: next grant date and the allocation record (routes/leaveGrants.js) — every lg_* function
+  if (name.startsWith('lg_')) {
+    const { handleLeaveGrants } = await import('./leaveGrants.js');
+    return await handleLeaveGrants(name, p, cu, res);
   }
   // Offer letters: direct and recruitment offers, register, audit and employee linking (routes/offers.js) — every of_* function
   if (name.startsWith('of_')) {
@@ -3080,6 +3088,7 @@ router.post('/:name', (req, res, next) => withTestScope(next), async (req, res) 
       const vlaWeekdayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 
       const year = start.getFullYear();
+      const vlaCrossYear = year !== end.getFullYear();
       const holidayRows = await all("SELECT data FROM entities WHERE type='Holiday'");
       const holidays = holidayRows.map(r => JSON.parse(r.data));
       const holidayDates = new Set(
@@ -3115,7 +3124,10 @@ router.post('/:name', (req, res, next) => withTestScope(next), async (req, res) 
       }
 
       const balRows = await all("SELECT data FROM entities WHERE type='LeaveBalance' AND user_id=$1", [uid]);
-      const bal = balRows.map(r=>JSON.parse(r.data)).find(b=>b.leave_policy_id===leave_policy_id && b.year === year);
+      const balData = balRows.map(r=>JSON.parse(r.data));
+      const balYear = openYear(balData, leave_policy_id, year);
+      const bal = balData.find(b=>b.leave_policy_id===leave_policy_id && b.year === balYear);
+      if (vlaCrossYear) errors.push('Apply separately for the days in each year (up to 31 December, and from 1 January).');
       // No matching balance row (never accrued/imported for this policy+year)
       // means nothing is actually available to draw against — defaulting
       // this to 999 previously told the employee "Valid — 999 days
@@ -3252,12 +3264,14 @@ router.post('/:name', (req, res, next) => withTestScope(next), async (req, res) 
             const merged = { ...existing, total_allocated: value, available: Math.max(value - used - pending, 0) };
             await run("UPDATE entities SET data=$1, updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify(merged), existingRow.id]);
             snapBalB.push({ id: existingRow.id, user_id: emp.user_id, policy_id: policy.id, before: existing, after: merged });
+            await recordAllocation({ user_id: emp.user_id, policy, year, days: merged.available - (Number(existing.available) || 0), kind: 'import', reason: 'Balance import', by: cu.full_name || 'HR', balance_after: merged.available });
             updated++;
           } else {
             const id = uuidv4();
             const d = { id, user_id: emp.user_id, leave_policy_id: policy.id, year, total_allocated: value, accrued_this_year: 0, used: 0, pending_approval: 0, available: value, carried_forward: 0 };
             await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'LeaveBalance',$2,'active',$3)", [id, emp.user_id, JSON.stringify(d)]);
             snapBalB.push({ id, user_id: emp.user_id, policy_id: policy.id, before: null, after: d });
+            await recordAllocation({ user_id: emp.user_id, policy, year, days: value, kind: 'import', reason: 'Balance import', by: cu.full_name || 'HR', balance_after: value });
             created++;
           }
         }
@@ -17484,7 +17498,8 @@ ${signatoryHtml(resolveSigner(await listSignatories(), { role: 'HR Department' }
         try {
           const balYear = new Date(lv.start_date).getFullYear();
           const balRows = await all("SELECT id,data FROM entities WHERE type='LeaveBalance' AND user_id=$1", [lv.user_id]);
-          const hit = balRows.map(r => ({ id: r.id, d: JSON.parse(r.data) })).find(b => b.d.leave_policy_id === lv.leave_policy_id && b.d.year === balYear);
+          const hits = balRows.map(r => ({ id: r.id, d: JSON.parse(r.data) })), hitYear = openYear(hits.map(x => x.d), lv.leave_policy_id, balYear);
+          const hit = hits.find(b => b.d.leave_policy_id === lv.leave_policy_id && b.d.year === hitYear);
           if (hit) {
             const days = Number(lv.total_days) || 0;
             const nb = { ...hit.d, used: Math.max((hit.d.used || 0) - days, 0), available: (hit.d.available || 0) + days };

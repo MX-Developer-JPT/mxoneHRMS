@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import LeaveCredits from '@/components/leave/LeaveCredits';
+import { balanceFor } from '@/lib/leaveYear';
 import useAutoRefresh from '@/lib/useAutoRefresh';
 import { leaveStage, leaveStageLabel } from '@/lib/requestStatus';
 import { useSearchParams } from 'react-router-dom';
@@ -62,6 +64,7 @@ export default function Leave() {
   const [employee, setEmployee] = useState(null);
   const [leavePolicies, setLeavePolicies] = useState([]);
   const [leaveBalances, setLeaveBalances] = useState([]);
+  const [allBalances, setAllBalances] = useState([]);   // earlier years too: a past date draws from its own year
   const [leaveRequests, setLeaveRequests] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -108,8 +111,9 @@ export default function Leave() {
       setLeavePolicies(policies);
 
       const currentYear = new Date().getFullYear();
-      const balances = await base44.entities.LeaveBalance.filter({ user_id: currentUser.id, year: currentYear });
-      setLeaveBalances(balances);
+      const balances = await base44.entities.LeaveBalance.filter({ user_id: currentUser.id });
+      setAllBalances(balances);
+      setLeaveBalances(balances.filter(b => Number(b.year) === currentYear));
 
       const requests = await base44.entities.Leave.filter({ user_id: currentUser.id }, '-created_date');
       setLeaveRequests(requests);
@@ -127,9 +131,15 @@ export default function Leave() {
   const visiblePolicies = leavePolicies.filter(p => (!isRoaster(p) || leaveBalances.some(b => b.leave_policy_id === p.id))
     && (p.code !== 'SL' || sickLeaveEligible(employee)));   // Sick Leave: Manager and above only
 
+  // Days left for the year of the chosen date; before a date is chosen, last year's unused days still count as choosable
+  const thisYear = new Date().getFullYear();
+  const pickBalance = (policyId) => balanceFor(allBalances, policyId, formData.start_date ? Number(formData.start_date.slice(0, 4)) : thisYear);
+  const oldDays = (policyId) => { const b = balanceFor(allBalances, policyId, thisYear - 1); return Number(b?.year) === thisYear - 1 ? Number(b.available) || 0 : 0; };
+
   // Only show policies where the employee has a balance record with > 0 available days
   const availablePolicies = visiblePolicies.filter(p => {
-    const balance = leaveBalances.find(b => b.leave_policy_id === p.id);
+    const balance = pickBalance(p.id);
+    if (!formData.start_date && oldDays(p.id) > 0) return true;
     // If no balance record exists yet, still show (balance may not have been initialized)
     if (!balance) return true;
     return (balance.available || 0) > 0;
@@ -313,10 +323,13 @@ export default function Leave() {
             <Info className="w-5 h-5 text-amber-600 mt-0.5 flex-shrink-0" />
             <div>
               <p className="font-medium text-amber-800">Probation Period Active</p>
-              <p className="text-sm text-amber-700">Earned Leave (EL) will be credited after your confirmation. Casual Leave (CL) is available on pro-rata basis.</p>
+              <p className="text-sm text-amber-700">Earned Leave (EL) and Casual Leave (CL) are credited after your confirmation.</p>
             </div>
           </div>
         )}
+
+        {/* Next credit and the record of everything credited */}
+        <LeaveCredits policies={leavePolicies} />
 
         {/* Leave Balances */}
         <div>
@@ -494,8 +507,9 @@ export default function Leave() {
                   ...(availablePolicies.length === 0
                     ? [{ value: '_none', label: 'No leave balance available' }]
                     : availablePolicies.map(p => {
-                        const balance = leaveBalances.find(b => b.leave_policy_id === p.id);
-                        return { value: p.id, label: `${p.name} (${p.code}) — ${balance?.available?.toFixed(1) || '0'} days left` };
+                        const balance = pickBalance(p.id);
+                        const old = !formData.start_date && oldDays(p.id) > 0 ? `, ${oldDays(p.id).toFixed(1)} for dates in ${thisYear - 1}` : '';
+                        return { value: p.id, label: `${p.name} (${p.code}) — ${balance?.available?.toFixed(1) || '0'} days left${old}` };
                       }))
                 ]}
               />

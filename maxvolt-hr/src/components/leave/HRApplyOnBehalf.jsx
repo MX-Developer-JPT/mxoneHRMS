@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { balanceFor } from '@/lib/leaveYear';
 import { base44 } from '@/api/base44Client';
 import { sickLeaveEligible } from '@/lib/sickLeave';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,6 +19,7 @@ export default function HRApplyOnBehalf({ employees, leavePolicies, loadData, us
   const [selectedEmp, setSelectedEmp] = useState('');
   const [hrEmpOpen, setHrEmpOpen] = useState(false);
   const [balances, setBalances] = useState([]);
+  const [allBalances, setAllBalances] = useState([]);
   const [loadingBalances, setLoadingBalances] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
@@ -39,8 +41,9 @@ export default function HRApplyOnBehalf({ employees, leavePolicies, loadData, us
     setLoadingBalances(true);
     try {
       const currentYear = new Date().getFullYear();
-      const balData = await base44.entities.LeaveBalance.filter({ user_id: userId, year: currentYear });
-      setBalances(balData);
+      const balData = await base44.entities.LeaveBalance.filter({ user_id: userId });
+      setAllBalances(balData);
+      setBalances(balData.filter(b => Number(b.year) === currentYear));
     } catch (err) {
       console.error(err);
     }
@@ -72,8 +75,11 @@ export default function HRApplyOnBehalf({ employees, leavePolicies, loadData, us
     // rejected with a 400, after HR had already been told "ok, applying
     // anyway". No one, including HR applying on an employee's behalf, can
     // create a leave request past the real available balance.
-    const bal = balances.find(b => b.leave_policy_id === form.leave_policy_id);
-    if (bal && days > (bal.available || 0)) {
+    // a past date draws from its own year (casual leave is not carried forward)
+    if (start.getFullYear() !== end.getFullYear()) { toast.error('Apply separately for the days in each year.'); return; }
+    const bal = balanceFor(allBalances, form.leave_policy_id, start.getFullYear());
+    if (!bal) { toast.error(`No ${getPolicyName(form.leave_policy_id)} balance for ${start.getFullYear()}.`); return; }
+    if (days > (bal.available || 0)) {
       toast.error(`This employee only has ${bal.available || 0} day(s) available for ${getPolicyName(form.leave_policy_id)} — cannot apply for ${days} day(s).`);
       return;
     }
@@ -111,8 +117,7 @@ export default function HRApplyOnBehalf({ employees, leavePolicies, loadData, us
         applied_on: new Date().toISOString(),
       });
 
-      // Update leave balance (balances[] is already year-scoped — loadBalances
-      // fetches with { year: currentYear }, so bal is the right year's row)
+      // Update the balance the days were drawn from
       if (bal) {
         await base44.entities.LeaveBalance.update(bal.id, {
           used: (bal.used || 0) + days,

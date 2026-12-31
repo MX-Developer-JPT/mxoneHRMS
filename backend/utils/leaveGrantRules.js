@@ -122,6 +122,8 @@ export function planGrants({ emp, byDate, state, upTo, today, policies }) {
     state.rules_version = RULES_VERSION;
   }
 
+  // these rules end on 31 December 2026; from 2027 workGrants() below applies
+  if (upTo >= WORK_START) upTo = addDays(WORK_START, -1);
   if (state.last_processed < upTo) {
     const next = addDays(state.last_processed, 1);
     due.push(...accrue({ emp, byDate, state, from: next > begin ? next : begin, to: upTo, codes: Object.keys(GRANT_RULES), policies }));
@@ -141,4 +143,96 @@ export function planGrants({ emp, byDate, state, upTo, today, policies }) {
     }
   }
   return due;
+}
+
+/* ── From 1 January 2027: leave is earned by days actually present ──────────────
+   Present = present, late, on duty, work from home or a regularised day (half a day counts 0.5). Weekly offs, holidays,
+   leave and absent days never count. EL: 1 day per 20 present days, 15 a year. CL: 1 per 40, 7 a year. SL: 1 per 40,
+   7 a year (Manager and above). Counted afresh from the attendance each time, so a regularisation approved late is
+   picked up. Days not yet turned into a grant carry into the next year for EL and SL, not for CL. */
+export const WORK_START = '2027-01-01';
+export const WORK_RULES = {
+  EL: { every: 20, yearCap: 15, needsConfirmation: true, carry: true },
+  CL: { every: 40, yearCap: 7, needsConfirmation: true, noInterns: true, carry: false },
+  SL: { every: 40, yearCap: 7, onlyIf: sickLeaveEligible, carry: true },
+};
+const PRESENT = new Set(['present', 'late', 'on_duty', 'work_from_home']);
+export const presentCredit = (rows) => Math.max(0, ...(rows || []).map((r) => (PRESENT.has(r.status) ? 1 : r.status === 'half_day' ? 0.5 : 0)));
+
+/** Why this person does not earn this leave at all right now ('' = they do). */
+export function ineligibleReason(code, emp, ds) {
+  const rule = WORK_RULES[code];
+  if (rule.noInterns && isIntern(emp)) return 'Interns get 1 casual leave every month';
+  if (rule.onlyIf && !rule.onlyIf(emp)) return 'For Manager, Senior Manager and above';
+  if (rule.needsConfirmation && isOnProbation(emp, ds)) return 'Starts after probation is confirmed';
+  return '';
+}
+
+/** Per code: days earned in each year and the present days counted towards the next one. Pure. isOff(date) = weekly off or holiday. */
+export function workTally({ emp, byDate, isOff, upTo }) {
+  const doj = String(emp.date_of_joining || '').slice(0, 10);
+  const begin = doj > WORK_START ? doj : WORK_START;
+  const lastYear = Number((upTo >= WORK_START ? upTo : WORK_START).slice(0, 4));
+  const out = {};
+  for (const [code, rule] of Object.entries(WORK_RULES)) {
+    const years = {};
+    let carry = 0, progress = 0;
+    for (let y = Number(WORK_START.slice(0, 4)); y <= lastYear; y++) {
+      let n = carry;
+      const end = `${y}-12-31` < upTo ? `${y}-12-31` : upTo;
+      for (let ds = begin > `${y}-01-01` ? begin : `${y}-01-01`; ds <= end; ds = addDays(ds, 1)) {
+        if (isOff(ds) || ineligibleReason(code, emp, ds)) continue;
+        n += presentCredit(byDate[ds]);
+      }
+      const earned = Math.min(rule.yearCap, Math.floor(n / rule.every));
+      years[y] = earned;
+      progress = earned >= rule.yearCap ? 0 : n - earned * rule.every;
+      carry = rule.carry ? progress : 0;
+    }
+    out[code] = { years, progress, every: rule.every, cap: rule.yearCap };
+  }
+  return out;
+}
+
+/** Credits now due: everything earned that has not been given yet. Records them in state.grants_by_year; never takes back. */
+export function workGrants({ emp, byDate, isOff, state, upTo, policies }) {
+  const due = [];
+  if (upTo < WORK_START) return due;
+  const tally = workTally({ emp, byDate, isOff, upTo });
+  for (const [code, t] of Object.entries(tally)) {
+    if (!policies[code]) continue;
+    for (const [year, earned] of Object.entries(t.years)) {
+      const used = (state.grants_by_year[year] ||= {});
+      const days = earned - (used[code] || 0);
+      if (days <= 0) continue;
+      used[code] = earned;
+      due.push({ code, year: Number(year), days, why: `completing ${days * t.every} days present` });
+    }
+  }
+  return due;
+}
+
+/** When each leave is next expected, assuming the person is present on every working day from today. Pure. */
+export function nextGrants({ emp, byDate, isOff, today, state }) {
+  const yesterday = addDays(today, -1);
+  const tally = workTally({ emp, byDate, isOff, upTo: yesterday });
+  const from = today > WORK_START ? today : WORK_START;
+  const year = Number(from.slice(0, 4));
+  return Object.entries(tally).map(([code, t]) => {
+    const granted = state?.grants_by_year?.[year]?.[code] || 0;
+    const base = { code, every: t.every, cap: t.cap, granted_this_year: Math.min(granted, t.cap), present_days: t.progress, next_on: '', note: '' };
+    if (code === 'CL' && isIntern(emp)) {
+      const [y, m] = from.split('-').map(Number);
+      return { ...base, every: 0, present_days: 0, next_on: from.endsWith('-01') && today < WORK_START ? from : `${m === 12 ? y + 1 : y}-${String((m % 12) + 1).padStart(2, '0')}-01`, note: '1 casual leave every month' };
+    }
+    const why = ineligibleReason(code, emp, from);
+    if (why) return { ...base, present_days: 0, note: why };
+    let start = from, have = t.progress, note = '';
+    if (Math.max(granted, t.years[year] || 0) >= t.cap) { start = `${year + 1}-01-01`; have = 0; note = `All ${t.cap} days for ${year} are given`; }
+    for (let ds = start, i = 0; i < 500; i++, ds = addDays(ds, 1)) {
+      if (!isOff(ds)) have += 1;
+      if (have >= t.every) return { ...base, next_on: addDays(ds, 1), days_needed: Math.max(0, t.every - (start === from ? t.progress : 0)), note };
+    }
+    return { ...base, note };
+  });
 }

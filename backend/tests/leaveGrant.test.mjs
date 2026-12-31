@@ -25,11 +25,11 @@ t('probation earns neither CL nor EL; counting starts at confirmation', () => {
   assert.deepEqual(run(emp({ employee_status: 'probation', confirmation_date: '' }), fresh(), '2026-11-30'), []);
   assert.equal(total(run(emp({ confirmation_date: '2026-11-01' }), fresh(), '2026-11-20'), 'CL'), 1);
 });
-t('CL and SL stop at 7 in a year', () => {
+t('CL and SL stop at 7 in a year; these working-day rules end on 31 December 2026', () => {
   const state = fresh();
   run(emp({ designation: 'Manager' }), state, '2026-12-31', {});
   run(emp({ designation: 'Manager' }), state, '2027-12-31', {});
-  assert.equal(state.grants_by_year[2027].CL, 7); assert.equal(state.grants_by_year[2027].SL, 7);
+  assert.ok(state.grants_by_year[2026].CL <= 7); assert.equal(state.grants_by_year[2027], undefined); assert.equal(state.last_processed, '2026-12-31');
 });
 t('interns get one CL a month, once, whatever their attendance or probation', () => {
   const intern = emp({ designation: 'Intern', employee_status: 'probation', confirmation_date: '' });

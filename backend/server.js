@@ -479,11 +479,22 @@ cron.schedule('30 9 * * *', async () => {
 }, { timezone: 'Asia/Kolkata' });
 
 // ── Working-day leave grants — 3:00 AM IST (after the 2 AM attendance close) ──
-// CL +1 / 20 working days (confirmed, max 7; interns 1 a month), SL +1 / 20 (manager and above, max 7), EL +1 / 20 (after probation), from 1 Oct 2026.
+// Up to 31 Dec 2026: CL, SL, EL +1 / 20 working days. From 2027 by days present: EL +1 / 20 (max 15), CL and SL +1 / 40 (max 7).
 cron.schedule('0 3 * * *', async () => {
   try { const { runLeaveGrants } = await import('./cron/leaveGrantAutomation.js'); await runLeaveGrants(); }
   catch (err) { console.error('[leave-grant] failed:', err.message); }
 }, { timezone: 'Asia/Kolkata' });
+
+// ── Leave year end — 00:05 IST on 1 January: everything but casual leave is carried forward. Also run by the nightly
+// grant job and after startup, so a server that was down at midnight catches up (it moves each balance only once).
+cron.schedule('5 0 1 1 *', async () => {
+  try { const { rollLeaveYear } = await import('./utils/leaveYear.js'); await rollLeaveYear(); }
+  catch (err) { console.error('[leave-year] failed:', err.message); }
+}, { timezone: 'Asia/Kolkata' });
+setTimeout(async () => {
+  try { const { rollLeaveYear } = await import('./utils/leaveYear.js'); await rollLeaveYear(); }
+  catch (err) { console.error('[leave-year] startup run failed:', err.message); }
+}, 30_000);
 
 // ── Roaster holiday credit — 3:20 AM IST daily (idempotent) ──
 // 1 Roaster per calendar month for every active employee working at Duhai; also catches mid-month transfers.

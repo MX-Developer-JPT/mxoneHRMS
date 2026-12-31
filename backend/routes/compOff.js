@@ -6,7 +6,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { one, all, run, withTransaction } from '../db.js';
 import { dayState, workedAttendance, nonWorkingDay, groupApplications, splitBalance, LIVE } from '../utils/compOffRules.js';
 import { istToday, loadEmployee, loadCalendar, attendanceByDate, claimsFor, compOffConfig, compOffPolicy, compOffMonth, eligibleDays, compOffAudit, POLICY_NAME } from '../utils/compOffData.js';
-import { withCredited } from '../utils/leaveBalance.js';
+import { withCredited, openYear } from '../utils/leaveBalance.js';
+import { recordAllocation } from '../utils/leaveAllocation.js';
 
 const HR = ['hr', 'admin'];
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
@@ -96,20 +97,24 @@ async function ensurePolicy() {
 }
 
 /** Adds (or, with a negative figure, removes) comp off days, inside the caller's transaction. Returns what was applied. */
-async function adjustBalance(client, userId, policyId, year, delta) {
+async function adjustBalance(client, userId, policyId, forYear, delta) {
   await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`Leave:${userId}`]);
   const rows = (await client.query("SELECT id,data FROM entities WHERE type='LeaveBalance' AND user_id=$1", [userId])).rows;
-  const hit = rows.map((r) => ({ rowId: r.id, d: JSON.parse(r.data) })).find((x) => x.d.leave_policy_id === policyId && Number(x.d.year) === year);
+  const mine = rows.map((r) => ({ rowId: r.id, d: JSON.parse(r.data) })), year = openYear(mine.map((x) => x.d), policyId, forYear);
+  const hit = mine.find((x) => x.d.leave_policy_id === policyId && Number(x.d.year) === year);
+  const note = (days, after) => recordAllocation({ user_id: userId, policy_id: policyId, code: 'CO', year, days, kind: 'grant', reason: days > 0 ? 'Comp off approved' : 'Comp off reversed', balance_after: after }, client);
   if (!hit) {
     if (delta <= 0) return 0;
     const id = uuidv4();
     const d = { id, user_id: userId, leave_policy_id: policyId, year, total_allocated: delta, accrued_this_year: delta, used: 0, pending_approval: 0, available: delta, carried_forward: 0 };
     await client.query("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'LeaveBalance',$2,'active',$3)", [id, userId, JSON.stringify(d)]);
+    await note(delta, delta);
     return delta;
   }
   const applied = delta >= 0 ? delta : -Math.min(-delta, Math.max(0, Number(hit.d.available) || 0));   // used or reserved days are not clawed back
   const next = withCredited({ ...hit.d, available: (Number(hit.d.available) || 0) + applied, accrued_this_year: Math.max(0, (Number(hit.d.accrued_this_year) || 0) + applied) });
   await client.query('UPDATE entities SET data=$1, updated_at=NOW()::TEXT WHERE id=$2', [JSON.stringify(next), hit.rowId]);
+  await note(applied, next.available);
   return applied;
 }
 

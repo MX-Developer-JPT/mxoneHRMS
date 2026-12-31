@@ -11,3 +11,14 @@ export function withCredited(b) {
   if (!b || b.leave_policy_id === undefined || b.available === undefined) return b;
   return { ...b, total_allocated: creditedDays(b) };
 }
+
+/**
+ * The year a leave dated in `year` is drawn from. A year that has been carried forward (closed_on) has moved into the
+ * next one; casual leave is never carried, so a past date keeps using that year's casual leave.
+ * maxvolt-hr/src/lib/leaveYear.js mirrors this.
+ */
+export function openYear(balances, policyId, year) {
+  let y = Number(year);
+  while ((balances || []).some((b) => b.leave_policy_id === policyId && Number(b.year) === y && b.closed_on)) y++;
+  return y;
+}

@@ -19,6 +19,8 @@ import LeavePolicyManager from '../components/leave/LeavePolicyManager';
 import LeaveImportUndo from '../components/leave/LeaveImportUndo';
 import LeaveAllocationPanel from '../components/leave/LeaveAllocationPanel';
 import HRApplyOnBehalf from '../components/leave/HRApplyOnBehalf';
+import { balanceFor } from '@/lib/leaveYear';
+import { LeaveCreditsAll } from '../components/leave/LeaveCredits';
 import { resolveHierarchy } from '@/lib/hierarchy';
 
 const STATUS_COLORS = {
@@ -51,6 +53,7 @@ export default function LeaveManagement() {
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [bulkProcessing, setBulkProcessing] = useState(false);
   const [leaveBalances, setLeaveBalances] = useState({}); // { userId_policyId: LeaveBalance }
+  const [balanceRows, setBalanceRows] = useState([]);   // every year: a request draws from the year of its dates
   const [leaveWorkflow, setLeaveWorkflow] = useState(null); // configurable chain from Workflow Builder
   const [importingBalances, setImportingBalances] = useState(false);
   const balanceFileInputRef = useRef(null);
@@ -98,6 +101,7 @@ export default function LeaveManagement() {
         balMap[key] = b;
       });
       setLeaveBalances(balMap);
+      setBalanceRows(allBalances);
 
       // every request: a cap hid older ones, including some still awaiting approval, and froze the counts at that number
       let requests = await base44.entities.Leave.list('-created_date');
@@ -479,6 +483,7 @@ export default function LeaveManagement() {
             {isHR && <TabsTrigger value="balances">Employee Balances</TabsTrigger>}
             {isHR && <TabsTrigger value="history">Leave History</TabsTrigger>}
             {isHR && <TabsTrigger value="allocate">Allocate Leaves</TabsTrigger>}
+            {isHR && <TabsTrigger value="credits">Leave Credits</TabsTrigger>}
             {isHR && <TabsTrigger value="policies">Leave Policies</TabsTrigger>}
             {isHR && <TabsTrigger value="onBehalf">Apply on Behalf</TabsTrigger>}
           </TabsList>
@@ -732,6 +737,12 @@ export default function LeaveManagement() {
             </TabsContent>
           )}
 
+          {isHR && (
+            <TabsContent value="credits">
+              <LeaveCreditsAll policies={leavePolicies} />
+            </TabsContent>
+          )}
+
           <TabsContent value="allocate">
             <LeaveAllocationPanel employees={employees} leavePolicies={leavePolicies} />
           </TabsContent>
@@ -878,7 +889,7 @@ export default function LeaveManagement() {
                                 )}
                                 {/* Leave balance for this policy */}
                                 {(() => {
-                                  const bal = leaveBalances[`${leave.user_id}_${leave.leave_policy_id}`];
+                                  const bal = balanceFor(balanceRows.filter(b => b.user_id === leave.user_id), leave.leave_policy_id, Number(String(leave.start_date).slice(0, 4)));
                                   if (!bal) return null;
                                   const avail = bal.available ?? 0;
                                   const total = bal.total_allocated ?? 0;

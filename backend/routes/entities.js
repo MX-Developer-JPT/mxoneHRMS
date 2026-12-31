@@ -1,4 +1,5 @@
-import { withCredited } from '../utils/leaveBalance.js';
+import { withCredited, openYear, creditedDays } from '../utils/leaveBalance.js';
+import { recordAllocation } from '../utils/leaveAllocation.js';
 import { auditCompOffLeave } from '../utils/compOffData.js';
 import { withName } from '../utils/actorName.js';
 import { Router } from 'express';
@@ -74,7 +75,7 @@ function dedupAttendanceRows(rows) {
 // payroll, loans, insurance claims, and POSH case records for anyone.
 const SENSITIVE_TYPES = new Set([
   'Payroll', 'PayrollConfiguration', 'SalaryStructure', 'Loan', 'InsuranceClaim',
-  'POSHRecord', 'TaxDeclaration', 'Form16', 'BankDetail', 'LeaveBalance', 'Document',
+  'POSHRecord', 'TaxDeclaration', 'Form16', 'BankDetail', 'LeaveBalance', 'LeaveAllocation', 'Document',
   'Reimbursement', 'SalaryRevisionBatch', 'SalaryRevisionLog',
   // Visitor is location-scoped (a Duhai gate admin must never be able to
   // list an E82 visitor by calling the generic list/filter API directly,
@@ -102,7 +103,7 @@ const PRIVILEGED_ROLES = new Set(['hr', 'admin', 'management']);
 // for LeaveBalance, full stop, and the actual reserve/release bookkeeping
 // moved server-side into the Leave create/cancel/delete paths below (see
 // reserveLeaveBalance/releaseLeaveReservation), atomic and race-free.
-const SELF_EDIT_EXEMPT_TYPES = new Set(['LeaveBalance']);
+const SELF_EDIT_EXEMPT_TYPES = new Set(['LeaveBalance', 'LeaveAllocation']);
 
 // Leave balance reservation model: `available` is decremented (and
 // `pending_approval` incremented by the same amount) the INSTANT a Leave
@@ -117,7 +118,8 @@ const SELF_EDIT_EXEMPT_TYPES = new Set(['LeaveBalance']);
 async function reserveLeaveBalance(userId, leavePolicyId, year, days, client) {
   if (!userId || !leavePolicyId || !days) return;
   const balRows = (await client.query("SELECT id,data FROM entities WHERE type='LeaveBalance' AND user_id=$1", [userId])).rows;
-  const balRow = balRows.map(r => ({ id: r.id, d: JSON.parse(r.data) })).find(x => x.d.leave_policy_id === leavePolicyId && x.d.year === year);
+  const parsed = balRows.map(r => ({ id: r.id, d: JSON.parse(r.data) })), useYear = openYear(parsed.map(x => x.d), leavePolicyId, year);
+  const balRow = parsed.find(x => x.d.leave_policy_id === leavePolicyId && x.d.year === useYear);
   if (!balRow) return; // no matching balance row — nothing to reserve against (checkLeaveBalanceSufficiency already let a 0-balance request through as a pre-existing edge case)
   const upd = { ...balRow.d, available: Math.max((balRow.d.available || 0) - days, 0), pending_approval: (balRow.d.pending_approval || 0) + days };
   await client.query("UPDATE entities SET data=$1, updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify(upd), balRow.id]);
@@ -126,7 +128,8 @@ async function reserveLeaveBalance(userId, leavePolicyId, year, days, client) {
 async function releaseLeaveReservation(userId, leavePolicyId, year, days) {
   if (!userId || !leavePolicyId || !days) return;
   const balRows = await all("SELECT id,data FROM entities WHERE type='LeaveBalance' AND user_id=$1", [userId]);
-  const balRow = balRows.map(r => ({ id: r.id, d: JSON.parse(r.data) })).find(x => x.d.leave_policy_id === leavePolicyId && x.d.year === year);
+  const parsed = balRows.map(r => ({ id: r.id, d: JSON.parse(r.data) })), useYear = openYear(parsed.map(x => x.d), leavePolicyId, year);
+  const balRow = parsed.find(x => x.d.leave_policy_id === leavePolicyId && x.d.year === useYear);
   if (!balRow) return;
   const upd = { ...balRow.d, available: (balRow.d.available || 0) + days, pending_approval: Math.max((balRow.d.pending_approval || 0) - days, 0) };
   await run("UPDATE entities SET data=$1, updated_at=NOW()::TEXT WHERE id=$2", [JSON.stringify(upd), balRow.id]);
@@ -713,13 +716,26 @@ async function checkLeaveBalanceSufficiency(res, type, data, client) {
   const balRows = client
     ? (await client.query("SELECT data FROM entities WHERE type='LeaveBalance' AND user_id=$1", [data.user_id])).rows
     : await all("SELECT data FROM entities WHERE type='LeaveBalance' AND user_id=$1", [data.user_id]);
-  const bal = balRows.map(r => JSON.parse(r.data)).find(b => b.leave_policy_id === data.leave_policy_id && b.year === year);
+  if (data.end_date && new Date(data.end_date).getFullYear() !== year) {
+    res.status(400).json({ error: 'Apply separately for the days in each year (up to 31 December, and from 1 January).' });
+    return false;
+  }
+  const balData = balRows.map(r => JSON.parse(r.data)), useYear = openYear(balData, data.leave_policy_id, year);
+  const bal = balData.find(b => b.leave_policy_id === data.leave_policy_id && b.year === useYear);
   const available = bal?.available ?? 0;
   if (data.total_days > available) {
     res.status(400).json({ error: `Insufficient leave balance — requested ${data.total_days} day(s), only ${available} available.` });
     return false;
   }
   return true;
+}
+
+// Days HR adds or removes by hand go into the leave allocation record. Taking leave does not change the total.
+async function recordManualLeave(cu, before, after) {
+  const days = creditedDays(after) - (before ? creditedDays(before) : 0);
+  if (!days) return;
+  const policy = await one("SELECT data FROM entities WHERE type='LeavePolicy' AND id=$1", [after.leave_policy_id]);
+  await recordAllocation({ user_id: after.user_id, policy_id: after.leave_policy_id, code: policy ? JSON.parse(policy.data).code : '', year: after.year, days, kind: 'manual', reason: 'Changed by HR', by: cu.full_name || cu.email || 'HR', balance_after: Number(after.available) || 0 });
 }
 
 /* ── helpers ─────────────────────────────────────────── */
@@ -1378,6 +1394,7 @@ router.post('/:type', async (req, res) => {
   })();
 
   cacheInvalidate(type);
+  if (type === 'LeaveBalance') await recordManualLeave(cu, null, data);
   res.status(201).json(parseRow(row));
 });
 
@@ -1481,6 +1498,9 @@ router.patch('/:type/:id', async (req, res) => {
     if (req.body.status === 'published' && current.status !== 'published') { req.body.publish_date = new Date().toISOString(); req.body.published_by = cu.id; }
   }
   const updated = { ...current, ...req.body, id };
+  if (type === 'LeaveBalance' && current.closed_on && ['available', 'total_allocated', 'pending_approval'].some((f) => f in req.body && Number(req.body[f]) !== Number(current[f]))) {
+    return res.status(400).json({ error: `The ${current.year} balance has been carried forward. Change the balance of the following year.` });
+  }
 
   // Candidate lifecycle: one set of stages and transitions for every screen; the timeline is append-only and only the server writes it.
   if (type === 'Candidate') {
@@ -1546,6 +1566,7 @@ router.patch('/:type/:id', async (req, res) => {
      updated.is_active !== false ? 1 : 0, id]
   );
 
+  if (type === 'LeaveBalance') await recordManualLeave(cu, current, updated);
   if (type === 'Asset') await auditAssetChange(cu, current, updated, patchedAssetType);
   if (type === 'MaintenanceLog' && (updated.status !== current.status || updated.asset_id !== current.asset_id)) await maintenanceChanged(cu, updated, 'updated').catch(e => console.error('[assets] maintenance sync failed:', e.message));
   // A candidate marked JOINED fills one position of their manpower requisition (counted once, closes the requisition when full).
