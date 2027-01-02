@@ -18,6 +18,7 @@ import { applyGatePassHalfDay, clearGatePassHalfDay, applyGatePassOuting } from 
 import { SHORT_BREAK, shortBreakIn, TRAVEL, ACTIVE_TRAVEL, isTravel, istNow, passNo, historyEntry, withHistory, guardPatch, stampTimes, officeGateAdmins, SYSTEM_FIELDS } from '../utils/gatePassRules.js';
 import { isRoasterPolicy, roasterErrors } from '../utils/roaster.js';
 import { loadRoasterConfig } from '../utils/roasterConfig.js';
+import { casualRunError } from '../utils/casualCheck.js';
 import { elBlockedByProbation, sickLeaveEligible, SICK_LEAVE_MESSAGE } from '../cron/leaveGrantAutomation.js';
 import { decorateOvertime, clearOvertimeCache } from '../utils/overtimeData.js';
 import { changedProtected } from '../utils/confirmationRules.js';
@@ -697,6 +698,13 @@ async function checkRoasterRules(res, type, data, client, selfId) {
   return true;
 }
 
+async function checkCasualRun(res, type, data, client, selfId) {
+  if (type !== 'Leave' || data.is_wfh || ['rejected', 'cancelled', 'withdrawn'].includes(data.status)) return true;
+  const error = await casualRunError(data, client, selfId);
+  if (error) { res.status(400).json({ error }); return false; }
+  return true;
+}
+
 // Earned Leave only after probation is confirmed (Admin Panel → Probation & Confirmation); Sick Leave only for Manager and above.
 async function checkElEligibility(res, type, data, client) {
   if (type !== 'Leave' || data.is_wfh || !data.user_id || !data.leave_policy_id) return true;
@@ -1240,6 +1248,7 @@ router.post('/:type', async (req, res) => {
         if (!(await checkRegularisationLimit(res, type, data, client))) { ok = false; return null; }
         if (!(await checkRoasterRules(res, type, data, client))) { ok = false; return null; }
         if (!(await checkElEligibility(res, type, data, client))) { ok = false; return null; }
+        if (!(await checkCasualRun(res, type, data, client))) { ok = false; return null; }
         if (!(await checkLeaveBalanceSufficiency(res, type, data, client))) { ok = false; return null; }
         await client.query(
           `INSERT INTO entities (id, type, user_id, status, is_active, data) VALUES ($1,$2,$3,$4,$5,$6)`,
@@ -1562,6 +1571,7 @@ router.patch('/:type/:id', async (req, res) => {
     if (!(await checkWfhEligibility(res, type, updated))) return;
     if (!(await checkRoasterRules(res, type, updated, null, id))) return;
     if (!(await checkElEligibility(res, type, updated))) return;
+    if (!(await checkCasualRun(res, type, updated, null, id))) return;
     if (!(await checkLeaveBalanceSufficiency(res, type, updated))) return;
   }
 

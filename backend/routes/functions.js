@@ -1,3 +1,4 @@
+import { casualRunError } from '../utils/casualCheck.js';
 import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import jwt from 'jsonwebtoken';
@@ -3150,6 +3151,8 @@ router.post('/:name', (req, res, next) => withTestScope(next), async (req, res) 
       }
       if (vlaPolRow && JSON.parse(vlaPolRow.data).code === 'SL' && !sickLeaveEligible(vlaEmp)) errors.push(SICK_LEAVE_MESSAGE);
       if (adjusted_days > available_balance) errors.push(`Insufficient balance. Available: ${available_balance}, Requested: ${adjusted_days}`);
+      const vlaRunError = await casualRunError({ user_id: uid, leave_policy_id, start_date, end_date, half_day });
+      if (vlaRunError) errors.push(vlaRunError);
       if (adjusted_days > 30) errors.push('Cannot exceed 30 days at once');
       return res.json({ valid:errors.length===0, adjusted_days, available_balance, errors, warnings });
     }
