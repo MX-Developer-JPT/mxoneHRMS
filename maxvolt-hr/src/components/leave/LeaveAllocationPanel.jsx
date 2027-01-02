@@ -1,3 +1,4 @@
+import { sickLeaveEligible, SICK_LEAVE_MESSAGE } from '@/lib/sickLeave';
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -41,7 +42,10 @@ export default function LeaveAllocationPanel({ employees, leavePolicies }) {
     }
     setSaving(true);
     let success = 0;
-    for (const emp of targetEmployees) {
+    const sick = leavePolicies.find(p => p.id === selectedPolicyId)?.code === 'SL';
+    const eligible = sick ? targetEmployees.filter(sickLeaveEligible) : targetEmployees;
+    const skipped = targetEmployees.length - eligible.length;
+    for (const emp of eligible) {
       try {
         const existing = await base44.entities.LeaveBalance.filter({
           user_id: emp.user_id,
@@ -71,7 +75,8 @@ export default function LeaveAllocationPanel({ employees, leavePolicies }) {
         console.error('Error allocating for', emp.user_id, e);
       }
     }
-    toast.success(`Allocated ${daysNum} days to ${success} employee(s)`);
+    if (success) toast.success(`Allocated ${daysNum} days to ${success} employee(s)`);
+    if (skipped) toast.warning(`${skipped} employee(s) skipped. ${SICK_LEAVE_MESSAGE}`);
     setSaving(false);
     setDays('');
   };

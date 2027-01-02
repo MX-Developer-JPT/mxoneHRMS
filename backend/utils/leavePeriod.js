@@ -1,3 +1,5 @@
+import { sickLeaveEligible } from './leaveGrantRules.js';
+
 // Leave taken and balances for a chosen year or month, worked out from the app's own records (with the imported Leave Book
 // for the months it covers). Pure — no database.
 const num = (v) => Number(v) || 0;
@@ -51,6 +53,8 @@ export function leavePeriod({ year, month = 0, toDate = false, today, employees,
 
     const leaveTypes = {};
     for (const p of types) {
+      // no sick leave below Manager: nothing shown unless some was actually taken
+      const noSick = p.code === 'SL' && !sickLeaveEligible(emp);
       const row = balanceRows.find((b) => b.leave_policy_id === p.id);
       const used = (l) => l.leave_policy_id === p.id && ['approved', 'pending'].includes(l.status);
       let taken = r2(mine.filter((l) => l.leave_policy_id === p.id && l.status === 'approved').flatMap((l) => l.charged).filter((c) => c.date >= start && c.date <= end).reduce((s, c) => s + c.days, 0));
@@ -78,6 +82,7 @@ export function leavePeriod({ year, month = 0, toDate = false, today, employees,
         const carried = r2(Math.min(num(row.carried_forward), total));
         account = { carried, granted: r2(total - carried), used: r2(num(row.used)), pending: r2(pending), balance: r2(num(row.closed_on ? row.carried_out : row.available)), closed: !!row.closed_on };
       }
+      if (noSick) { if (taken) leaveTypes[p.code] = { taken, balance: null, source: 'app' }; continue; }
       if (balance !== null || taken) leaveTypes[p.code] = { taken, balance, source, ...(account ? { account } : {}) };
     }
 

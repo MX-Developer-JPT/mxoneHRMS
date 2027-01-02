@@ -33,4 +33,9 @@ t('the year account adds up', () => {
   const balances = [{ user_id: 'u', leave_policy_id: 'el', year: 2026, available: 6, used: 4, pending_approval: 1, carried_forward: 2 }];
   assert.deepEqual(run(2026, 0, { balances }).types.EL.account, { carried: 2, granted: 9, used: 4, pending: 1, balance: 6, closed: false });
 });
+t('no sick leave is shown below Manager', () => {
+  const extra = { policies: [{ id: 'sl', code: 'SL' }], balances: [{ user_id: 'u', leave_policy_id: 'sl', year: 2026, available: 5 }], leaves: [] };
+  assert.equal(run(2026, 0, { ...extra, employees: [{ user_id: 'u', designation: 'Team Leader' }] }).types.SL, undefined);
+  assert.equal(run(2026, 0, { ...extra, employees: [{ user_id: 'u', designation: 'Manager' }] }).types.SL.balance, 5);
+});
 console.log(`\n${n} passed`);

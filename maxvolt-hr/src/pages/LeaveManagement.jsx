@@ -1,3 +1,4 @@
+import { sickLeaveEligible } from '@/lib/sickLeave';
 import React, { useState, useEffect, useRef } from 'react';
 import useAutoRefresh from '@/lib/useAutoRefresh';
 import { afterLeaveDecision, leaveStage, leaveStageLabel } from '@/lib/requestStatus';
@@ -559,7 +560,8 @@ export default function LeaveManagement() {
                             </td>
                             <td className="py-2 pr-4 text-gray-600 text-xs">{emp.department}</td>
                             {leavePolicies.map(p => {
-                              const bal = leaveBalances[`${emp.user_id}_${p.id}`];
+                              const noSick = p.code === 'SL' && !sickLeaveEligible(emp);
+                              const bal = noSick ? null : leaveBalances[`${emp.user_id}_${p.id}`];
                               const avail = bal?.available ?? '—';
                               const total = bal?.total_allocated ?? '—';
                               const used  = bal?.used ?? 0;
@@ -573,7 +575,7 @@ export default function LeaveManagement() {
                                       {used > 0 && <div className="text-xs text-gray-400">Used: {used}</div>}
                                     </div>
                                   ) : (
-                                    <span className="text-gray-300 text-xs">Not set</span>
+                                    <span className="text-gray-300 text-xs">{noSick ? 'Not eligible' : 'Not set'}</span>
                                   )}
                                 </td>
                               );

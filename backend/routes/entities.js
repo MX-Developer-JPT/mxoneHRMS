@@ -705,6 +705,19 @@ async function checkCasualRun(res, type, data, client, selfId) {
   return true;
 }
 
+// No one below Manager can be given sick leave: a new sick leave balance, or a bigger one, is refused (lowering it is fine).
+async function checkSickGrant(res, type, before, after) {
+  if (type !== 'LeaveBalance' || !after.user_id || !after.leave_policy_id) return true;
+  const total = (b) => (b ? Number(b.available || 0) + Number(b.used || 0) + Number(b.pending_approval || 0) : 0);
+  if (total(after) <= total(before)) return true;
+  const policy = await one("SELECT data FROM entities WHERE type='LeavePolicy' AND id=$1", [after.leave_policy_id]);
+  if (!policy || JSON.parse(policy.data).code !== 'SL') return true;
+  const emp = await one("SELECT data FROM entities WHERE type='Employee' AND user_id=$1", [after.user_id]);
+  if (emp && sickLeaveEligible(JSON.parse(emp.data))) return true;
+  res.status(400).json({ error: SICK_LEAVE_MESSAGE });
+  return false;
+}
+
 // Earned Leave only after probation is confirmed (Admin Panel → Probation & Confirmation); Sick Leave only for Manager and above.
 async function checkElEligibility(res, type, data, client) {
   if (type !== 'Leave' || data.is_wfh || !data.user_id || !data.leave_policy_id) return true;
@@ -1204,6 +1217,7 @@ router.post('/:type', async (req, res) => {
   }
 
   if (!(await checkWfhEligibility(res, type, data))) return;
+  if (!(await checkSickGrant(res, type, null, data))) return;
 
   // A gate pass always starts as a pending request in the requester's own name: approval, departure and return
   // are recorded later by the approver / gate admin, so an employee cannot create one that is already approved.
@@ -1574,6 +1588,8 @@ router.patch('/:type/:id', async (req, res) => {
     if (!(await checkCasualRun(res, type, updated, null, id))) return;
     if (!(await checkLeaveBalanceSufficiency(res, type, updated))) return;
   }
+
+  if (!(await checkSickGrant(res, type, current, updated))) return;
 
   let patchedAssetType = null;
   if (type === 'Asset') {

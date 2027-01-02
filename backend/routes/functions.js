@@ -3255,6 +3255,7 @@ router.post('/:name', (req, res, next) => withTestScope(next), async (req, res) 
           if (raw === undefined || raw === null || raw === '') continue;
           const value = Number(raw);
           if (isNaN(value) || value < 0) { errors.push({ row: i + 2, error: `${emp.employee_code}: invalid ${policyCode} value "${raw}"` }); continue; }
+          if (policyCode === 'SL' && value > 0 && !sickLeaveEligible(emp)) { errors.push({ row: i + 2, error: `${emp.employee_code}: ${SICK_LEAVE_MESSAGE}` }); continue; }
 
           const existingRow = await one(
             "SELECT id,data FROM entities WHERE type='LeaveBalance' AND user_id=$1 AND data::jsonb->>'leave_policy_id'=$2 AND (data::jsonb->>'year')::int=$3",
@@ -3506,10 +3507,12 @@ router.post('/:name', (req, res, next) => withTestScope(next), async (req, res) 
       let histCreated = 0, histUpdated = 0;
       const missingPolicyCodes = new Set();
 
+      const sickOk = new Set(parseEntities(await all("SELECT data FROM entities WHERE type='Employee'")).filter(sickLeaveEligible).map(e => e.user_id));
       for (const row of matched) {
         for (const [lt, stats] of Object.entries(row.leaves)) {
           const policyId = policyByCode.get(lt);
           if (!policyId) { missingPolicyCodes.add(lt); continue; }
+          if (lt === 'SL' && !sickOk.has(row.userId)) continue;   // sick leave is for Manager and above only
           const key = `${row.userId}:${policyId}`;
           const existing = balByKey.get(key);
           if (existing) {

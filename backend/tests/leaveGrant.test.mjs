@@ -62,7 +62,7 @@ console.log(`\n${n} passed`);
 
 t('sick leave is for Manager, Senior Manager and above only, by job title', () => {
   const yes = ['Manager', 'manager', 'Senior Manager', 'Sr. Manager - Sales', 'TERRITORY MANAGER', 'Area Sales Manager', 'ASM', 'AGM', 'Deputy General Manager', 'Assistant General Manager', 'Director', 'Plant Head', 'Chief Technical Officer'];
-  const no = ['Assistant Manager', 'ASSISTANT MANAGER', 'Asst. Manager', 'Deputy Manager', 'Dy. Manager', 'Deputy Sales Manager', 'Senior Executive', 'EXECUTIVE', 'Executive Assistant to Director', 'SENIOR ENGINEER', 'Coordinator', 'Management Trainee', 'Intern'];
+  const no = ['Assistant Manager', 'ASSISTANT MANAGER', 'Asst. Manager', 'Deputy Manager', 'Dy. Manager', 'Deputy Sales Manager', 'Senior Executive', 'EXECUTIVE', 'Executive Assistant to Director', 'SENIOR ENGINEER', 'Coordinator', 'Management Trainee', 'Intern', 'Team Leader', 'Team Lead', 'Sales Team Leader', 'Dy Manager'];
   for (const d of yes) assert.equal(sickLeaveEligible({ designation: d, designation_tier: 'executive' }), true, d);
   for (const d of no) assert.equal(sickLeaveEligible({ designation: d, designation_tier: 'manager' }), false, d);
   assert.equal(frontendRule.toString().replace(/\r/g, ''), sickLeaveEligible.toString().replace(/\r/g, ''), 'the screens use the same rule as the server');
