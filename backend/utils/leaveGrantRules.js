@@ -153,7 +153,7 @@ export function planGrants({ emp, byDate, state, upTo, today, policies }) {
 export const WORK_START = '2027-01-01';
 export const WORK_RULES = {
   EL: { every: 20, yearCap: 15, needsConfirmation: true, carry: true },
-  CL: { every: 40, yearCap: 7, needsConfirmation: true, noInterns: true, carry: false },
+  CL: { every: 40, yearCap: 7, noInterns: true, carry: false },   // earned and applied during probation too (appointment letter)
   SL: { every: 40, yearCap: 7, onlyIf: sickLeaveEligible, carry: true },
 };
 const PRESENT = new Set(['present', 'late', 'on_duty', 'work_from_home']);

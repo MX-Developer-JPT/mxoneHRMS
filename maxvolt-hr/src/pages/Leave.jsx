@@ -323,7 +323,7 @@ export default function Leave() {
             <Info className="w-5 h-5 text-amber-600 mt-0.5 flex-shrink-0" />
             <div>
               <p className="font-medium text-amber-800">Probation Period Active</p>
-              <p className="text-sm text-amber-700">Earned Leave (EL) and Casual Leave (CL) are credited after your confirmation.</p>
+              <p className="text-sm text-amber-700">You can apply for Casual Leave (CL) during probation. Earned Leave (EL) is credited after your confirmation.</p>
             </div>
           </div>
         )}

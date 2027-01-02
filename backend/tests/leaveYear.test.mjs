@@ -38,9 +38,9 @@ t('part-earned days carry into the next year for EL and SL, not for CL', () => {
   const byDate = days(30), y28 = workTally({ emp: emp(), byDate, isOff, upTo: '2028-01-01' });
   assert.equal(y28.EL.progress, 10); assert.equal(y28.SL.progress, 30); assert.equal(y28.CL.progress, 0);
 });
-t('eligibility: below manager no SL, probation no EL or CL', () => {
+t('eligibility: below manager no SL; probation earns CL but no EL', () => {
   assert.deepEqual(earned(emp({ designation: 'Engineer' }), days(40)), { EL2027: 2, CL2027: 1 });
-  assert.deepEqual(earned(emp({ designation: 'Engineer', employee_status: 'probation', confirmation_date: '' }), days(40)), {});
+  assert.deepEqual(earned(emp({ designation: 'Engineer', employee_status: 'probation', confirmation_date: '' }), days(40)), { CL2027: 1 });
 });
 t('next credit date counts working days from today', () => {
   const [el, cl] = nextGrants({ emp: emp(), byDate: {}, isOff, today: '2026-12-31', state: {} });
