@@ -26,6 +26,43 @@ function Stat({ label, value, icon: Icon, tone, active, onClick }) {
   );
 }
 
+// Who a direct interview is for: someone new (optionally linked to an open MRF), or a person already on record.
+function DirectCandidate({ sched, setSched, opts }) {
+  const d = sched.direct;
+  const set = (patch) => setSched({ ...sched, direct: { ...d, ...patch } });
+  const field = (key, label, props = {}) => <label className="text-xs text-gray-500 flex flex-col gap-1">{label}<input className={cls} value={d[key]} onChange={(e) => set({ [key]: e.target.value })} {...props} /></label>;
+  const linked = (opts.mrfs || []).find((m) => m.id === d.requisition_id);
+  return (
+    <div className="rounded-lg border p-3 space-y-3">
+      <div className="flex gap-2">
+        {[['new', 'New candidate'], ['existing', 'Already on record']].map(([k, l]) => <Button key={k} type="button" size="sm" variant={d.mode === k ? 'default' : 'outline'} onClick={() => setSched({ ...sched, ids: [], results: null, direct: { ...d, mode: k } })}>{l}</Button>)}
+      </div>
+      {d.mode === 'existing' ? (
+        <label className="text-xs text-gray-500 flex flex-col gap-1">Candidate
+          <select className={cls} value={sched.ids[0] || ''} onChange={(e) => setSched({ ...sched, ids: e.target.value ? [e.target.value] : [], results: null })}>
+            <option value="">Choose a candidate…</option>
+            {(opts.candidates || []).map((c) => <option key={c.id} value={c.id}>{c.name}{c.position ? ` — ${c.position}` : ''}{c.mrf_no ? ` (${c.mrf_no})` : ''} · {c.status_label}</option>)}
+          </select>
+        </label>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="text-xs text-gray-500 flex flex-col gap-1 sm:col-span-2">Manpower requisition (MRF)
+            <select className={cls} value={d.requisition_id} onChange={(e) => set({ requisition_id: e.target.value })}>
+              <option value="">Not linked to an MRF</option>
+              {(opts.mrfs || []).map((m) => <option key={m.id} value={m.id}>{m.mrf_no || 'Older'} — {m.position}{m.department ? ` (${m.department})` : ''}</option>)}
+            </select>
+          </label>
+          {field('full_name', 'Full name')}
+          {field('email', 'Email', { type: 'email' })}
+          {field('phone', 'Contact number', { type: 'tel' })}
+          {linked ? <p className="text-xs text-gray-600 self-end pb-2">{linked.position} · {linked.department || '—'}</p> : field('position', 'Position')}
+          {!linked && <label className="text-xs text-gray-500 flex flex-col gap-1">Department<select className={cls} value={d.department} onChange={(e) => set({ department: e.target.value })}><option value="">Not specified</option>{(opts.departments || []).map((x) => <option key={x}>{x}</option>)}</select></label>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function InterviewManagement() {
   const [user, setUser] = useState(null);
   const [data, setData] = useState({ stats: {}, interviews: [] });
@@ -78,16 +115,20 @@ export default function InterviewManagement() {
   };
 
   // ── schedule ──
-  const openSchedule = (ids) => setSched({ ids, round_key: opts.rounds[0]?.key || '', interviewer_ids: [], date: '', time: '10:00', duration_minutes: 45, mode: 'video', meeting_link: '', location: '', instructions: '', remarks: '', stagger: false, notify: true, override_reason: '', results: null });
+  const openDirect = () => openSchedule([], { mode: 'new', full_name: '', email: '', phone: '', position: '', department: '', requisition_id: '' });
+  const openSchedule = (ids, direct = null) => setSched({ ids, direct, round_key: opts.rounds[0]?.key || '', interviewer_ids: [], date: '', time: '10:00', duration_minutes: 45, mode: 'video', meeting_link: '', location: '', instructions: '', remarks: '', stagger: false, notify: true, override_reason: '', results: null });
   const submitSchedule = async () => {
     setBusy(true);
     try {
-      const d = await rh('rh_interview_schedule', { candidate_ids: sched.ids, ...sched });
+      const typed = sched.direct?.mode === 'new';
+      if (sched.direct && !typed && !sched.ids.length) { toast.error('Choose the candidate'); setBusy(false); return; }
+      const d = await rh('rh_interview_schedule', { ...sched, direct: undefined, candidate_ids: typed ? [] : sched.ids, person: typed ? sched.direct : undefined });
+      if (d.existing_candidate) toast.info('This person was already on record — their existing candidate profile was used');
       const bad = d.results.filter((r) => !r.ok);
       toast.success(`${d.scheduled} interview(s) scheduled${d.results.some((r) => r.emailed) ? ' — invitations sent' : ''}`);
-      if (bad.length) setSched({ ...sched, ids: bad.map((b) => b.candidate_id), results: bad }); else setSched(null);
+      if (bad.length) setSched({ ...sched, direct: null, ids: bad.map((b) => b.candidate_id), results: bad }); else setSched(null);
       setPick(new Set()); await load();
-    } catch (e) { const bad = e.data?.results?.filter((r) => !r.ok); if (bad?.length) setSched({ ...sched, results: bad }); toast.error(e.message === 'Something went wrong' && bad?.length ? bad[0].error : e.message); }
+    } catch (e) { const bad = e.data?.results?.filter((r) => !r.ok); if (bad?.length) setSched({ ...sched, ...(e.data.candidate_id ? { direct: null, ids: [e.data.candidate_id] } : {}), results: bad }); toast.error(e.message === 'Something went wrong' && bad?.length ? bad[0].error : e.message); }
     setBusy(false);
   };
 
@@ -109,9 +150,9 @@ export default function InterviewManagement() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Interview Management</h1>
-          <p className="text-sm text-gray-500 mt-1">Only candidates the Hiring Manager / HOD recommended by email appear in the scheduling pool.</p>
+          <p className="text-sm text-gray-500 mt-1">Schedule candidates recommended through an MRF review, or use Direct interview for anyone else.</p>
         </div>
-        {canManage && <div className="flex gap-2"><Button variant="outline" onClick={() => run('rh_interview_remind_feedback', {}, 'Feedback reminders sent')} disabled={busy}><BellRing className="w-4 h-4 mr-1" />Remind pending feedback</Button><Button onClick={load} variant="outline"><RefreshCw className="w-4 h-4" /></Button>{['hr', 'admin'].includes(user?.custom_role || user?.role) && <Button variant="outline" onClick={() => setSettingsOpen(true)}>Settings</Button>}</div>}
+        {canManage && <div className="flex gap-2 flex-wrap"><Button onClick={openDirect}><CalendarCheck className="w-4 h-4 mr-1" />Direct interview</Button><Button variant="outline" onClick={() => run('rh_interview_remind_feedback', {}, 'Feedback reminders sent')} disabled={busy}><BellRing className="w-4 h-4 mr-1" />Remind pending feedback</Button><Button onClick={load} variant="outline"><RefreshCw className="w-4 h-4" /></Button>{['hr', 'admin'].includes(user?.custom_role || user?.role) && <Button variant="outline" onClick={() => setSettingsOpen(true)}>Settings</Button>}</div>}
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3">
@@ -205,10 +246,11 @@ export default function InterviewManagement() {
       {/* schedule */}
       <Dialog open={!!sched} onOpenChange={(o) => !o && !busy && setSched(null)}>
         <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Schedule interview{sched?.ids?.length > 1 ? `s (${sched.ids.length} candidates)` : ''}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{sched?.direct ? 'Direct interview' : `Schedule interview${sched?.ids?.length > 1 ? `s (${sched.ids.length} candidates)` : ''}`}</DialogTitle></DialogHeader>
           {sched && (
             <div className="space-y-3 text-sm">
-              <div className="text-xs text-gray-600">{sched.ids.map((id) => opts.awaiting.find((a) => a.id === id)?.name || id).join(', ')}</div>
+              {sched.direct ? <DirectCandidate sched={sched} setSched={setSched} opts={opts} />
+                : <div className="text-xs text-gray-600">{sched.ids.map((id) => opts.awaiting.find((a) => a.id === id)?.name || opts.candidates?.find((a) => a.id === id)?.name || sched.results?.find((r) => r.candidate_id === id)?.name || id).join(', ')}</div>}
               {sched.results?.map((r, k) => <p key={k} className="text-xs text-red-600 bg-red-50 rounded px-2 py-1">{r.name}: {r.error}</p>)}
               {sched.results?.some((r) => r.needs_override) && <input className={`${cls} w-full`} placeholder="Reason for an authorised override (HR / admin)" value={sched.override_reason} onChange={(e) => setSched({ ...sched, override_reason: e.target.value })} />}
               <div className="grid grid-cols-2 gap-3">

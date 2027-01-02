@@ -11,6 +11,10 @@ import { cacheInvalidate } from './entities.js';
 
 const ELIGIBLE = ['interview_recommended', 'next_round_recommended'];
 const LEGACY_ELIGIBLE = ['applied', 'screening', 'shortlisted'];           // a candidate with no requisition (older records)
+// Who can be given an interview now: recommended by the Hiring Manager / HOD, or a candidate outside that review —
+// one with no requisition, or one added through "Direct interview" (which may still be linked to an MRF).
+const canSchedule = (c) => ELIGIBLE.includes(c.status) || ((!reqKey(c) || c.interview_source === 'direct') && LEGACY_ELIGIBLE.includes(c.status || 'applied'));
+const OPEN_MRF = ['published', 'pending_hr_publication', 'on_hold', 'approved'];   // requisitions a direct interview may be linked to
 const wants = (cfg, event, who) => (cfg.notify?.[event]?.[who] ?? LC.DEFAULT_NOTIFY[event]?.[who]) !== false;
 const MODE = { online: 'video', video: 'video', offline: 'in_person', in_person: 'in_person', phone: 'phone' };
 const modeLabel = (m) => ({ video: 'Online', in_person: 'Offline (in person)', phone: 'Phone' }[m] || m || '');
@@ -19,6 +23,46 @@ const istMs = (s) => { const t = Date.parse(`${String(s).slice(0, 16)}:00+05:30`
 const endMs = (i) => istMs(i.scheduled_date) + (Number(i.duration_minutes) || 30) * 60000;
 const fmtDate = (s) => new Date(istMs(s)).toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Kolkata' });
 const fmtTime = (s) => new Date(istMs(s)).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
+
+/** The typed details of a direct-interview candidate, checked. */
+async function directPerson(input) {
+  const clean = (v, n = 120) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const person = { full_name: clean(input.full_name), email: clean(input.email).toLowerCase(), phone: clean(input.phone, 20), position: clean(input.position), department: clean(input.department), requisition_id: clean(input.requisition_id, 80) };
+  let req = null;
+  if (person.requisition_id) {
+    req = await loadReq(person.requisition_id);
+    if (!req || !OPEN_MRF.includes(req.status)) return { error: 'The chosen requisition is not open' };
+    person.position = reqTitle(req) || person.position; person.department = req.department || person.department;
+  }
+  if (person.full_name.length < 2) return { error: 'Enter the candidate\u2019s full name' };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.email)) return { error: 'Enter a valid email address for the candidate' };
+  if (!/^\+?[\d\s-]{10,15}$/.test(person.phone)) return { error: 'Enter a valid contact number' };
+  if (!person.position) return { error: 'Enter the position the candidate is interviewed for' };
+  return { person, req };
+}
+
+// One person, one candidate record (per requisition): the same e-mail or mobile number is the same person. Looking and adding
+// run one at a time, so two quick clicks cannot add the record twice.
+let adding = Promise.resolve();
+function directCandidate({ person, req }, cx) {
+  const task = async () => {
+    const phone10 = person.phone.replace(/\D/g, '').slice(-10);
+    const found = (await all("SELECT id, data FROM entities WHERE type='Candidate' ORDER BY created_at DESC")).map((r) => ({ ...jparse(r.data), id: r.id }))
+      .find((c) => (!req || reqKey(c) === req.id) && (String(c.email || '').trim().toLowerCase() === person.email || String(c.phone || '').replace(/\D/g, '').slice(-10) === phone10));
+    if (found) return { candidate: found, existing: true };
+    const id = uuidv4(), at = nowIso();
+    const candidate = {
+      id, full_name: person.full_name, email: person.email, phone: person.phone, position_applied: person.position, department: person.department,
+      ...(req ? { requisition_id: req.id } : {}), status: 'applied', source: 'direct_interview', interview_source: 'direct', applied_date: new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10),
+      created_by: cx.cu.id, created_at: at, timeline: [{ type: 'status', to: 'applied', text: `Added for a direct interview${req?.requisition_id ? ` under ${req.requisition_id}` : ''}`, by: cx.cu.id, by_name: cx.name, at }],
+    };
+    await run("INSERT INTO entities(id,type,user_id,status,data) VALUES($1,'Candidate',NULL,'applied',$2)", [id, JSON.stringify(candidate)]);
+    cacheInvalidate('Candidate');
+    return { candidate, existing: false };
+  };
+  const result = adding.then(task, task); adding = result.catch(() => {});
+  return result;
+}
 
 async function loadInterview(id) { const r = await one("SELECT id, data, created_at FROM entities WHERE type='Interview' AND id=$1", [id]); return r ? { ...jparse(r.data), id: r.id } : null; }
 async function saveInterview(i) { const { _created, ...d } = i; await run("UPDATE entities SET data=$1, status=$2, updated_at=NOW()::TEXT WHERE id=$3 AND type='Interview'", [JSON.stringify(d), d.status || 'scheduled', d.id]); cacheInvalidate('Interview'); }
@@ -105,11 +149,21 @@ const H = {
     if (!access.all && !access.reqIds.size) return fail(res, 'Not allowed', 403);
     const cfg = await loadConfig();
     const cands = (await all("SELECT id, data FROM entities WHERE type='Candidate'")).map((r) => ({ ...jparse(r.data), id: r.id }));
-    const awaiting = cands.filter((c) => access.can('Candidate', c) && (ELIGIBLE.includes(c.status) || (!reqKey(c) && LEGACY_ELIGIBLE.includes(c.status || 'applied'))));
+    const awaiting = cands.filter((c) => access.can('Candidate', c) && canSchedule(c));
     const ivs = await allInterviews();
-    const reqNo = Object.fromEntries((await all("SELECT id, data FROM entities WHERE type='JobRequisition'")).map((r) => [r.id, jparse(r.data)?.requisition_id || '']));
+    const reqs = (await all("SELECT id, data FROM entities WHERE type='JobRequisition'")).map((r) => ({ ...jparse(r.data), id: r.id }));
+    const reqNo = Object.fromEntries(reqs.map((r) => [r.id, r.requisition_id || '']));
+    // "Direct interview" (HR / recruiters): open requisitions it may be linked to, departments, and anyone already on record
+    let direct = {};
+    if (hasAny(cx, RECRUIT)) {
+      direct = {
+        mrfs: reqs.filter((r) => OPEN_MRF.includes(r.status)).map((r) => ({ id: r.id, mrf_no: r.requisition_id || '', position: reqTitle(r), department: r.department || '' })).sort((a, b) => b.mrf_no.localeCompare(a.mrf_no) || a.position.localeCompare(b.position)),
+        departments: [...new Set((await all("SELECT data FROM entities WHERE type='Department'")).map((r) => String(jparse(r.data)?.name || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+        candidates: cands.filter((c) => access.can('Candidate', c) && !['joined', 'offer_accepted', 'offered'].includes(c.status)).map((c) => ({ id: c.id, name: candName(c), email: c.email || '', position: c.position_applied || '', mrf_no: reqNo[reqKey(c)] || '', status_label: LC.statusLabel(c.status) })).sort((a, b) => a.name.localeCompare(b.name)),
+      };
+    }
     const rows = awaiting.map((c) => ({ id: c.id, mrf_no: reqNo[reqKey(c)] || '', name: candName(c), status: c.status || 'applied', status_label: LC.statusLabel(c.status), position: c.position_applied || '', requisition_id: reqKey(c), department: c.department || '', email: c.email || '', rounds_done: ivs.filter((i) => i.candidate_id === c.id && i.status === 'completed').length }));
-    return res.json({ success: true, rounds: cfg.rounds.filter((r) => r.active !== false), awaiting: rows, criteria: LC.FEEDBACK_CRITERIA });
+    return res.json({ success: true, rounds: cfg.rounds.filter((r) => r.active !== false), awaiting: rows, criteria: LC.FEEDBACK_CRITERIA, ...direct });
   },
 
   async rh_interview_list({ p, cx, res }) {
@@ -131,15 +185,16 @@ const H = {
       && (!p.candidate_id || i.candidate_id === p.candidate_id) && (!p.round_key || i.round_key === p.round_key) && (!p.from || String(i.scheduled_date).slice(0, 10) >= p.from) && (!p.to || String(i.scheduled_date).slice(0, 10) <= p.to);
     const filtered = list.filter(f);
     const cands = (await all("SELECT data FROM entities WHERE type='Candidate'")).map((r) => jparse(r.data)).filter(Boolean);
-    const awaitingN = cands.filter((c) => access.can('Candidate', c) && (ELIGIBLE.includes(c.status) || (!reqKey(c) && LEGACY_ELIGIBLE.includes(c.status || 'applied'))) && (!p.requisition_id || reqKey(c) === p.requisition_id) && (!p.department || p.department === 'all' || c.department === p.department)).length;
+    const awaitingN = cands.filter((c) => access.can('Candidate', c) && canSchedule(c) && (!p.requisition_id || reqKey(c) === p.requisition_id) && (!p.department || p.department === 'all' || c.department === p.department)).length;
     const shown = p.status && p.status !== 'all' ? filtered.filter((i) => (p.status === 'pending_feedback' ? i.feedback_pending : p.status === 'rescheduled' ? (i.reschedule_count || 0) > 0 : i.status === p.status)) : filtered;
     return res.json({ success: true, stats: stats(filtered, awaitingN), interviews: shown.sort((a, b) => String(b.scheduled_date).localeCompare(String(a.scheduled_date))) });
   },
 
   async rh_interview_schedule({ p, cx, res }) {
     if (!hasAny(cx, RECRUIT)) return fail(res, 'Only HR / recruiters can schedule interviews', 403);
-    const ids = [...new Set([].concat(p.candidate_ids || p.candidate_id || []).filter(Boolean))];
-    if (!ids.length) return fail(res, 'Choose at least one candidate');
+    let ids = [...new Set([].concat(p.candidate_ids || p.candidate_id || []).filter(Boolean))];
+    const person = p.person || null;   // a direct interview for someone typed in: added only once the rest of the form is valid
+    if (!ids.length && !person) return fail(res, 'Choose at least one candidate');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date || '') || !/^\d{2}:\d{2}$/.test(p.time || '')) return fail(res, 'Choose the interview date and time');
     const duration = Math.min(480, Math.max(10, Number(p.duration_minutes) || 30));
     const mode = MODE[p.mode || p.interview_mode] || 'video';
@@ -156,11 +211,20 @@ const H = {
     const P = await people();
     const existing = await allInterviews();
     const results = []; const created = [];
+    let added = null;
+    if (!ids.length) {
+      const checked = await directPerson(person);
+      if (checked.error) return fail(res, checked.error);
+      const busy = existing.some((x) => x.status === 'scheduled' && (x.interviewer_ids || []).some((u) => interviewers.includes(u)) && istMs(x.scheduled_date) < base + duration * 60000 && endMs(x) > base);
+      if (busy && !p.ignore_conflicts) return res.json({ success: false, conflict: true, error: 'An interviewer is already booked at that time' });
+      added = await directCandidate(checked, cx);
+      ids = [added.candidate.id];
+    }
     for (let k = 0; k < ids.length; k++) {
       const c = await loadCand(ids[k]);
       if (!c) { results.push({ candidate_id: ids[k], ok: false, error: 'Candidate not found' }); continue; }
       const st = c.status || 'applied';
-      const eligible = ELIGIBLE.includes(st) || (!reqKey(c) && LEGACY_ELIGIBLE.includes(st));
+      const eligible = canSchedule(c);
       let override = false;
       if (!eligible) {
         if (['hr', 'admin'].includes(role) && String(p.override_reason || '').trim().length >= 5) override = true;
@@ -188,7 +252,7 @@ const H = {
       created.push(iv); results.push({ candidate_id: c.id, name: candName(c), ok: true, interview_id: id, emailed: mailed });
     }
     cacheInvalidate('Interview');
-    return res.json({ success: results.some((r) => r.ok), scheduled: created.length, results });
+    return res.json({ success: results.some((r) => r.ok), scheduled: created.length, results, ...(added ? { candidate_id: added.candidate.id, existing_candidate: added.existing } : {}) });
   },
 
   async rh_interview_reschedule({ p, cx, res }) {
