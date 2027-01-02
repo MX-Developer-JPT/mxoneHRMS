@@ -30,9 +30,10 @@ async function history(userId, states, policies) {
 }
 
 /** Leave taken and balances for a past (or the current) year or month — HR / admin. */
-async function periodView(p) {
+async function periodView(p, only = null) {
   const year = Number(p.year) || Number(istToday().slice(0, 4)), month = Math.min(12, Math.max(0, Number(p.month) || 0));
-  const load1 = async (type, where = '', args = []) => (await all(`SELECT id, user_id, data FROM entities WHERE type='${type}'${where}`, args)).map((r) => { const d = JSON.parse(r.data); return { ...d, id: d.id || r.id, user_id: d.user_id || r.user_id }; });
+  const load1 = async (type, where = '', args = []) => (await all(`SELECT id, user_id, data FROM entities WHERE type='${type}'${where}`, args)).map((r) => { const d = JSON.parse(r.data); return { ...d, id: d.id || r.id, user_id: d.user_id || r.user_id }; })
+    .filter((d) => !only || ['LeavePolicy', 'Holiday'].includes(type) || d.user_id === only);   // an employee's own view
   const policies = await load1('LeavePolicy');
   const states = new Map((await load1('LeaveGrantState')).map((s) => [s.user_id, s]));
   return leavePeriod({
@@ -40,7 +41,7 @@ async function periodView(p) {
     employees: (await load1('Employee')).filter((e) => e.user_id),
     balances: await load1('LeaveBalance'),
     leaves: await load1('Leave', " AND LEFT(data::jsonb->>'start_date',10) <= $1 AND LEFT(data::jsonb->>'end_date',10) >= $2", [`${year}-12-31`, `${year}-01-01`]),
-    credits: await history(null, states, policies),
+    credits: await history(only, states, policies),
     ledger: await load1('LeaveHistory'),
     holidays: new Set((await load1('Holiday')).map((h) => String(h.date || '').slice(0, 10))),
   });
@@ -50,7 +51,8 @@ export async function handleLeaveGrants(name, p, cu, res) {
   if (!cu) return res.status(401).json({ error: 'Sign in first' });
   const role = await one('SELECT role, custom_role FROM users WHERE id=$1', [cu.id]);
   const hr = ['hr', 'admin'].includes(role?.custom_role || role?.role);
-  if (name === 'lg_period') return hr ? res.json({ success: true, ...(await periodView(p)) }) : res.status(403).json({ error: 'HR or admin access required' });
+  // HR / admin see everyone; anyone else only themselves (p.mine also narrows HR to their own page)
+  if (name === 'lg_period') return res.json({ success: true, ...(await periodView(p, !hr || p.mine ? cu.id : null)) });
   const userId = name === 'lg_all' ? null : String(p.user_id || cu.id);
   if (!hr && userId !== cu.id) return res.status(403).json({ error: 'HR or admin access required' });
   if (!['lg_status', 'lg_all'].includes(name)) return res.status(404).json({ error: 'Unknown function' });

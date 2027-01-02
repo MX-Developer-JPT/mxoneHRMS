@@ -70,7 +70,15 @@ export function leavePeriod({ year, month = 0, toDate = false, today, employees,
       const key = LEDGER_KEY[p.code];
       if (key && bookMonth && bookMonth[`balance_${key}`] != null) { balance = num(bookMonth[`balance_${key}`]); source = 'book'; }
       if (key && bookMonth && !taken && num(bookMonth[`taken_${key}`])) taken = num(bookMonth[`taken_${key}`]);
-      if (balance !== null || taken) leaveTypes[p.code] = { taken, balance, source };
+      // the year's account: carried forward + granted − used − awaiting approval = balance
+      let account = null;
+      if (row) {
+        const pending = row.closed_on ? 0 : num(row.pending_approval);
+        const total = r2(num(row.closed_on ? row.carried_out : row.available) + num(row.used) + pending);
+        const carried = r2(Math.min(num(row.carried_forward), total));
+        account = { carried, granted: r2(total - carried), used: r2(num(row.used)), pending: r2(pending), balance: r2(num(row.closed_on ? row.carried_out : row.available)), closed: !!row.closed_on };
+      }
+      if (balance !== null || taken) leaveTypes[p.code] = { taken, balance, source, ...(account ? { account } : {}) };
     }
 
     rows.push({

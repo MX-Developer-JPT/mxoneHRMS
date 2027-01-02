@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import LeavePeriodView from '@/components/leave/LeavePeriodView';
 import LeaveCredits from '@/components/leave/LeaveCredits';
 import { balanceFor } from '@/lib/leaveYear';
 import useAutoRefresh from '@/lib/useAutoRefresh';
@@ -392,11 +393,17 @@ export default function Leave() {
           </div>
         </div>
 
+        {/* What was granted and taken this year, and the history of any year or month */}
+        <Card>
+          <CardHeader><CardTitle className="text-lg">Leave summary &amp; history</CardTitle></CardHeader>
+          <CardContent><LeavePeriodView self key={leaveRequests.map(l => l.status).join()} /></CardContent>
+        </Card>
+
         {/* Leave History — current month by default, browse previous months
             or switch to a calendar view via MonthRequestFilter. */}
         <Card>
           <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <CardTitle className="text-lg">Leave History</CardTitle>
+            <CardTitle className="text-lg">Leave requests</CardTitle>
             <MonthRequestFilter monthDate={historyMonth} onMonthChange={setHistoryMonth} viewMode={historyView} onViewModeChange={setHistoryView} />
           </CardHeader>
           <CardContent>

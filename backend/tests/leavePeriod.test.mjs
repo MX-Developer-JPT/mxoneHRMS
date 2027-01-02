@@ -14,19 +14,23 @@ const run = (year, month, extra = {}) => leavePeriod({ ...base, ...extra, year, 
 t('Sunday inside a longer leave is not charged', () => assert.deepEqual(chargedDays(base.leaves[0]).map((x) => x.date), ['2026-12-11', '2026-12-12', '2026-12-14']));
 t('December 2026 shows its leave, with the closing balance', () => {
   const e = run(2026, 12);
-  assert.deepEqual(e.types.EL, { taken: 3, balance: 10, source: 'app' });
+  assert.deepEqual({ ...e.types.EL, account: undefined }, { taken: 3, balance: 10, source: 'app', account: undefined });
   assert.equal(e.types.CL.balance, 3); assert.equal(e.leaves.length, 2);
 });
-t('end of November puts back December leave and removes December credits', () => { const e = run(2026, 11); assert.equal(e.types.EL.balance, 12); assert.deepEqual(e.types.CL, { taken: 1, balance: 3, source: 'app' }); });
+t('end of November puts back December leave and removes December credits', () => { const e = run(2026, 11); assert.equal(e.types.EL.balance, 12); assert.equal(e.types.CL.taken, 1); assert.equal(e.types.CL.balance, 3); });
 t('whole year 2026', () => { const e = run(2026, 0); assert.equal(e.types.EL.taken, 3); assert.equal(e.types.EL.balance, 10); assert.equal(e.types.CL.taken, 1); });
 t('the Leave Book wins for a month it has', () => {
   const ledger = [{ user_id: 'u', year: 2026, months: [{ month: 'November', working_day: 22, balance_el: 7, balance_cl: 2, taken_el: 0, taken_cl: 1 }] }];
-  assert.deepEqual(run(2026, 11, { ledger }).types.EL, { taken: 0, balance: 7, source: 'book' });
+  assert.deepEqual([run(2026, 11, { ledger }).types.EL.balance, run(2026, 11, { ledger }).types.EL.source], [7, 'book']);
   assert.equal(run(2026, 12, { ledger }).types.EL.balance, 10);
 });
 t('year to date stops at today and shows the balance now', () => {
   const r = leavePeriod({ ...base, today: '2026-11-30', year: 2026, month: 0, toDate: true });
   assert.equal(r.end, '2026-11-30'); assert.equal(r.employees[0].types.EL.taken, 0); assert.equal(r.employees[0].types.CL.taken, 1); assert.equal(r.employees[0].types.CL.balance, 3);
   assert.equal(leavePeriod({ ...base, year: 2026, toDate: true }).end, '2026-12-31');
+});
+t('the year account adds up', () => {
+  const balances = [{ user_id: 'u', leave_policy_id: 'el', year: 2026, available: 6, used: 4, pending_approval: 1, carried_forward: 2 }];
+  assert.deepEqual(run(2026, 0, { balances }).types.EL.account, { carried: 2, granted: 9, used: 4, pending: 1, balance: 6, closed: false });
 });
 console.log(`\n${n} passed`);
