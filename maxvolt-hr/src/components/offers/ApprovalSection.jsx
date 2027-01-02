@@ -13,7 +13,7 @@ const TONE = { pending: 'border-amber-300 bg-amber-50 text-amber-900', approved:
 
 // Approval of one offer letter: choose an employee, who approves or rejects from the email. `current` is the request that
 // decides whether the offer may be sent; `onRequest(userId, note)` sends the letter as it stands on the form.
-export default function ApprovalSection({ current, canCancel, disabled, busy, onRequest, onCancel, onRefresh }) {
+export default function ApprovalSection({ current, canCancel, disabled, reason, fixes, busy, onRequest, onCancel, onRefresh }) {
   const [people, setPeople] = useState(null);
   const [text, setText] = useState('');
   const [note, setNote] = useState('');
@@ -85,6 +85,9 @@ export default function ApprovalSection({ current, canCancel, disabled, busy, on
         {busy === 'approval' ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <UserCheck className="w-4 h-4 mr-2" />}
         {current ? 'Request approval again' : 'Request approval'}
       </Button>
+      {/* a greyed-out button always says what it is waiting for */}
+      {(reason || !chosen) && <p role="status" className="text-xs font-medium text-amber-700">{reason ? `“Request approval” is off: ${reason}` : 'Pick the approver above to turn on “Request approval”.'}</p>}
+      {reason && fixes}
     </div>
   );
 }

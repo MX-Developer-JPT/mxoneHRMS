@@ -152,6 +152,24 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
   const blocked = !options || missing.length > 0 || badRecipient || badCc.length > 0 || ccAll().length > 10 || (!intern && (!salary || salary.problems.length > 0));
   const joined = candidate?.status === 'joined';
 
+  // ways out when the typed salary components do not fit the CTC: take the excess off HRA or Conveyance, or move the CTC
+  const excess = salary ? Math.ceil(((salary.components_annual || 0) - salary.annual_ctc) / 12) : 0;
+  const trim = excess > 0 && salary.problems.length > 0 && ['hra', 'conveyance'].find((k) => comp[k] !== '' && Number(comp[k]) >= excess);
+  const salaryFixes = !intern && salary?.problems.length > 0 && (trim || salary.suggested_ctc > 0) ? (
+    <div className="flex flex-wrap gap-2">
+      {trim && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => setC(trim, String(Number(comp[trim]) - excess))}>Reduce {trim === 'hra' ? 'HRA' : 'Conveyance'} to ₹{fmt(Number(comp[trim]) - excess)}</Button>}
+      {salary.suggested_ctc > 0 && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => set('annual_ctc', String(salary.suggested_ctc))}>Change CTC to ₹{fmt(salary.suggested_ctc)}</Button>}
+    </div>
+  ) : null;
+  // every reason at once, so that fixing one does not just uncover the next
+  const whyBlocked = joined ? 'this candidate has already joined.' : [
+    missing.length && `still needed: ${missing.join(', ')}.`,
+    !intern && salary?.problems.join(' '),
+    !intern && !salary && Number(form.annual_ctc) > 0 && 'the salary break-up is not worked out yet.',
+    badRecipient && 'the recipient email address is not valid.',
+    (badCc.length > 0 || ccAll().length > 10) && 'check the CC addresses under Send.',
+  ].filter(Boolean).join(' Also, ');
+
   // A new direct offer gets its record the first time it is saved, previewed or sent.
   const ensureRecord = async () => {
     if (id) return id;
@@ -399,7 +417,7 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
             {salary.problems.length > 0 && (
               <div className="bg-red-50 text-red-700 text-xs p-2 flex flex-wrap items-center gap-2">
                 <span>{salary.problems.join(' ')}</span>
-                {salary.suggested_ctc > 0 && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => set('annual_ctc', String(salary.suggested_ctc))}>Change CTC to ₹{fmt(salary.suggested_ctc)}</Button>}
+                {salaryFixes}
               </div>
             )}
             <table className="w-full text-xs">
@@ -430,7 +448,7 @@ export default function OfferBuilder({ candidateId = null, canOverride, onClose,
       </Section>
 
       <Section title="Approval">
-        <ApprovalSection current={approval} canCancel={canOverride} busy={busy} disabled={blocked || joined} onRequest={requestApproval} onCancel={cancelApproval} onRefresh={() => loadTrail(id)} />
+        <ApprovalSection current={approval} canCancel={canOverride} busy={busy} disabled={blocked || joined} reason={whyBlocked} fixes={salaryFixes} onRequest={requestApproval} onCancel={cancelApproval} onRefresh={() => loadTrail(id)} />
       </Section>
 
       <Section title="Send">
