@@ -21,6 +21,7 @@ import LeaveAllocationPanel from '../components/leave/LeaveAllocationPanel';
 import HRApplyOnBehalf from '../components/leave/HRApplyOnBehalf';
 import { balanceFor } from '@/lib/leaveYear';
 import { LeaveCreditsAll } from '../components/leave/LeaveCredits';
+import LeavePeriodView from '@/components/leave/LeavePeriodView';
 import { resolveHierarchy } from '@/lib/hierarchy';
 
 const STATUS_COLORS = {
@@ -67,7 +68,7 @@ export default function LeaveManagement() {
   const [reqFrom, setReqFrom] = useState('');
   const [reqTo, setReqTo] = useState('');
   const [historyImportResult, setHistoryImportResult] = useState(null);
-  const [expandedHistoryUser, setExpandedHistoryUser] = useState(null);
+  const [pastBalances, setPastBalances] = useState(false);
   const historyFileInputRef = useRef(null);
 
   useEffect(() => { loadData(); }, []);
@@ -490,6 +491,11 @@ export default function LeaveManagement() {
 
           {isHR && (
             <TabsContent value="balances">
+              <div className="flex gap-2 mb-3">
+                <Button size="sm" variant={pastBalances ? 'outline' : 'default'} onClick={() => setPastBalances(false)}>Current balances</Button>
+                <Button size="sm" variant={pastBalances ? 'default' : 'outline'} onClick={() => setPastBalances(true)}>Previous months &amp; years</Button>
+              </div>
+              {pastBalances ? <Card><CardContent className="pt-6"><LeavePeriodView /></CardContent></Card> : (
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between flex-wrap gap-2">
                   <CardTitle className="flex items-center gap-2 text-base">
@@ -582,6 +588,7 @@ export default function LeaveManagement() {
                   </div>
                 </CardContent>
               </Card>
+              )}
             </TabsContent>
           )}
 
@@ -590,7 +597,7 @@ export default function LeaveManagement() {
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between flex-wrap gap-2">
                   <CardTitle className="flex items-center gap-2 text-base">
-                    <FileText className="w-4 h-4" /> Leave History — {historyYear}
+                    <FileText className="w-4 h-4" /> Leave History
                   </CardTitle>
                   <div className="flex flex-wrap gap-2 items-center">
                     <Select value={String(historyYear)} onValueChange={(v) => { const y = Number(v); setHistoryYear(y); loadLeaveHistory(y); }}>
@@ -626,8 +633,10 @@ export default function LeaveManagement() {
                   </div>
                 </CardHeader>
                 <CardContent>
+                  <LeavePeriodView key={historyImportResult ? JSON.stringify(historyImportResult) : 'view'} />
+                  <div className="border-t mt-6 pt-4">
                   <p className="text-xs text-gray-500 mb-3">
-                    Import the full Leave Book workbook (e.g. "LEAVE DETAILS JAN-DEC.xlsx" — sheets: Other EMP Data / Manager Leave Data / Intern Leave data / Left Employee) to set every employee's EL/CL/SL balance from the ledger and save the month-by-month history below. Re-importing the same file is safe — unchanged balances are left untouched.
+                    <strong>Excel Leave Book.</strong> The year selector and buttons at the top of this card belong to it. Import the full Leave Book workbook (e.g. "LEAVE DETAILS JAN-DEC.xlsx" — sheets: Other EMP Data / Manager Leave Data / Intern Leave data / Left Employee) to set every employee's EL/CL/SL balance from the ledger and save the month-by-month history below. Re-importing the same file is safe — unchanged balances are left untouched.
                   </p>
                   <LeaveImportUndo onChanged={() => { loadLeaveHistory(historyYear); }} />
                   {historyImportResult && (
@@ -638,88 +647,7 @@ export default function LeaveManagement() {
                       <div className="bg-red-50 border border-red-100 rounded-lg p-2"><p className="text-lg font-bold text-red-700">{historyImportResult.not_found_count}</p><p className="text-red-600">Not Found</p></div>
                     </div>
                   )}
-                  {historyLoading ? (
-                    <div className="flex items-center justify-center py-8 gap-2 text-gray-500"><Loader2 className="w-4 h-4 animate-spin" /> Loading leave history…</div>
-                  ) : leaveHistory.length === 0 ? (
-                    <p className="text-center text-gray-400 py-8">No leave history imported for {historyYear} yet</p>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-sm">
-                        <thead>
-                          <tr className="border-b text-left">
-                            <th className="pb-2 font-semibold text-gray-700 pr-4">Employee</th>
-                            <th className="pb-2 font-semibold text-gray-700 pr-4">Source</th>
-                            <th className="pb-2 font-semibold text-gray-700 pr-4 text-center">EL</th>
-                            <th className="pb-2 font-semibold text-gray-700 pr-4 text-center">CL</th>
-                            <th className="pb-2 font-semibold text-gray-700 pr-4 text-center">SL</th>
-                            <th className="pb-2 font-semibold text-gray-700 pr-4"></th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {leaveHistory.map(h => (
-                            <React.Fragment key={h.user_id}>
-                              <tr className="border-b hover:bg-gray-50 transition-colors">
-                                <td className="py-2 pr-4">
-                                  <div className="font-medium text-gray-900">{h.employee_name}{h.is_left_employee && <Badge className="ml-2 bg-gray-100 text-gray-600 text-xs">Left</Badge>}</div>
-                                  <div className="text-xs text-gray-500">{h.employee_code} · {h.designation}</div>
-                                </td>
-                                <td className="py-2 pr-4 text-xs text-gray-500">{h.source_sheet}</td>
-                                {['EL', 'CL', 'SL'].map(lt => {
-                                  const l = h.leaves?.[lt];
-                                  return (
-                                    <td key={lt} className="py-2 pr-4 text-center">
-                                      {l ? <span><span className="font-semibold text-green-700">{l.available}</span><span className="text-gray-400">/{l.total_allocated}</span></span> : <span className="text-gray-300 text-xs">—</span>}
-                                    </td>
-                                  );
-                                })}
-                                <td className="py-2 pr-4">
-                                  <Button size="sm" variant="ghost" onClick={() => setExpandedHistoryUser(expandedHistoryUser === h.user_id ? null : h.user_id)}>
-                                    {expandedHistoryUser === h.user_id ? 'Hide months' : 'Show months'}
-                                  </Button>
-                                </td>
-                              </tr>
-                              {expandedHistoryUser === h.user_id && (
-                                <tr>
-                                  <td colSpan={6} className="pb-3">
-                                    <div className="overflow-x-auto bg-gray-50 rounded-lg p-2">
-                                      <table className="text-xs w-full">
-                                        <thead>
-                                          <tr className="text-gray-500">
-                                            <th className="px-2 py-1 text-left">Month</th>
-                                            <th className="px-2 py-1 text-center">Working Days</th>
-                                            <th className="px-2 py-1 text-center">Taken EL</th>
-                                            <th className="px-2 py-1 text-center">Taken CL</th>
-                                            {h.leaves?.SL && <th className="px-2 py-1 text-center">Taken SL</th>}
-                                            <th className="px-2 py-1 text-center">Balance EL</th>
-                                            <th className="px-2 py-1 text-center">Balance CL</th>
-                                            {h.leaves?.SL && <th className="px-2 py-1 text-center">Balance SL</th>}
-                                          </tr>
-                                        </thead>
-                                        <tbody>
-                                          {h.months.map(m => (
-                                            <tr key={m.month} className="border-t border-gray-200">
-                                              <td className="px-2 py-1 font-medium">{m.month}</td>
-                                              <td className="px-2 py-1 text-center">{m.working_day ?? '—'}</td>
-                                              <td className="px-2 py-1 text-center">{m.taken_el ?? '—'}</td>
-                                              <td className="px-2 py-1 text-center">{m.taken_cl ?? '—'}</td>
-                                              {h.leaves?.SL && <td className="px-2 py-1 text-center">{m.taken_sl ?? '—'}</td>}
-                                              <td className="px-2 py-1 text-center">{m.balance_el ?? '—'}</td>
-                                              <td className="px-2 py-1 text-center">{m.balance_cl ?? '—'}</td>
-                                              {h.leaves?.SL && <td className="px-2 py-1 text-center">{m.balance_sl ?? '—'}</td>}
-                                            </tr>
-                                          ))}
-                                        </tbody>
-                                      </table>
-                                    </div>
-                                  </td>
-                                </tr>
-                              )}
-                            </React.Fragment>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+                  </div>
                 </CardContent>
               </Card>
             </TabsContent>
