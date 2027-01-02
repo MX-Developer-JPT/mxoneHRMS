@@ -11,7 +11,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Badge } from "@/components/ui/badge";
 import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
-import { statusOf as mrfStatusOf, PRIORITY_CLS as MRF_PRIORITY_CLS, fmt as mrfFmt } from '@/lib/mrf';
+import { mrf, statusOf as mrfStatusOf, PRIORITY_CLS as MRF_PRIORITY_CLS, fmt as mrfFmt } from '@/lib/mrf';
+import { requisitionSheet } from '@/lib/requisitionExport';
 import { format } from 'date-fns';
 import useAutoRefresh from '@/lib/useAutoRefresh';
 import {
@@ -79,6 +80,7 @@ export default function JobRequisitions() {
   const [editedJD, setEditedJD] = useState('');
   const [importing, setImporting] = useState(false);
   const importFileRef = useRef(null);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => { loadData(); }, []);
 
@@ -401,6 +403,35 @@ Return ONLY the job description content as plain text with clear section headers
     XLSX.writeFile(wb, 'Job_Requisition_Import_Template.xlsx');
   };
 
+  // Every requisition, whatever the search and filters on screen say.
+  const downloadAllRequisitions = async () => {
+    setExporting(true);
+    try {
+      const [XLSX, all, options] = await Promise.all([
+        import('xlsx'),
+        base44.entities.JobRequisition.list('-created_date', 10000),
+        mrf('mrf_options').catch(() => null), // only for the dropdown labels
+      ]);
+      if (!all.length) { toast.error('There are no requisitions to download'); return; }
+      const { headers, widths, rows } = requisitionSheet(all, {
+        name: getUserName,
+        statusLabel: (r) => (r.mrf_version === 2 ? mrfStatusOf(r).label : STATUS_CONFIG[r.status]?.label || r.status || ''),
+        masters: options?.masters,
+      });
+      const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+      ws['!cols'] = widths.map((wch) => ({ wch }));
+      ws['!autofilter'] = { ref: ws['!ref'] };
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Job Requisitions');
+      XLSX.writeFile(wb, `Job_Requisitions_${new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10)}.xlsx`);
+      toast.success(`Downloaded ${rows.length} requisition(s)`);
+    } catch (err) {
+      toast.error('Download failed: ' + err.message);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const handleImportFile = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -485,6 +516,12 @@ Return ONLY the job description content as plain text with clear section headers
             <p className="text-gray-500 text-sm mt-1">Manage hiring requests through an approval & JD workflow</p>
           </div>
           <div className="flex gap-2 flex-wrap">
+            {canCreate && (
+              <Button variant="outline" disabled={exporting} onClick={downloadAllRequisitions} title="Download every job requisition as an Excel file">
+                {exporting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
+                {exporting ? 'Preparing…' : 'Download All'}
+              </Button>
+            )}
             {isAdmin && (
               <>
                 <Button variant="outline" onClick={downloadRequisitionTemplate} title="Download an Excel template for bulk-importing existing job requisitions">
