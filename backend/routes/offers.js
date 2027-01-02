@@ -240,14 +240,14 @@ let queue = Promise.resolve();
 const oneAtATime = (fn) => { const run = queue.then(fn, fn); queue = run.catch(() => {}); return run; };
 
 const escHtml = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-function offerLinkMail(c, link) {
+function offerLinkMail(c, link, extended = false) {
   const what = c.offer_kind === 'internship' ? 'internship offer' : 'offer';
   const till = c.offer_valid_till ? new Date(c.offer_valid_till).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }) : '';
   return {
     subject: 'Reminder: accept your offer from Maxvolt Energy Industries Limited',
     html: `<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;color:#1a1a1a;font-size:14px">
   <p>Dear <strong>${escHtml(c.full_name)}</strong>,</p>
-  <p>Here is the link to accept your ${what}${c.designation ? ` for the post of <strong>${escHtml(c.designation)}</strong>` : ''}${till ? `. It is valid until <strong>${till}</strong>` : ''}.</p>
+  <p>Here is the link to accept your ${what}${c.designation ? ` for the post of <strong>${escHtml(c.designation)}</strong>` : ''}${till ? (extended ? `. The offer had lapsed and is open again: it is now valid until <strong>${till}</strong>` : `. It is valid until <strong>${till}</strong>`) : ''}.</p>
   <p style="margin:22px 0"><a href="${escHtml(link)}" style="display:inline-block;background:#ea580c;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600">Accept Offer Letter</a></p>
   <p style="font-size:12px;color:#6b7280">The link is meant only for you. For any queries, write to hr@maxvoltenergy.com.</p>
   <p>Warm regards,<br/><strong>Human Resources</strong><br/>Maxvolt Energy Industries Limited</p></div>`,
@@ -390,18 +390,25 @@ export async function handleOffers(name, p, cu, res) {
     await offerAudit(candidate.id, 'approval_cancelled', actor, { approver_name: cancelled.approver_name, reason });
     return res.json({ success: true });
   }
-  // the same link again, without issuing a new letter
+  // the same link again, without issuing a new letter; a lapsed offer is opened again for its usual number of days
   if (name === 'of_resend_link') {
     if (candidate.status !== 'offered' || !candidate.offer_accept_token) return fail(res, 'Only an offer that is waiting for a reply has an acceptance link to resend.');
-    if (candidate.offer_valid_till && new Date(candidate.offer_valid_till) < new Date()) return fail(res, 'This offer has expired, so its link no longer works. Use Resend Offer to issue it again with a new validity.');
+    const expired = !!candidate.offer_valid_till && new Date(candidate.offer_valid_till) < new Date();
+    const days = Math.min(180, Math.max(1, Number(candidate.offer_draft?.offer_valid_days) || 7));
+    const validTill = expired ? new Date(`${R.addDays(istToday(), days)}T23:59:00+05:30`).toISOString() : candidate.offer_valid_till;
     const recipient = String(candidate.offer_recipient_email || candidate.email || '').trim();
     if (!R.VALID_EMAIL.test(recipient)) return fail(res, 'The candidate has no valid e-mail address.');
     const { sendEmail } = await import('../utils/email.js');
-    const mail = offerLinkMail(candidate, `${process.env.APP_URL || 'https://maxone.maxvoltenergy.com'}/offer-accept/${candidate.offer_accept_token}`);
+    const mail = offerLinkMail({ ...candidate, offer_valid_till: validTill }, `${process.env.APP_URL || 'https://maxone.maxvoltenergy.com'}/offer-accept/${candidate.offer_accept_token}`, expired);
     try { await sendEmail({ to: recipient, ...mail, meta: { source: 'offer-link', confirm: true } }); }
     catch (e) { console.warn('[offers] resending the acceptance link failed:', e.message); return fail(res, 'The email could not be sent. Please try again, or use Copy Link.'); }
-    await offerAudit(candidate.id, 'link_resent', actor, { recipient_email: recipient });
-    return res.json({ success: true, recipient_email: recipient });
+    // only once the mail has left: a failed send does not reopen the offer
+    if (expired) {
+      const fresh = await loadCandidate(candidate.id);
+      await saveCandidate({ ...fresh, offer_valid_till: validTill, timeline: appendTimeline(fresh, { type: 'note', text: `Expired offer reopened until ${R.addDays(istToday(), days)}; acceptance link resent`, by: cu.id, by_name: actor.name }) });
+    }
+    await offerAudit(candidate.id, 'link_resent', actor, { recipient_email: recipient, ...(expired ? { reactivated_till: validTill } : {}) });
+    return res.json({ success: true, recipient_email: recipient, reactivated: expired, valid_till: validTill || '' });
   }
   if (name === 'of_mark_declined') {
     if (candidate.status !== 'offered') return fail(res, 'Only an offer that is waiting for a reply can be marked declined.');

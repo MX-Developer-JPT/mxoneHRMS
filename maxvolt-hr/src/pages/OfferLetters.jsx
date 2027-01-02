@@ -233,11 +233,15 @@ export default function OfferLetters() {
   };
 
   const resendAcceptLink = async (c) => {
-    if (!confirm(`Email the offer acceptance link to ${c.full_name} at ${c.offer_recipient_email || c.email}?`)) return;
+    const lapsed = c.offer_valid_till && new Date(c.offer_valid_till) < new Date();
+    if (!confirm(`${lapsed ? 'This offer has expired. Sending the link opens it again for a new validity period.\n\n' : ''}Email the offer acceptance link to ${c.full_name} at ${c.offer_recipient_email || c.email}?`)) return;
     setResendingId(c.id);
     try {
       const res = await base44.functions.invoke('of_resend_link', { candidate_id: c.id });
-      if (res.data?.success) toast.success(`Acceptance link sent to ${res.data.recipient_email}`);
+      if (res.data?.success) {
+        toast.success(`Acceptance link sent to ${res.data.recipient_email}${res.data.reactivated ? `. The offer is open again until ${new Date(res.data.valid_till).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}` : ''}`);
+        loadData(true);
+      }
       else toast.error(res.data?.error || 'The link could not be sent');
     } catch (e) { toast.error(e.message); }
     setResendingId(null);
