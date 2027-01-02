@@ -15,25 +15,30 @@ const STATUS = { approved: 'bg-green-100 text-green-800', pending: 'bg-yellow-10
 export default function LeavePeriodView() {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth() + 1);
+  const [span, setSpan] = useState(String(now.getMonth() + 1));   // a month number, 'year' or 'ytd'
+  const [view, setView] = useState('employees');
   const [q, setQ] = useState('');
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState('');
 
+  const ytd = span === 'ytd' && year === now.getFullYear();   // only the running year has a "to date"
+  const month = Number(span) || 0;
+
   useEffect(() => {
     let current = true;
     setData(null); setError(''); setOpen('');
-    base44.functions.invoke('lg_period', { year, month })
+    base44.functions.invoke('lg_period', { year, month, to_date: ytd })
       .then((r) => { const d = r.data || r; if (!current) return; if (d.success) setData(d); else setError(d.error || 'Could not load the leave records'); })
       .catch((e) => current && setError(e.message));
     return () => { current = false; };
-  }, [year, month]);
+  }, [year, month, ytd]);
 
   const years = Array.from({ length: now.getFullYear() - 2024 + 1 }, (_, i) => now.getFullYear() - i);
   const needle = q.trim().toLowerCase();
   const rows = (data?.employees || []).filter((e) => !needle || `${e.name} ${e.employee_code} ${e.department} ${e.designation}`.toLowerCase().includes(needle));
-  const period = month ? `${MONTHS[month - 1]} ${year}` : String(year);
+  const period = month ? `${MONTHS[month - 1]} ${year}` : ytd ? `${year} to date` : String(year);
+  const entries = rows.flatMap((e) => e.leaves.map((l) => ({ ...l, emp: e }))).sort((a, b) => b.from.localeCompare(a.from) || a.emp.name.localeCompare(b.emp.name));
   const past = data && data.end < new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
 
   const download = async () => {
@@ -43,7 +48,7 @@ export default function LeavePeriodView() {
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.map((e) => Object.fromEntries([['Code', e.employee_code], ['Employee', e.name], ['Department', e.department],
         ...data.codes.flatMap((c) => [[`${c} taken`, e.types[c]?.taken ?? ''], [`${c} balance`, e.types[c]?.balance ?? '']])]))), 'Balances');
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.flatMap((e) => e.leaves.map((l) => ({ Code: e.employee_code, Employee: e.name, Leave: l.code, From: dmy(l.from), To: dmy(l.to), [`Days in ${period}`]: l.days, Status: l.status, Reason: l.reason })))), 'Leaves');
-      XLSX.writeFile(wb, `Leave_${month ? `${year}-${String(month).padStart(2, '0')}` : year}.xlsx`);
+      XLSX.writeFile(wb, `Leave_${month ? `${year}-${String(month).padStart(2, '0')}` : ytd ? `${year}_to_date` : year}.xlsx`);
     } catch (e) { toast.error('Download failed: ' + e.message); }
   };
 
@@ -55,16 +60,34 @@ export default function LeavePeriodView() {
           <Input className="pl-9 h-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, code, department..." aria-label="Search employees" />
         </div>
         <select className={sel} aria-label="Year" value={year} onChange={(e) => setYear(Number(e.target.value))}>{years.map((y) => <option key={y} value={y}>{y}</option>)}</select>
-        <select className={sel} aria-label="Month" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
-          <option value={0}>Whole year</option>
+        <select className={sel} aria-label="Period" value={span === 'ytd' && !ytd ? 'year' : span} onChange={(e) => setSpan(e.target.value)}>
+          <option value="year">Whole year</option>
+          {year === now.getFullYear() && <option value="ytd">Year to date</option>}
           {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
         </select>
         <Button size="sm" variant="outline" onClick={download} disabled={!rows.length}><Download className="w-3.5 h-3.5 mr-1" /> Download {period}</Button>
       </div>
-      <p className="text-xs text-gray-500">Each cell shows leave taken in {period} and the balance {past ? `at the end of ${period}` : 'now'}.{month && past ? ' Balances for past months come from the imported Leave Book where it has that month, and are otherwise worked back from the app’s leave and credit records.' : ''}</p>
+      <div className="flex gap-2">
+        <Button size="sm" variant={view === 'employees' ? 'default' : 'outline'} onClick={() => setView('employees')}>By employee</Button>
+        <Button size="sm" variant={view === 'entries' ? 'default' : 'outline'} onClick={() => setView('entries')}>All leave entries{data ? ` (${entries.length})` : ''}</Button>
+      </div>
+      {view === 'employees' && <p className="text-xs text-gray-500">Each cell shows leave taken in {period} and the balance {past ? `at the end of ${period}` : 'now'}.{month && past ? ' Balances for past months come from the imported Leave Book where it has that month, and are otherwise worked back from the app’s leave and credit records.' : ''}</p>}
       {error ? <p role="alert" className="text-sm text-red-600 py-4">{error}</p>
         : !data ? <div className="flex items-center justify-center py-8 gap-2 text-gray-500"><Loader2 className="w-4 h-4 animate-spin" /> Loading…</div>
         : rows.length === 0 ? <p className="text-center text-gray-400 py-8">No employees match</p>
+        : view === 'entries' ? (entries.length === 0 ? <p className="text-center text-gray-400 py-8">No leave in {period}</p> : (
+          <div className="overflow-auto max-h-[70vh]">
+            <table className="w-full text-sm">
+              <thead><tr className="border-b text-left">{['Employee', 'Leave', 'From', 'To', `Days in ${period}`, 'Status', 'Reason'].map((h) => <th key={h} className="pb-2 pr-4 font-semibold text-gray-700">{h}</th>)}</tr></thead>
+              <tbody>{entries.map((l) => (
+                <tr key={l.id} className="border-b hover:bg-gray-50 align-top">
+                  <td className="py-2 pr-4"><div className="font-medium text-gray-900">{l.emp.name}</div><div className="text-xs text-gray-500">{l.emp.employee_code} · {l.emp.department}</div></td>
+                  <td className="py-2 pr-4 font-semibold">{l.code}</td><td className="py-2 pr-4 whitespace-nowrap">{dmy(l.from)}</td><td className="py-2 pr-4 whitespace-nowrap">{dmy(l.to)}</td><td className="py-2 pr-4">{l.days}</td>
+                  <td className="py-2 pr-4"><Badge className={STATUS[l.status] || 'bg-gray-100 text-gray-700'}>{l.status}</Badge></td><td className="py-2 text-gray-600">{l.reason}</td>
+                </tr>))}
+              </tbody>
+            </table>
+          </div>))
         : (
           <div className="overflow-auto max-h-[70vh]">
             <table className="w-full text-sm">

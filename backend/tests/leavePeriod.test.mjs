@@ -24,4 +24,9 @@ t('the Leave Book wins for a month it has', () => {
   assert.deepEqual(run(2026, 11, { ledger }).types.EL, { taken: 0, balance: 7, source: 'book' });
   assert.equal(run(2026, 12, { ledger }).types.EL.balance, 10);
 });
+t('year to date stops at today and shows the balance now', () => {
+  const r = leavePeriod({ ...base, today: '2026-11-30', year: 2026, month: 0, toDate: true });
+  assert.equal(r.end, '2026-11-30'); assert.equal(r.employees[0].types.EL.taken, 0); assert.equal(r.employees[0].types.CL.taken, 1); assert.equal(r.employees[0].types.CL.balance, 3);
+  assert.equal(leavePeriod({ ...base, year: 2026, toDate: true }).end, '2026-12-31');
+});
 console.log(`\n${n} passed`);

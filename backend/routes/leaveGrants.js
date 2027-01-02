@@ -36,7 +36,7 @@ async function periodView(p) {
   const policies = await load1('LeavePolicy');
   const states = new Map((await load1('LeaveGrantState')).map((s) => [s.user_id, s]));
   return leavePeriod({
-    year, month, today: istToday(), policies,
+    year, month, toDate: !!p.to_date, today: istToday(), policies,
     employees: (await load1('Employee')).filter((e) => e.user_id),
     balances: await load1('LeaveBalance'),
     leaves: await load1('Leave', " AND LEFT(data::jsonb->>'start_date',10) <= $1 AND LEFT(data::jsonb->>'end_date',10) >= $2", [`${year}-12-31`, `${year}-01-01`]),

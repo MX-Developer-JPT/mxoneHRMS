@@ -26,8 +26,10 @@ export function chargedDays(leave, holidays = new Set()) {
   return dates.map((date, i) => { const days = i === dates.length - 1 ? left : Math.min(1, left); left = r2(left - days); return { date, days }; }).filter((x) => x.days > 0);
 }
 
-export function leavePeriod({ year, month = 0, today, employees, policies, balances, leaves, credits, ledger, holidays = new Set() }) {
-  const { start, end } = periodOf(year, month);
+export function leavePeriod({ year, month = 0, toDate = false, today, employees, policies, balances, leaves, credits, ledger, holidays = new Set() }) {
+  // year to date: the running year stops at today; a year that is over is the whole of it
+  const whole = periodOf(year, month);
+  const { start } = whole, end = toDate && !month && today < whole.end ? today : whole.end;
   const yearEnd = `${year}-12-31`;
   const types = policies.filter((p) => p.code !== 'ROASTER' && (p.is_active !== false || balances.some((b) => b.leave_policy_id === p.id && num(b.year) === year)));
   const codeOf = new Map(policies.map((p) => [p.id, p.code]));
