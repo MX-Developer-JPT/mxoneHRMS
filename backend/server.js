@@ -664,3 +664,8 @@ cron.schedule('15 9 * * *', () => {
   sendUpcomingHolidayReminders().catch(err => console.error('[holiday-reminder] failed:', err));
 }, { timezone: 'Asia/Kolkata' });
 
+// One-time clean-up of sick leave balances below Manager (does nothing after it has run once)
+setTimeout(async () => {
+  try { const { clearIneligibleSickLeave } = await import('./cron/clearIneligibleSick.js'); const r = await clearIneligibleSickLeave(); if (r) console.log('[sick-leave-clear]', JSON.stringify(r)); }
+  catch (err) { console.error('[sick-leave-clear] failed:', err.message); }
+}, 45 * 1000);
