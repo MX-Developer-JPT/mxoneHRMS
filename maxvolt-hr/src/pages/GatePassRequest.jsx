@@ -19,7 +19,7 @@ const OUTING_TYPES = [
   { value: 'official_outing', label: 'Official Outing', desc: 'No LOP deduction — full day present' },
   { value: 'unofficial_outing', label: 'Unofficial Outing', desc: 'No deduction if returned within 3 hours, else half day LOP' },
   { value: 'half_day', label: 'Half Day', desc: 'No deduction if returned within 3 hours, else half day LOP' },
-  { value: 'short_break', label: 'Short Break', desc: 'No deduction if returned within 3 hours, else half day LOP' },
+  { value: 'short_break', label: 'Short Break', desc: 'Once a month. No deduction if returned within 3 hours, else half day LOP' },
   // 'early_leave' removed as a selectable option per explicit request — the
   // getOutingLabel()/OUTING_LABELS-style maps elsewhere (GateAdminDashboard,
   // GatePassApproval, the muster/report exports) still recognize it so any
@@ -59,6 +59,12 @@ export default function GatePassRequest() {
 
   const isTravelForm = form.outing_type === 'travelling_to_another_office';
   const openTrip = passes.find(p => p.outing_type === 'travelling_to_another_office' && p.destination_location && ['pending_approval', 'approved', 'departed'].includes(p.status));
+
+  // One Short Break a month (the server enforces this; here it only explains why the button is off).
+  const thisMonth = format(new Date(), 'yyyy-MM');
+  const shortBreakUsed = passes.find(p => p.outing_type === 'short_break' && String(p.request_date || '').slice(0, 7) === thisMonth
+    && (p.departure_time || !['rejected', 'cancelled', 'auto_closed'].includes(p.status)));
+  const shortBreakBlocked = form.outing_type === 'short_break' && !!shortBreakUsed;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -170,6 +176,12 @@ export default function GatePassRequest() {
                 </p>
               )}
 
+              {shortBreakBlocked && (
+                <p role="alert" className="text-sm text-amber-800 bg-amber-50 rounded-md px-3 py-2">
+                  You have already used this month's Short Break ({String(shortBreakUsed.request_date).split('-').reverse().join('-')}). Only one is allowed in a month.
+                </p>
+              )}
+
               {/* The departure office decides which gate admin handles the pass */}
               <div className={`grid grid-cols-1 gap-3 ${isTravelForm ? 'sm:grid-cols-[1fr_auto_1fr] sm:items-end' : ''}`}>
                 <div>
@@ -220,7 +232,7 @@ export default function GatePassRequest() {
                 <Textarea id="gp-reason" className="mt-1" value={form.reason} onChange={e => setForm(f => ({ ...f, reason: e.target.value }))} placeholder="Enter reason or details..." rows={3} />
               </div>
               <div className="flex gap-3">
-                <Button type="submit" disabled={submitting || !user || (isTravelForm && !!openTrip)}>
+                <Button type="submit" disabled={submitting || !user || (isTravelForm && !!openTrip) || shortBreakBlocked}>
                   {submitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}{submitting ? 'Submitting…' : 'Submit request'}
                 </Button>
                 <Button type="button" variant="outline" onClick={() => setShowForm(false)}>Close</Button>

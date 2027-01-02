@@ -15,7 +15,7 @@ import { sendEmail, emailTemplates } from '../utils/email.js';
 import { sendPushToUser } from '../utils/push.js';
 import { JWT_SECRET } from './auth.js';
 import { applyGatePassHalfDay, clearGatePassHalfDay, applyGatePassOuting } from './attendancelog.js';
-import { TRAVEL, ACTIVE_TRAVEL, isTravel, istNow, passNo, historyEntry, withHistory, guardPatch, stampTimes, officeGateAdmins, SYSTEM_FIELDS } from '../utils/gatePassRules.js';
+import { SHORT_BREAK, shortBreakIn, TRAVEL, ACTIVE_TRAVEL, isTravel, istNow, passNo, historyEntry, withHistory, guardPatch, stampTimes, officeGateAdmins, SYSTEM_FIELDS } from '../utils/gatePassRules.js';
 import { isRoasterPolicy, roasterErrors } from '../utils/roaster.js';
 import { loadRoasterConfig } from '../utils/roasterConfig.js';
 import { elBlockedByProbation, sickLeaveEligible, SICK_LEAVE_MESSAGE } from '../cron/leaveGrantAutomation.js';
@@ -451,6 +451,16 @@ async function prepareGatePass(res, data, cu, id) {
   const who = await one('SELECT full_name, role, custom_role FROM users WHERE id=$1', [cu.id]);
   data.history = [historyEntry({ action: 'requested', to: data.status, actor: { id: cu.id, name: who?.full_name, role: who?.custom_role || who?.role }, office: data.current_location, remarks: data.reason })];
   return true;
+}
+
+// An employee gets one Short Break gate pass a month (same lock and transaction as the insert). HR / admin recording one for someone else is not limited.
+async function checkShortBreakLimit(res, type, data, client, actorId) {
+  if (type !== 'GatePass' || data.outing_type !== SHORT_BREAK || data.employee_user_id !== actorId) return true;
+  const { rows } = await client.query("SELECT data FROM entities WHERE type='GatePass' AND data::jsonb->>'employee_user_id'=$1 AND data::jsonb->>'outing_type'=$2", [data.employee_user_id, SHORT_BREAK]);
+  const used = shortBreakIn(rows.map((r) => JSON.parse(r.data)), String(data.request_date || '').slice(0, 7));
+  if (!used) return true;
+  res.status(400).json({ error: `Only one Short Break gate pass is allowed in a month. You already have one for ${String(used.request_date).split('-').reverse().join('-')} (${String(used.status).replace(/_/g, ' ')}).` });
+  return false;
 }
 
 // One open inter-office trip per employee (checked under a per-employee lock, in the same transaction as the insert).
@@ -1201,6 +1211,8 @@ router.post('/:type', async (req, res) => {
     }
     data.employee_user_id = data.employee_user_id || cu.id;
     data.user_id = data.employee_user_id;
+    // a short break is for today, so the monthly limit cannot be passed by sending another date
+    if (data.outing_type === SHORT_BREAK && data.employee_user_id === cu.id) data.request_date = istNow().slice(0, 10);
     if (!(await prepareGatePass(res, data, cu, id))) return;
   }
 
@@ -1213,7 +1225,7 @@ router.post('/:type', async (req, res) => {
   }
 
   let row;
-  if (type === 'AttendanceRegularisation' || type === 'Leave' || (type === 'GatePass' && data.outing_type === TRAVEL)) {
+  if (type === 'AttendanceRegularisation' || type === 'Leave' || (type === 'GatePass' && [TRAVEL, SHORT_BREAK].includes(data.outing_type))) {
     // These have a read-then-write quota/balance check that a bare
     // check-then-insert can't make atomic under concurrent requests from
     // the same user — serialize per (type,user_id) with a transaction-scoped
@@ -1224,6 +1236,7 @@ router.post('/:type', async (req, res) => {
       row = await withTransaction(async (client) => {
         await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`${type}:${data.user_id}`]);
         if (!(await checkSingleActiveTravel(res, type, data, client))) { ok = false; return null; }
+        if (!(await checkShortBreakLimit(res, type, data, client, cu.id))) { ok = false; return null; }
         if (!(await checkRegularisationLimit(res, type, data, client))) { ok = false; return null; }
         if (!(await checkRoasterRules(res, type, data, client))) { ok = false; return null; }
         if (!(await checkElEligibility(res, type, data, client))) { ok = false; return null; }

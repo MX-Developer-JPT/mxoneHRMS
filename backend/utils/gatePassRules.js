@@ -7,6 +7,12 @@ export const TRAVEL = 'travelling_to_another_office';
 export const isTravel = (p) => p?.outing_type === TRAVEL && !!p?.destination_location;
 export const ACTIVE_TRAVEL = ['pending_approval', 'approved', 'departed'];
 
+// Short Break: one a month per employee. A request that was rejected, cancelled or lapsed without anyone leaving does not use it up.
+export const SHORT_BREAK = 'short_break';
+export const usesShortBreak = (p) => p?.outing_type === SHORT_BREAK && (!!p.departure_time || !['rejected', 'cancelled', 'auto_closed'].includes(p.status));
+/** The pass that already used this month's short break (month = 'YYYY-MM'), or null. */
+export const shortBreakIn = (passes, month) => passes.find((p) => usesShortBreak(p) && String(p.request_date || '').slice(0, 7) === month) || null;
+
 export const istNow = (ms = Date.now()) => new Date(ms + 5.5 * 3600 * 1000).toISOString();   // India wall-clock, the app's storage format
 
 export const passNo = (p) => p?.pass_no || `GP-${String(p?.request_date || '').replace(/-/g, '').slice(2) || '000000'}-${String(p?.id || '').replace(/-/g, '').slice(0, 5).toUpperCase()}`;
